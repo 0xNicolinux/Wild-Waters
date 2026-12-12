@@ -1,0 +1,7 @@
+:root { --ink: #2b2418; --paper: #f4ead2; --paper2: #e8d9b5; --accent: #c8642c; --leaf: #46631d; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1a2030; font-family: 'Trebuchet MS', 'Segoe UI', sans-serif; color: var(--ink); }
+canvas { display: block; }
+#loading { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: radial-gradient(#4a6a8a, #1a2030); color: #f4ead2; z-index: 10; }
+#loading h1 { font-size: 64px; margin: 0; letter-spacing: 4px; font-family: Georgia, serif; text-shadow: 0 4px 20px #0006; }
+#ui { position: fixed; inset: 0; pointer-events: none; }

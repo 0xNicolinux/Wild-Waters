@@ -1,0 +1,77 @@
+import { G } from './common.js';
+import { AIRU } from './air.js';
+
+/**
+ * Hour of day -> the light uniforms the reference shaders read.
+ * The reference film holds one golden-hour sun: uSunCol (3.7,2.62,1.68), uSkyCol (.20,.31,.58), uGndCol (.17,.12,.085)
+ * and skySoft's horizon/zenith constants. Those are the e=.40 key below; the other keys extend it through a day.
+ * Values are linear, in the reference's units (albedo * colour, no PI).
+ */
+const KEYS = [
+  { e: -0.30, sun: [0.16, 0.21, 0.36], sky: [0.010, 0.016, 0.040], gnd: [0.008, 0.008, 0.012], cool: [0.016, 0.024, 0.055], warm: [0.020, 0.024, 0.050], zen: [0.002, 0.004, 0.012], night: 1, expo: 1.9, mist: 0.25 },
+  { e: -0.06, sun: [0.55, 0.30, 0.22], sky: [0.07, 0.08, 0.20], gnd: [0.06, 0.04, 0.04], cool: [0.16, 0.16, 0.34], warm: [1.10, 0.42, 0.18], zen: [0.012, 0.018, 0.065], night: 0.6, expo: 1.4, mist: 0.8 },
+  { e: 0.06, sun: [2.6, 1.35, 0.62], sky: [0.15, 0.21, 0.44], gnd: [0.15, 0.10, 0.075], cool: [0.26, 0.33, 0.58], warm: [1.25, 0.60, 0.26], zen: [0.024, 0.044, 0.14], night: 0, expo: 1.08, mist: 1.0 },
+  { e: 0.40, sun: [3.7, 2.62, 1.68], sky: [0.20, 0.31, 0.58], gnd: [0.17, 0.12, 0.085], cool: [0.30, 0.42, 0.66], warm: [1.15, 0.66, 0.32], zen: [0.030, 0.055, 0.16], night: 0, expo: 1.0, mist: 0.25 },
+  { e: 0.85, sun: [4.0, 3.2, 2.35], sky: [0.22, 0.34, 0.62], gnd: [0.17, 0.13, 0.095], cool: [0.33, 0.46, 0.72], warm: [0.95, 0.72, 0.48], zen: [0.034, 0.064, 0.18], night: 0, expo: 0.95, mist: 0.1 },
+];
+const lerp = (a, b, t) => a + (b - a) * t;
+const lerp3 = (out, a, b, t) => out.set(lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t));
+
+/** Owns the hour; writes G.uSun/uSunCol/uSkyCol/uGndCol/skySoft colours, the moon and the mist. */
+export class TimeOfDay {
+  constructor(hour = 16.5) {
+    this.hour = hour;
+    this.dayLengthSec = 24 * 60;
+    this.paused = false;
+    this.overcast = 0;          // set by weather, 0..1
+    this.expo = 1;
+    this.sunDir = { x: 0, y: 1, z: 0 };
+  }
+
+  /** Sun direction: rises in the east (+x), crosses the south (-z), sets in the west. */
+  sun(h) {
+    const a = ((h - 6) / 24) * Math.PI * 2;
+    const x = Math.cos(a), y = Math.sin(a) * 0.86, z = -0.42 - 0.18 * Math.sin(a);
+    const l = Math.hypot(x, y, z);
+    return { x: x / l, y: y / l, z: z / l };
+  }
+
+  update(dt) {
+    if (!this.paused) this.hour = (this.hour + (dt / this.dayLengthSec) * 24) % 24;
+    const s = this.sun(this.hour);
+    this.sunDir = s;
+    const moon = { x: -s.x, y: Math.max(0.3, -s.y), z: -s.z * 0.5 + 0.25 };
+    const ml = Math.hypot(moon.x, moon.y, moon.z);
+    AIRU.uMoon.value.set(moon.x / ml, moon.y / ml, moon.z / ml);
+    let i = 0; while (i < KEYS.length - 2 && s.y > KEYS[i + 1].e) i++;
+    const A = KEYS[i], B = KEYS[i + 1], t = Math.min(1, Math.max(0, (s.y - A.e) / (B.e - A.e)));
+    const night = lerp(A.night, B.night, t);
+    // the light that casts: the sun by day, the moon once the sun is well down
+    if (s.y > -0.04) G.uSun.value.set(s.x, s.y, s.z);
+    else G.uSun.value.copy(AIRU.uMoon.value);
+    const oc = this.overcast, dim = 1 - 0.7 * oc;
+    if (s.y > -0.04) lerp3(G.uSunCol.value, A.sun, B.sun, t).multiplyScalar(dim * Math.min(1, (s.y + 0.04) * 12));
+    else lerp3(G.uSunCol.value, KEYS[0].sun, KEYS[0].sun, 0).multiplyScalar(dim * Math.min(1, (-0.04 - s.y) * 10));
+    lerp3(G.uSkyCol.value, A.sky, B.sky, t).multiplyScalar(1 - 0.25 * oc);
+    lerp3(G.uGndCol.value, A.gnd, B.gnd, t);
+    lerp3(G.uHorCool.value, A.cool, B.cool, t);
+    lerp3(G.uHorWarm.value, A.warm, B.warm, t);
+    lerp3(G.uZenith.value, A.zen, B.zen, t);
+    // overcast: the sky goes to one grey, the sun's share moves into the sky light
+    if (oc > 0) {
+      const g = 0.32 * (1 - night * 0.9);
+      for (const k of ['uHorCool', 'uHorWarm']) G[k].value.lerp({ x: g, y: g * 1.04, z: g * 1.12 }, oc * 0.85);
+      G.uZenith.value.lerp({ x: g * 0.55, y: g * 0.6, z: g * 0.68 }, oc * 0.85);
+      G.uSkyCol.value.addScalar(0.06 * oc * (1 - night));
+    }
+    G.uNight.value = night;
+    AIRU.uMist.value = lerp(A.mist, B.mist, t) + 0.5 * oc;
+    this.expo = lerp(A.expo, B.expo, t);
+    this.isNight = night > 0.5;
+  }
+
+  label() {
+    const h = Math.floor(this.hour), m = Math.floor((this.hour - h) * 60);
+    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  }
+}

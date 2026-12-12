@@ -1,0 +1,23 @@
+{
+  "_doc": "Shape of the world, shared by tools/world/*.py (asset generation) and the game. Meters; y up; water level 0.",
+  "xmin": -3000, "xmax": 3000, "zmin": -3000, "zmax": 3000, "cell": 4,
+  "lake": { "radius": 900, "depth": 34 },
+  "mountainStart": 1450,
+  "islands": [
+    { "x": 260, "z": -180, "r": 120, "h": 14, "name": "Ilha do Salgueiro" },
+    { "x": -420, "z": 300, "r": 80, "h": 9, "name": "Ilhota dos Juncos" },
+    { "x": 120, "z": 520, "r": 64, "h": 26, "name": "Rocha do Farol" },
+    { "x": -150, "z": -560, "r": 95, "h": 12, "name": "Ilha da Cabana" },
+    { "x": 420, "z": 260, "r": 34, "h": 7, "name": "Pedras Gêmeas" },
+    { "x": -560, "z": -120, "r": 28, "h": 5, "name": "Ilhota do Socó" }
+  ],
+  "river": { "x": -380, "zLake": 820, "zFall": 1420, "zEnd": 2500, "plateau": 58 },
+  "waterfall": { "x": -380, "z": 1420 },
+  "village": { "x": -880, "z": -300, "r": 90, "name": "Vila Pinhal" },
+  "avoid": [
+    { "x": -880, "z": -300, "r": 95 },
+    { "x": -150, "z": -560, "r": 22 }
+  ],
+  "spawn": { "x": -905, "z": -250 },
+  "sunBake": [-0.74, 0.40, -0.30]
+}
