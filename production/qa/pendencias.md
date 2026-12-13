@@ -40,3 +40,10 @@ Anotado em 2026-12-13. Para corrigir depois que o jogo estiver jogável.
 
 ## Sol (2026-12-13)
 - Na Vila Pinhal o pôr do sol acontece atrás das montanhas do oeste (a vila fica encostada nelas); a vila entra em sombra por volta das 17h.
+
+## Paisagem por região (2026-12-13)
+- ProcThreeTree testado isolado e descartado: carvalho "Game" tem 38.890 triângulos (o nosso, 284) e o visual é fotográfico, fora do estilo pintado.
+- Casas, farol, árvores e pedras não têm colisão: o pescador e a câmera atravessam. Visto: câmera dentro de uma rocha grande em ?at=130,460 e dentro das copas em 0,-900 na Mata.
+- A Mata do Norte se distingue pouco de longe; troncos caídos e cogumelos só aparecem de perto e não foram vistos em captura.
+- Mudar a distribuição: editar "flora" em src/data/regions.json e rodar `.venv/bin/python -I tools/world/scatter.py`.
+- Cachoeira sem som; desempenho medido só com o limite de 60 fps (folga real não medida).

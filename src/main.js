@@ -46,6 +46,9 @@ import MAP from './data/map.json';
 import { makeCampLoop } from './game/campLoop.js';
 import { makeCampHud } from './ui/campHud.js';
 import CAMP from './data/camp.json';
+import { makeLandmarks } from './render/landmarks.js';
+import LANDMARKS from './data/landmarks.json';
+import { walkable } from './game/pier.js';
 import pkg from '../package.json';
 
 const qs = new URLSearchParams(location.search);
@@ -78,6 +81,9 @@ async function boot() {
   const cam = (qs.get('cam') ?? `${s.x},${P.terrain.heightAt(s.x, s.z) + 12},${s.z},0,10,0`).split(',').map(Number);
   camera.position.set(cam[0], cam[1], cam[2]);
   camera.lookAt(cam[3], cam[4], cam[5]);
+
+  const marks = makeLandmarks(P.terrain, WORLD, LANDMARKS);
+  P.scene.add(marks.group);
 
   // ?char[=yaw]&body=f&hide=hat,beard&show=beard&pose=test&face=smile,jawOpen : the fisherman at the spawn, framed by the camera (debug view)
   let fisher = null;
@@ -115,7 +121,7 @@ async function boot() {
     fisher = await loadFisherman(qs.get('body') ?? 'm');
     P.scene.add(fisher.root);
     const at = (qs.get('at')?.split(',').map(Number)) ?? [PLAYER.start.x, PLAYER.start.z];
-    player = new Player(P.terrain, PLAYER, at[0], at[1]);
+    player = new Player(walkable(P.terrain, LANDMARKS.pier), PLAYER, at[0], at[1]);
     follow = new FollowCamera(camera, P.terrain, PLAYER.camera);
     follow.yaw = PLAYER.start.yaw * Math.PI / 180;
     wallet = new Wallet(localStorage);
@@ -129,7 +135,7 @@ async function boot() {
     map = makeMap(document.body, P.terrain, { cfg: MAP, regions: REGIONS, islands: WORLD.islands, village: WORLD.village, discovery, onTravel: (c) => {
       if (camp.sitting) camp.key('KeyE', player, fisher);
       const to = camp.arrival(c);
-      player.pos.set(to.x, P.terrain.heightAt(to.x, to.z), to.z);
+      player.pos.set(to.x, player.terrain.heightAt(to.x, to.z), to.z);
       player.vel.set(0, 0);
       player.yaw = follow.yaw = to.yaw;
     }, onClose: () => {
@@ -159,7 +165,7 @@ async function boot() {
       onPlay: () => { start(); Promise.resolve(canvas.requestPointerLock?.()).catch(() => {}); },
       onSetting: (id, v) => { settings[id] = v; apply(id, v); saveSettings(localStorage, settings); },
     });
-    camp = makeCampLoop({ scene: P.scene, terrain: P.terrain, veg: P.veg, cfg: CAMP, storage: localStorage, regionOf, hud: makeCampHud(ui, CAMP.roast), follow, tod });
+    camp = makeCampLoop({ scene: P.scene, terrain: P.terrain, veg: { clear: P.veg.clear, blocked: (x, z, r) => P.veg.blocked(x, z, r) || marks.blocked(x, z, r) }, cfg: CAMP, storage: localStorage, regionOf, hud: makeCampHud(ui, CAMP.roast), follow, tod });
     const openMap = () => {
       // not mid-cast: the button release would be lost
       if (menu.isOpen || camp.asleep || fishing.state.state === 'charging') return;
@@ -228,6 +234,7 @@ async function boot() {
       if (discovery.enter(region.id)) hud.discovered(region.name, MAP.noticeSeconds);
       hud.update({ pos: player.pos, yaw: player.yaw, cameraYaw: follow.yaw, coins: wallet.coins, region: region.name, spot: fishing.state.bubbles, camps: camp.camps.list });
     }
+    marks.update(dt, camera, (...a) => P.water.splash(...a));
     if (splashAt && (splashT += dt) > 0.7) { splashT = 0; P.water.splash(splashAt[0], splashAt[1], 0.16, 0.35); }
     P.render(camera, { expo: tod.expo * (1 + 0.45 * G.uFlash.value) });
     frames++;

@@ -1,5 +1,13 @@
 {
   "_doc": "Regions of the lake (src/game/regions.js). Standing on an island is the island region; elsewhere the nearest anchor wins. Metres; north is -z.",
+  "flora": {
+    "_doc": "Read by tools/world/scatter.py (rerun it after a change). clearing: metres from the village where trees are cut fully, then fade back.",
+    "vila": { "clearing": [130, 320], "pineCut": 0.85, "blossom": 0.08 },
+    "cachoeira": { "ferns": 0.18, "rocks": 0.3 },
+    "mata": { "pineBoost": 0.14, "pineScale": 1.2, "logs": 0.3, "mushrooms": 0.3 },
+    "enseada": { "autumnShare": 0.75, "reeds": 0.9, "lilies": 0.7 },
+    "reedsElsewhere": 0.05
+  },
   "islands": { "id": "ilhas", "name": "Ilhas", "margin": 15 },
   "anchors": [
     { "id": "vila", "name": "Vila Pinhal", "x": -880, "z": -300 },

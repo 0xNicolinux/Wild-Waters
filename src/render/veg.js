@@ -308,12 +308,47 @@ function build(name, lod) {
       const a = k * 2.1 + R(), h = 4.5 + k * 1.8, l = 2.2 + R() * 1.6;
       tube(M, [V(0, h, 0), V(Math.cos(a) * l * .6, h + 1.1, Math.sin(a) * l * .6), V(Math.cos(a) * l, h + 2.5 + R(), Math.sin(a) * l)], [.18, .11, .02], 3, 6, .6, 1);
     }
+  } else if (name === 'reed') {
+    const n = lod ? 5 : 12;
+    for (let k = 0; k < n; k++) {
+      const a = k * 2.39996, r = .15 + R() * .65, base = V(Math.cos(a) * r, -.9, Math.sin(a) * r);
+      const h = 1.5 + R() * 1.1, lean = V(Math.cos(a) * (.1 + R() * .4), h + .9, Math.sin(a) * (.1 + R() * .4));
+      const tip = base.clone().add(lean);
+      tube(M, [base, base.clone().lerp(tip, .55), tip], [.05, .038, .004], 3, 4, .5, 1, .25);
+      if (k % 4 === 0) tube(M, [tip.clone().add(V(0, -.55, 0)), tip.clone().add(V(0, -.18, 0))], [.075, .07], lod ? 3 : 5, 0, .7, 1, .25);
+    }
+  } else if (name === 'lily') {
+    const pad = (cx, cz, r, turn) => {
+      const n = lod ? 6 : 12, mid = M.vert(V(cx, .012, cz), UP, .5, .5, 4, 0, 1, 7);
+      let prev = null;
+      for (let i = 0; i <= n; i++) {
+        const a = turn + (i / n) * 5.7;                              // the notch is what is left of the circle
+        const v = M.vert(V(cx + Math.cos(a) * r, 0, cz + Math.sin(a) * r), UP, .5, .5, 4, 0, .85, 7);
+        if (prev !== null) M.i.push(mid, v, prev);
+        prev = v;
+      }
+    };
+    pad(0, 0, .55, R() * 6); pad(.85, .35, .38, R() * 6); pad(-.45, .8, .3, R() * 6);
+    for (let k = 0; k < (lod ? 0 : 7); k++) {
+      const a = k * .8976;
+      frond(M, R, V(.1, .05, -.05), V(Math.cos(a), 0, Math.sin(a)), .26, .14, .02, .2, 2, 7, 1, 7);
+    }
+  } else if (name === 'mushroom') {
+    for (const [x, z, h, r] of [[0, 0, .34, .2], [.28, .12, .22, .14], [-.16, .25, .16, .1]]) {
+      tube(M, [V(x, -.1, z), V(x, h, z)], [r * .32, r * .26], lod ? 4 : 7, 7, .7, 1);
+      blob(M, R, V(x, h, z), V(r, r * .55, r), lod ? 0 : 1, .06, 4, .7, 1);
+    }
+  } else if (name === 'log') {
+    const sd = lod === 0 ? 10 : lod === 1 ? 6 : 4;
+    tube(M, [V(-3.4, .38, 0), V(0, .42, .18), V(3.2, .34, -.05)], [.5, .44, .36], sd, 0, .55, .9);
+    for (const [x, y, z, r, d] of [[-3.42, .38, 0, .5, -1], [3.22, .34, -.05, .36, 1]]) tube(M, [V(x - d * .03, y, z), V(x + d * .03, y, z)], [r * .9, .01], sd, 7, .9, 1);
+    if (lod === 0) tube(M, [V(-1.1, .6, 0), V(-1.5, 1.25, .35)], [.14, .05], 5, 0, .6, 1);
   }
   return M.geometry();
 }
 
 // ---------------------------------------------------------------- looks
-const KIND = { broad_a: 0, broad_b: 0, emergent: 0, autumn: 1, flower: 2, pine: 3, snowpine: 4, palm: 5, fern: 6, cactus: 7, shrub: 8, rock: 9, rock_sand: 10, snag: 11 };
+const KIND = { broad_a: 0, broad_b: 0, emergent: 0, autumn: 1, flower: 2, pine: 3, snowpine: 4, palm: 5, fern: 6, cactus: 7, shrub: 8, rock: 9, rock_sand: 10, snag: 11, reed: 12, lily: 13, mushroom: 14, log: 15 };
 
 const VS = `
 in vec3 position, normal; in vec2 uv; in vec4 aM, aI0, aI1;
@@ -403,6 +438,19 @@ void main(){
   } else if(kind==8){
     alb=mix(vec3(.15,.11,.045), vec3(.075,.095,.030), tint);
     foliage=1.; trans=.6;
+  } else if(kind==12){
+    alb=mix(vec3(.055,.115,.020), vec3(.23,.19,.045), tint*tint);
+    foliage=1.; trans=.7;
+  } else if(kind==13){
+    alb=mix(vec3(.020,.095,.020), vec3(.085,.17,.022), tint);
+    foliage=1.; trans=.3;
+    if(id==7) alb= tint<.5 ? vec3(.80,.78,.66) : vec3(.72,.22,.36);
+  } else if(kind==14){
+    alb=tint<.55 ? vec3(.42,.035,.012) : vec3(.28,.14,.045);
+    if(id==4 && tint<.55) alb=mix(alb, vec3(.80,.76,.66), smoothstep(.70,.76,vn3(vL*17.)));
+    if(id==7) alb=vec3(.62,.55,.42);
+  } else if(kind==15){
+    alb=vec3(.36,.23,.10)*(.8+.4*vn3(vL*9.));       // the cut ends
   }
   if(card){
     alb*=.34+lum*1.06;
@@ -419,6 +467,7 @@ void main(){
     float st=vn(vec2(vUv.x*38., vUv.y*7.+vL.x));
     alb= kind==5 ? vec3(.16,.115,.07)*(.7+.5*step(.5,fract(vUv.y*34.))) : vec3(.070,.048,.030)*(.55+.9*st);
     foliage=0.; trans=0.; gloss=.01;
+    if(kind==15) alb=mix(alb, vec3(.030,.075,.010), smoothstep(.35,.8,N.y)*smoothstep(.35,.65,vn3(vL*1.7)));   // moss
   } else if(id==6){ // charred
     float st=vn(vec2(vUv.x*30., vUv.y*22.+vL.x));
     alb=vec3(.010,.008,.007)*(.4+1.6*st);
@@ -484,8 +533,9 @@ const RANGE = {
   broad_a: [210, 760, 1e9], broad_b: [210, 760, 1e9], emergent: [260, 900, 1e9], autumn: [200, 700, 1e9], flower: [220, 800, 1e9],
   pine: [200, 720, 1e9], snowpine: [200, 720, 1e9], palm: [260, 900, 5000], fern: [120, 320, 320], cactus: [260, 900, 4000],
   shrub: [140, 650, 650], rock: [180, 700, 2600], rock_sand: [180, 700, 3200], snag: [200, 700, 2600],
+  reed: [90, 320, 320], lily: [80, 280, 280], mushroom: [45, 110, 110], log: [120, 420, 420],
 };
-const CASTS = { fern: false, shrub: false };
+const CASTS = { fern: false, shrub: false, reed: false, lily: false, mushroom: false };
 
 export async function makeVeg() {
   const index = await (await fetch('/assets/scatter.json')).json();
@@ -598,7 +648,7 @@ export async function makeVeg() {
   }
 
   // plants a camp may clear away (and give back) / things too solid to camp on
-  const SOFT = new Set(['fern', 'shrub', 'rock', 'rock_sand']);
+  const SOFT = new Set(['fern', 'shrub', 'rock', 'rock_sand', 'reed', 'lily', 'mushroom']);
   const hidden = [];
   function clear(circles) {
     for (const [data, i, scale] of hidden.splice(0)) data[i] = scale;

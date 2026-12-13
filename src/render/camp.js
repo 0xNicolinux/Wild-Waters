@@ -28,7 +28,7 @@ void main(){
   col+=alb*uGlow*(.3+1.6*uNight);                 // lantern glass
   O=vec4(col,1.);
 }`;
-const depth = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: 'layout(location=0) out vec4 O; void main(){ O=vec4(1.); }', side: THREE.DoubleSide });
+export const depth = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: 'layout(location=0) out vec4 O; void main(){ O=vec4(1.); }', side: THREE.DoubleSide });
 
 export const material = (color, grain = 0.35, glow = 0) => new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide,
