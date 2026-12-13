@@ -3,22 +3,27 @@
 export class BaitBox {
   /**
    * @param {object} cfg src/data/baits.json
-   * @param {{counts?:Record<string,number>, selected?:string}} [saved]
+   * @param {{count:(id:string)=>number, take:(id:string)=>boolean, put:(id:string,n:number)=>boolean}} stock where the bait is kept (game/inventory.js)
+   * @param {string} [selected]
    */
-  constructor(cfg, saved = {}) {
-    this.list = cfg.list;
-    this.counts = Object.fromEntries(cfg.list.map((b) => [b.id, saved.counts?.[b.id] ?? b.start]));
-    this.selected = this.has(saved.selected) ? saved.selected : cfg.list[0].id;
+  constructor(cfg, stock, selected) {
+    this.list = cfg.list; this.stock = stock;
+    this.selected = this.list.some((b) => b.id === selected) ? selected : this.list[0].id;
   }
 
+  _def(id) { return this.list.find((b) => b.id === id); }
+
+  /** how many there are; -1 when it never runs out */
+  count(id) { return this._def(id).start < 0 ? -1 : this.stock.count(id); }
+
   /** true if there is at least one of this bait to put on the hook */
-  has(id) { return !!id && this.counts[id] !== undefined && this.counts[id] !== 0; }
+  has(id) { return !!this._def(id) && this.count(id) !== 0; }
 
-  /** the bait on the hook */
-  get current() { return this.list.find((b) => b.id === this.selected); }
+  /** the bait on the hook; the first one while the chosen one is not at hand */
+  get current() { return this.has(this.selected) ? this._def(this.selected) : this.list[0]; }
 
-  /** how many of the current one are left; -1 when it never runs out */
-  get left() { return this.current.reusable ? -1 : this.counts[this.selected]; }
+  /** how many of the current one are left; -1 when it is not used up */
+  get left() { return this.current.reusable ? -1 : this.count(this.current.id); }
 
   /** switches to the next bait in stock */
   next() {
@@ -30,15 +35,12 @@ export class BaitBox {
     return this.current;
   }
 
-  /** a fish took it: one less, and back to the first bait when it runs out */
+  /** a fish took it: one less */
   use() {
-    if (this.current.reusable || this.counts[this.selected] < 0) return;
-    this.counts[this.selected] = Math.max(0, this.counts[this.selected] - 1);
-    if (!this.counts[this.selected]) this.selected = this.list[0].id;
+    const b = this.current;
+    if (!b.reusable && b.start >= 0) this.stock.take(b.id);
   }
 
-  /** @param {string} id @param {number} n bought */
-  add(id, n) { if (this.counts[id] !== undefined && this.counts[id] >= 0) this.counts[id] += n; }
-
-  toJSON() { return { counts: this.counts, selected: this.selected }; }
+  /** @param {string} id @param {number} n bought; @returns {boolean} false with no room */
+  add(id, n) { return this.stock.put(id, n); }
 }

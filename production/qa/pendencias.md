@@ -67,3 +67,14 @@ Anotado em 2026-12-13. Para corrigir depois que o jogo estiver jogável.
 - Mãos refeitas nos dois corpos (tools/character/fisherman.py). A pegada foi ajustada para a vara parada; ao mudar a inclinação da vara, o cabo pode atravessar os dedos.
 - A mão direita continua fechada quando a vara está guardada no acampamento; a esquerda não segura a manivela.
 - Sem ajuste dos pés ao terreno inclinado (sem IK).
+
+## Animações capturadas e pulo (2026-12-13)
+- Parado, andar, correr, pular e ajoelhar para montar: capturas da Universal Animation Library, de Quaternius (CC0), convertidas por tools/anim/bake.py para src/data/mocap.json. Creditar nos créditos do jogo.
+- Pesca e sentar continuam feitos por código (a biblioteca grátis não tem).
+- Para refazer a conversão: baixar de https://opengameart.org/content/universal-animation-library (o zip não fica no repositório).
+
+## Inventário e pesca com as duas mãos (2026-12-13, pedidos do usuário)
+- [ ] Jogar e julgar o ritmo do arremesso, da briga e das animações em movimento (só conferido em quadros). Ajustes em src/data/rodPose.json (spring/damping = peso da vara).
+- [ ] Conferir: catar minhoca perto de árvore (só grilo foi testado no navegador), encher o inventário e soltar peixe (só em teste unitário), vender na banca com o inventário novo (só em teste unitário), balde no chão visto de lado.
+- Balde no chão não bloqueia a passagem.
+- Peixes e balde largados no chão ficam salvos; o balde distante não conta para iscas nem venda.

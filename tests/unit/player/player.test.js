@@ -37,6 +37,17 @@ describe('Player', () => {
     expect(p.pos.x).toBeGreaterThan(11);
   });
 
+  it('jumps once from the ground and lands back on it', () => {
+    const p = new Player(flat, CFG, 0, 0);
+    p.update(1 / 60, { x: 0, z: 0 }, false, 0, true);
+    expect(p.air).toBe(true);
+    let top = 0, frames = 0;
+    while (p.air && frames++ < 200) { p.update(1 / 60, { x: 0, z: 0 }, false, 0, true && frames < 10); top = Math.max(top, p.pos.y); }
+    expect(top).toBeGreaterThan(0.5);
+    expect(p.pos.y).toBe(0);
+    expect(p.air).toBe(false);
+  });
+
   it('stands on the terrain', () => {
     const p = new Player(shore, CFG, 5, 0);
     expect(p.pos.y).toBe(0.5);

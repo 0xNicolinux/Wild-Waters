@@ -25,8 +25,15 @@ export const STR = {
     raw: 'Ainda está cru', golden: 'Douradinho no ponto!', burnt: 'Queimou!',
     confirmRemove: 'Aperte X de novo para desmontar', removed: 'Acampamento desmontado',
   },
+  items: {
+    hands: 'Mãos nuas', rod: 'Vara de pesca', bucket: 'Balde', place: 'Pôr no chão', full: 'Sem espaço no inventário',
+    bucketHelp: 'Clique num peixe ou isca para mover entre o inventário e o balde.',
+    released: 'Sem espaço: você soltou o peixe.', water: 'Não dá para pôr na água', nothing: 'Não achou nada aqui', found: 'Achou',
+    actions: { put: 'Clique para colocar no chão', pickBucket: 'Clique para pegar o balde · E abre', pickFish: 'Clique para pegar o peixe', worm: 'Clique para procurar minhocas', cricket: 'Clique para catar grilos', openBucket: 'Clique para abrir o balde' },
+    searching: { worm: 'Procurando minhocas…', cricket: 'Catando grilos…' },
+  },
   market: {
-    title: 'Banca da Vila', close: 'Fechar', sell: 'Vender peixes', sellAll: 'Vender tudo', empty: 'O cesto está vazio',
+    title: 'Banca da Vila', close: 'Fechar', sell: 'Vender peixes', sellAll: 'Vender tudo', empty: 'Você não tem peixes',
     baits: 'Iscas', rods: 'Varas', owned: 'Já tem', inHand: 'Em uso', use: 'Usar', open: 'E abre a banca',
   },
   map: {
@@ -34,7 +41,7 @@ export const STR = {
     unknown: '?', locked: 'Ilhas: liberadas com o bote', found: 'Nova região descoberta',
     help: 'M fecha · clique numa barraca para viajar',
   },
-  hint: 'WASD anda · Shift corre · M mapa · Q troca isca · B acampar · roda aproxima · Esc abre o menu',
+  hint: 'WASD anda · Shift corre · Espaço pula · M mapa · 1–9 itens · Q troca isca · B acampar · roda aproxima · Esc abre o menu',
   prompts: {
     idle: 'Segure para lançar a linha', charging: 'Solte para lançar', flying: '', waiting: 'Clique para recolher',
     bite: 'FISGOU! Clique!', minigame: 'Segure para subir a barra · solte para descer', caught: '',

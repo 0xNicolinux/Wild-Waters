@@ -1,7 +1,7 @@
 // Wild Waters entry.
 //  play (default): walk the fisher around the lake — WASD, Shift to run, mouse to look (click to capture).
 //    hold the left button to cast, click on the bite, hold/release to keep the bar on the fish
-//    M opens the map (&map opens it on load)
+//    Space jumps · M opens the map (&map opens it on load)
 //    Q changes bait · E at the village stall sells and buys
 //    B chooses a camp spot, E sits at it, Z sleeps, X twice takes it down; &camp builds one in front on load
 //    &quality=low|medium|high (graphics preset for this run)
@@ -58,6 +58,10 @@ import { Solids, plantShapes } from './game/collision.js';
 import pkg from '../package.json';
 import { Animator } from './character/animator.js';
 import ANIMATION from './data/animation.json';
+import ITEMS from './data/inventory.json';
+import { Hands } from './game/hands.js';
+import { makeHotbar } from './ui/hotbar.js';
+import { makeItems } from './render/items.js';
 
 const qs = new URLSearchParams(location.search);
 const loading = document.getElementById('loading');
@@ -124,6 +128,8 @@ async function boot() {
 
   // play mode
   let player = null, follow = null, input = null, move = null, fishing = null, hud = null, menu = null, wallet = null, map = null, discovery = null, camp = null, market = null, progress = null, stallPrompt = null;
+  let openBucket = null;
+  let hands = null, hotbar = null, worldItems = null, handsNow = { action: null, searching: null, event: null };
   const ui = document.getElementById('ui');
   if (!qs.has('cam') && !qs.has('char')) {
     fisher = await loadFisherman(qs.get('body') ?? 'm');
@@ -134,7 +140,7 @@ async function boot() {
     follow.yaw = PLAYER.start.yaw * Math.PI / 180;
     wallet = new Wallet(localStorage);
     discovery = new Discovery(localStorage, MAP);
-    progress = new Progress(localStorage, SHOP, BAITS);
+    progress = new Progress(localStorage, SHOP, BAITS, ITEMS);
     fishing = makeFishingLoop(P, fisher, tod, weather, progress);
     hud = makeHud(ui, P.terrain, { ...MENU.minimap, village: WORLD.village });
     const look = (qs.get('look') ?? '').split(',').filter(Boolean).map((v) => Number(v) * Math.PI / 180);
@@ -142,6 +148,8 @@ async function boot() {
     player.yaw = follow.yaw;
     input = new Input(canvas);
     const solids = new Solids();
+    const trunks = [];
+    P.veg.each((name, x, y, z) => { if (['pine', 'snowpine', 'broad_a', 'broad_b', 'autumn', 'flower', 'snag', 'log'].includes(name)) trunks.push([x, z]); });
     for (const s of marks.shapes) solids.add(s);
     P.veg.each((name, x, y, z, scale, yaw, alive) => { for (const s of plantShapes(name, x, y, z, scale, yaw)) solids.add(Object.assign(s, { alive })); });
     solids.extra = () => camp?.solids() ?? [];
@@ -188,6 +196,23 @@ async function boot() {
       input.reset();
       Promise.resolve(canvas.requestPointerLock?.()).catch(() => {});
     } });
+    const inv = progress.inv;
+    hands = new Hands(ITEMS, { inv, trees: trunks });
+    worldItems = makeItems(P.scene, { species: FISHING.species, heightAt: (x, z) => player.terrain.heightAt(x, z) });
+    hotbar = makeHotbar(ui, document.body, {
+      inv, species: FISHING.species, baits: BAITS.list, onChange: () => progress.save(),
+      onPlace: () => { if (inv.drop(player.pos.x + Math.sin(player.yaw) * ITEMS.put, player.pos.z + Math.cos(player.yaw) * ITEMS.put)) progress.save(); },
+      onClose: () => {
+        ui.hidden = false;
+        input.reset();
+        Promise.resolve(canvas.requestPointerLock?.()).catch(() => {});
+      },
+    });
+    openBucket = () => {
+      input.reset();
+      hotbar.open();
+      document.exitPointerLock?.();
+    };
     const nearStall = () => Math.hypot(player.pos.x - SHOP.stall.x, player.pos.z - SHOP.stall.z) <= SHOP.stall.reach;
     const openMarket = () => {
       ui.hidden = true;
@@ -203,11 +228,19 @@ async function boot() {
       map.open({ pos: player.pos, yaw: player.yaw, spot: fishing.state.bubbles, camps: camp.camps.list });
       document.exitPointerLock?.();
     };
-    const pause = () => { if (map.isOpen) map.close(); if (market.isOpen) market.close(); ui.hidden = true; menu.open(true, tod.hour); };
+    const pause = () => { if (hotbar.isOpen) hotbar.close(); if (map.isOpen) map.close(); if (market.isOpen) market.close(); ui.hidden = true; menu.open(true, tod.hour); };
     // Esc releases the mouse (the browser swallows the key), and that opens the menu
-    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !menu.isOpen && !map.isOpen && !market.isOpen) pause(); });
+    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !menu.isOpen && !map.isOpen && !market.isOpen && !hotbar.isOpen) pause(); });
     addEventListener('keydown', (e) => {
-      if (market.isOpen) {
+      const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+      if (hotbar.isOpen) {
+        if (!e.repeat && (e.code === 'KeyE' || e.code === 'Escape')) hotbar.close();
+        e.stopImmediatePropagation();
+      } else if (digit && !menu.isOpen && !map.isOpen && !market.isOpen) {
+        if (fishing.state.state === 'idle' && !camp.busy) { inv.select(Number(digit[1]) - 1); progress.save(); }
+      } else if (e.code === 'KeyE' && !e.repeat && !menu.isOpen && !map.isOpen && !market.isOpen && !camp.busy && !nearStall() && inv.groundAt(player.pos.x, player.pos.z)?.item.type === 'bucket') {
+        openBucket();
+      } else if (market.isOpen) {
         if (!e.repeat && (e.code === SHOP.key || e.code === 'Escape')) market.close();
         e.stopImmediatePropagation();
       } else if (e.code === SHOP.key && !e.repeat && !menu.isOpen && !map.isOpen && !fishing.state.busy && !camp.busy && nearStall()) {
@@ -226,7 +259,7 @@ async function boot() {
     else { ui.hidden = true; menu.open(false, tod.hour); }
     if (qs.has('map')) openMap();
     if (qs.has('camp')) { camp.key('KeyB', player, fisher, true); camp.update(0, { player, fisher, camYaw: follow.yaw, button: { pressed: true }, moving: false }); }
-    window.__progress = progress; window.__player = player; window.__input = input; window.__fishing = fishing.state; window.__camp = camp;
+    window.__progress = progress; window.__player = player; window.__input = input; window.__fishing = fishing.state; window.__camp = camp; window.__inv = inv;
   }
 
   const animator = player && new Animator(fisher, ANIMATION);
@@ -237,7 +270,7 @@ async function boot() {
     const dt = Math.min(timer.getDelta(), 0.1);
     menu?.pollGamepad(menu.pause);
     // behind the menu the world stands still (a few first frames warm up the renderer)
-    if ((menu?.isOpen || map?.isOpen || market?.isOpen) && frames > 5) { frames++; requestAnimationFrame(frame); return; }
+    if ((menu?.isOpen || map?.isOpen || market?.isOpen || hotbar?.isOpen) && frames > 5) { frames++; requestAnimationFrame(frame); return; }
     G.uT.value += dt;
     weather.update(dt, tod.isNight);
     const lower = auto?.sample(dt);
@@ -252,7 +285,8 @@ async function boot() {
       // the line out keeps the fisher standing still, facing the cast
       const moving = !!(wish.x || wish.z);
       if (fishing.state.busy || camp.busy) { wish.x = 0; wish.z = 0; player.vel.set(0, 0); }
-      if (player.update(dt, wish, input.down('ShiftLeft', 'ShiftRight'), follow.yaw)) P.water.ripple(player.pos.x, player.pos.z, 0.6);
+      const jump = input.down('Space') && !fishing.state.busy && !camp.busy;
+      if (player.update(dt, wish, input.down('ShiftLeft', 'ShiftRight'), follow.yaw, jump)) P.water.ripple(player.pos.x, player.pos.z, 0.6);
       if (fishing.state.state === 'charging') player.yaw = follow.yaw;
       fisher.root.position.copy(player.pos);
       fisher.root.rotation.y = player.yaw;
@@ -260,18 +294,44 @@ async function boot() {
       follow.update(dt, player, input.takeLook(), input.takeWheel());
       player.moving = moving;
     }
-    if (fisher) { if (pose === 'test') testPose(fisher, G.uT.value); if (player) {
-        holdPose(fisher);
+    if (fisher) {
+      if (pose === 'test') testPose(fisher, G.uT.value);
+      if (player) {
+        const holding = progress.inv.holding;
+        holdPose(fisher, holding !== 'hands' && !camp.busy, holding === 'rod' && fishing.state.busy && fishing.state.state !== 'caught');
         const f = fishing.state;
-        animator.update(dt, { speed: player.speed, walkSpeed: PLAYER.walkSpeed, runSpeed: PLAYER.runSpeed, state: f.state, charge: f.charge, reeling: f.reeling, camp: camp.mode });
+        animator.update(dt, { speed: player.speed, walkSpeed: PLAYER.walkSpeed, runSpeed: PLAYER.runSpeed, state: f.state, charge: f.charge, reeling: f.reeling,
+          camp: handsNow.searching !== null ? 'building' : camp.mode, air: player.air, rod: holding === 'rod' || holding === 'fish', fishing: holding === 'rod', yaw: player.yaw });
       }
       fisher.update(dt);
     }
     if (player) {
-      // one mouse button: the camp takes it while choosing a spot or sitting by the fire
+      // one mouse button: the camp takes it while choosing a spot or sitting by the fire; then the rod or the bare hands
       const button = input.takeButton(), camping = camp.placing || camp.busy;
+      const none = { pressed: false, held: false, released: false };
       camp.update(dt, { player, fisher, camYaw: follow.yaw, button, moving: player.moving });
-      fishing.update(dt, camping ? { pressed: false, held: false, released: false } : button, player, camping || camp.sitting);
+      const inv = progress.inv;
+      inv.see(player.pos.x, player.pos.z);
+      const rod = inv.holding === 'rod';
+      fishing.update(dt, camping || !rod ? none : button, player, camping || camp.sitting || !rod, animator.rodDir(player.yaw));
+      const height = player.terrain.heightAt(player.pos.x, player.pos.z);
+      handsNow = camping ? { action: null, searching: null, event: null } : hands.update(dt, {
+        pressed: button.pressed && !rod, moving: player.moving || player.air, x: player.pos.x, z: player.pos.z, yaw: player.yaw,
+        ground: { height, soil: height === P.terrain.heightAt(player.pos.x, player.pos.z) },
+      });
+      const e = handsNow.event;
+      if (e) {
+        if (e.type === 'open') openBucket();
+        else {
+          if (e.type === 'found') hotbar.say(`${STR.items.found}: ${BAITS.list.find((b) => b.id === e.id).name} ×${e.n}`);
+          if (e.type === 'nothing' || e.type === 'full') hotbar.say(STR.items[e.type]);
+          progress.save();
+        }
+      }
+      if (fishing.state.state === 'caught' && fishing.state.fish.released && !fishing.state.fish.told) { fishing.state.fish.told = true; hotbar.say(STR.items.released); }
+      fisher.root.updateMatrixWorld(true);
+      worldItems.update(inv, fisher, player.yaw, !camp.busy);
+      hotbar.update(dt, handsNow);
       const region = regionOf(player.pos.x, player.pos.z);
       if (discovery.enter(region.id)) hud.discovered(region.name, MAP.noticeSeconds);
       stallPrompt.hidden = fishing.state.busy || camp.busy || Math.hypot(player.pos.x - SHOP.stall.x, player.pos.z - SHOP.stall.z) > SHOP.stall.reach;
@@ -330,18 +390,15 @@ function makeFishingLoop(P, fisher, tod, weather, progress) {
   Object.assign(state, { xp: progress.fishing.xp, chests: progress.fishing.chests, caughtIds: new Set(progress.fishing.caught) });
   const hud = makeFishingHud(document.getElementById('ui'), FISHING.quality.names);
   const hand = new THREE.Vector3();
-  let elevation = 0.8;
   const SPLASH = { splash: [0.16, 0.3], nibble: [0.05, 0.2], bite: [0.2, 0.35], run: [0.12, 0.35], caught: [0.2, 0.45], escaped: [0.1, 0.3] };
   let bubbleRing = 0;
 
   return {
     state,
-    update(dt, button, player, camping) {
+    update(dt, button, player, camping, rodDir) {
       fisher.root.updateMatrixWorld(true);
       fisher.socket('hand_R').getWorldPosition(hand);
-      const goal = { charging: 0.8 + state.charge * 1.5, minigame: state.reeling ? 1.2 : 0.8, caught: 1.15, idle: 0.9 }[state.state] ?? 0.55;
-      elevation += (goal - elevation) * (1 - Math.exp(-12 * dt));
-      const tip = tackle.holdRod(hand, player.yaw, elevation);
+      const tip = tackle.holdRod(hand, rodDir);
       state.bait = progress.bag.current;
       state.rod = progress.rod;
       tackle.setRod(progress.rod.color);
@@ -351,7 +408,7 @@ function makeFishingLoop(P, fisher, tod, weather, progress) {
       if (events.includes('caught')) {
         state.fish.value = fishValue(ECONOMY, state.fish);
         progress.fishing = { xp: state.xp, chests: state.chests, caught: [...state.caughtIds] };
-        progress.keep(state.fish);
+        state.fish.released = !progress.keep(state.fish);
       }
       const out = ['flying', 'waiting', 'bite', 'minigame'].includes(state.state);
       const slack = state.state === 'minigame' ? (state.reeling ? 0.02 : 0.25) : state.state === 'waiting' ? 0.4 : 0.05;
@@ -361,13 +418,13 @@ function makeFishingLoop(P, fisher, tod, weather, progress) {
       tackle.showBubbles(b, G.uT.value);
       if (b && (bubbleRing += dt) > 0.6) { bubbleRing = 0; P.water.splash(b.x, b.z, 0.03, 0.2); }
       tackle.setVisible(!camping);
-      hud.update(state, !camping, progress.bag, progress.basket.length);
+      hud.update(state, !camping, progress.bag);
     },
   };
 }
 
 /** arms down with the right fingers round the rod; the animator then moves the body */
-function holdPose(f) {
+function holdPose(f, grip, both) {
   const r = (n, x, y, z) => f.bone['mixamorig' + n]?.rotation.set(x, y, z);
   r('LeftArm', 0, 0, -1.2); r('LeftForeArm', 0, -0.25, 0);
   // wrist turned so the knuckle line follows the rod (thumb side up); the animator moves the arm, not the hand
@@ -379,6 +436,16 @@ function holdPose(f) {
   }
   r('RightHandThumb1', -0.18, -0.26, 0.76); r('RightHandThumb2', 0.01, -1.25, 0.24); r('RightHandThumb3', -0.06, 0.13, -0.06);
   r('LeftHandThumb1', 0, 0.15, -0.15); r('LeftHandThumb2', 0, 0.2, 0);
+  if (both) {
+    // the left fist closes on the handle as the right one does, mirrored
+    for (const [fi, k] of [['Index', 1], ['Middle', 1], ['Ring', 1.03], ['Pinky', 1.08]]) [0.65, 0.95, 0.75].forEach((a, i) => r(`LeftHand${fi}${i + 1}`, 0, 0, -a * k));
+    r('LeftHandThumb1', -0.18, 0.26, -0.76); r('LeftHandThumb2', 0.01, 1.25, -0.24); r('LeftHandThumb3', -0.06, -0.13, 0.06);
+  }
+  if (grip) return;
+  // nothing in the right hand: it hangs as loosely as the left
+  r('RightHand', 0, 0, 0);
+  for (const [fi, loose] of [['Index', 0.14], ['Middle', 0.22], ['Ring', 0.3], ['Pinky', 0.38]]) for (let i = 1; i <= 3; i++) r(`RightHand${fi}${i}`, 0, 0, loose);
+  r('RightHandThumb1', 0, -0.15, 0.15); r('RightHandThumb2', 0, -0.2, 0); r('RightHandThumb3', 0, 0, 0);
 }
 
 /** debug: arms down, a knee bent, head turning — to see the skinning without Mixamo clips */

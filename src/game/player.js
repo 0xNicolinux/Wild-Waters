@@ -20,6 +20,7 @@ export class Player {
     this.yaw = 0;               // facing; 0 looks along +z
     this.speed = 0;
     this._step = 0;
+    this.vy = 0; this.air = false;      // jumping: vertical speed, and whether the feet are off the ground
     this.solids = null;         // game/collision.js, set by the game
   }
 
@@ -31,9 +32,10 @@ export class Player {
    * @param {{x:number,z:number}} move wish direction in camera space (x right, z forward), length <= 1
    * @param {boolean} run
    * @param {number} camYaw camera heading
-   * @returns {boolean} true on a footstep in water (for a ripple)
+   * @param {boolean} [jump] jump wanted (taken only with the feet on the ground)
+   * @returns {boolean} true on a footstep or a landing in water (for a ripple)
    */
-  update(dt, move, run, camYaw) {
+  update(dt, move, run, camYaw, jump = false) {
     const c = this.cfg;
     const s = Math.sin(camYaw), co = Math.cos(camYaw);
     // camera forward on the ground is (s, co); right is (-co, s)
@@ -56,12 +58,23 @@ export class Player {
       else if (ok(this.pos.x, nz)) nx = this.pos.x;
       else { nx = this.pos.x; nz = this.pos.z; this.vel.set(0, 0); }
     }
-    this.pos.set(nx, this.terrain.heightAt(nx, nz), nz);
+    const ground = this.terrain.heightAt(nx, nz);
+    let y = ground, landed = false;
+    if (jump && !this.air) { this.air = true; this.vy = c.jumpSpeed; }
+    if (this.air) {
+      this.vy -= c.gravity * dt;
+      y = this.pos.y + this.vy * dt;
+      if (y <= ground && this.vy <= 0) { y = ground; this.vy = 0; this.air = false; landed = true; }
+      y = Math.max(y, ground);
+    }
+    this.pos.set(nx, y, nz);
     this.speed = this.vel.length();
     if (this.speed > 0.15) {
       const want = Math.atan2(this.vel.x, this.vel.y);
       this.yaw += wrap(want - this.yaw) * (1 - Math.exp(-c.turnRate * dt));
     }
+    if (this.air) return false;
+    if (landed) return this.depthAt(nx, nz) > 0.02;
     this._step += this.speed * dt;
     if (this._step > c.rippleEvery * (run ? c.runRippleScale : 1)) { this._step = 0; return this.depthAt(nx, nz) > 0.02; }
     return false;

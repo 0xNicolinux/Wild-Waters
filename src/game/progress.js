@@ -1,19 +1,29 @@
-// The saved game: the fish basket, the rods, the bait box and the fishing record, plus what the village stall
+// The saved game: the inventory (fish and bait), the rods and the fishing record, plus what the village stall
 // does with them (src/data/shop.json). Coins live in wallet.js; camps and the map keep their own saves. Pure.
 import { BaitBox } from './bait.js';
+import { Inventory } from './inventory.js';
 
 export class Progress {
   /**
    * @param {{getItem:(k:string)=>string|null, setItem:(k:string,v:string)=>void}|null} storage e.g. localStorage
    * @param {object} shop src/data/shop.json
    * @param {object} baits src/data/baits.json
+   * @param {object} items src/data/inventory.json
    */
-  constructor(storage, shop, baits, key = 'wildwaters.save') {
+  constructor(storage, shop, baits, items, key = 'wildwaters.save') {
     this.storage = storage; this.key = key; this.shop = shop;
     let s = {};
     try { s = JSON.parse(storage?.getItem(key) ?? '{}') ?? {}; } catch { /* a broken save starts over */ }
-    this.bag = new BaitBox(baits, s.bag);
-    this.basket = Array.isArray(s.basket) ? s.basket : [];
+    this.inv = new Inventory(items, s.inv);
+    if (!s.inv) {
+      // a new game, or one saved before there was an inventory: bait and basket go into the bucket
+      for (const b of baits.list) {
+        const n = s.bag?.counts?.[b.id] ?? b.start;
+        if (n > 0) this.inv.bucket.push({ type: 'bait', id: b.id, n });
+      }
+      for (const fish of s.basket ?? []) this.inv.bucket.push({ type: 'fish', fish });
+    }
+    this.bag = new BaitBox(baits, this.inv, s.bag?.selected);
     const known = new Set(shop.rods.map((r) => r.id));
     this.rods = new Set([shop.rods[0].id, ...(s.rods ?? []).filter((id) => known.has(id))]);
     this.rodId = this.rods.has(s.rod) ? s.rod : shop.rods[0].id;
@@ -24,28 +34,36 @@ export class Progress {
 
   save() {
     try {
-      this.storage?.setItem(this.key, JSON.stringify({ bag: this.bag, basket: this.basket, rods: [...this.rods], rod: this.rodId, fishing: this.fishing }));
+      this.storage?.setItem(this.key, JSON.stringify({ inv: this.inv, bag: { selected: this.bag.selected }, rods: [...this.rods], rod: this.rodId, fishing: this.fishing }));
     } catch { /* storage full or blocked: the game goes on unsaved */ }
   }
 
-  /** a catch goes into the basket */
-  keep({ species, kg, cm, quality, value }) { this.basket.push({ id: species.id, kg, cm, quality, value }); this.save(); }
+  /** a catch goes into a free square (or the bucket); @returns {boolean} false with no room: it swims away */
+  keep({ species, kg, cm, quality, value }) {
+    const kept = this.inv.add({ type: 'fish', fish: { id: species.id, kg, cm, quality, value } });
+    this.save();
+    return kept;
+  }
 
-  /** coins the whole basket is worth */
+  /** the fish at hand */
+  get basket() { return this.inv.fishItems().map((s) => s.fish); }
+
+  /** coins they are all worth */
   get basketValue() { return this.basket.reduce((a, f) => a + f.value, 0); }
 
-  /** sells one fish (by index) or, with no index, all of them; @returns {number} coins paid */
+  /** sells one fish (by index in `basket`) or, with no index, all of them; @returns {number} coins paid */
   sell(wallet, index) {
-    const sold = index === undefined ? this.basket.splice(0) : this.basket.splice(index, 1);
-    const coins = sold.reduce((a, f) => a + f.value, 0);
+    const items = this.inv.fishItems(), sold = index === undefined ? items : items.slice(index, index + 1);
+    for (const item of sold) this.inv.removeFish(item);
+    const coins = sold.reduce((a, s) => a + s.fish.value, 0);
     wallet.add(coins); this.save();
     return coins;
   }
 
-  /** @returns {boolean} false if it cannot be bought (no coins, or a one-off already owned) */
+  /** @returns {boolean} false if it cannot be bought (no coins, no room, or a one-off already owned) */
   buyBait(wallet, id) {
     const item = this.shop.baits.find((b) => b.id === id);
-    if (!item || (item.once && this.bag.has(id)) || !wallet.spend(item.price)) return false;
+    if (!item || (item.once && this.bag.has(id)) || !this.inv.roomFor(id) || !wallet.spend(item.price)) return false;
     this.bag.add(id, item.pack); this.save();
     return true;
   }

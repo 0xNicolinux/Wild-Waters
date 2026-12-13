@@ -1,39 +1,182 @@
-// Puts the poses (character/poses.js) on the fisher's skeleton every frame, easing from one to the next.
+// Moves the fisher every frame: captured motion (character/mocap.js) for standing, walking, running, jumping and
+// building; a written pose (character/poses.js) for sitting; and for fishing, a body and rod pose
+// (character/rodPose.js) with both arms reaching for the handle (character/ik.js).
+import * as THREE from 'three';
+import MOCAP from '../data/mocap.json';
+import { sample } from './mocap.js';
 import { pose, JOINTS } from './poses.js';
+import { rodPose } from './rodPose.js';
+import { holdAt } from './ik.js';
+import ROD from '../data/rodPose.json';
+
+const CARRY_ARM = ['RightShoulder', 'RightArm', 'RightForeArm'];
+const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _z = new THREE.Vector3(0, 0, 1);
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const V = () => new THREE.Vector3();
+const SIDES = [['Right', -1], ['Left', 1]];
 
 export class Animator {
   /** @param {import('./fisherman.js').Fisherman} fisher  @param {object} cfg src/data/animation.json */
   constructor(fisher, cfg) {
     this.fisher = fisher; this.cfg = cfg;
-    this.t = 0; this.phase = 0; this.state = 'idle'; this.since = 0; this.move = 0;
+    this.t = 0; this.phase = 0; this.state = 'idle'; this.since = 0;
+    this.airTime = 0; this.landLeft = 0;
     const hips = fisher.bone.mixamorigHips;
-    this.hipsY = hips.position.y; this.hips = 0;
-    this.now = Object.fromEntries(JOINTS.map((n) => [n, null]));
+    this.rest = hips.position.clone(); this.offset = [0, 0];
+    this.now = {};
+    this.yaw = null; this.turn = 0; this.speed = 0; this.push = 0;
+    this.cast = 9;                                        // seconds since the rod was swung forward
+    this.hold = 0; this.free = 0;                          // 0..1: how much the arms are on the rod; left hand on it
+    const carry = [0, Math.sin(ROD.carryElevation), Math.cos(ROD.carryElevation)];
+    this.spring = { grip: V().set(...ROD.ready.grip), dir: V().set(...carry), left: V().set(...ROD.ready.grip), vg: V(), vd: V(), vl: V() };
+    this.carry = V().set(...carry);
+  }
+
+  /** where the rod points, world space */
+  rodDir(yaw) {
+    const d = V().copy(this.carry).lerp(this.spring.dir, this.hold).normalize();
+    return d.applyAxisAngle(V().set(0, 1, 0), yaw);
   }
 
   /**
    * @param {number} dt
-   * @param {{speed:number, walkSpeed:number, runSpeed:number, state:string, charge:number, reeling:boolean, camp:string}} s
+   * @param {{speed:number, walkSpeed:number, runSpeed:number, state:string, charge:number, reeling:boolean, camp:string, air:boolean, rod:boolean, fishing:boolean, yaw:number}} s
+   *   rod: something is carried in the right hand; fishing: that something is the rod
    */
   update(dt, s) {
     this.t += dt;
+    this.cast = s.state === 'flying' && this.state !== 'flying' ? 0 : this.cast + dt;
     this.since = s.state === this.state ? this.since + dt : 0;
     this.state = s.state;
-    this.move = Math.min(1, s.speed / s.walkSpeed);
-    const run = Math.max(0, Math.min(1, (s.speed - s.walkSpeed) / (s.runSpeed - s.walkSpeed)));
-    const stride = this.cfg.walk.stride + (this.cfg.run.stride - this.cfg.walk.stride) * run;
-    // the cycle follows the ground covered, so the feet do not skate
-    this.phase = this.move > 0.02 ? this.phase + (s.speed * dt * Math.PI * 2) / stride : 0;
-    const out = pose(this.cfg, { ...s, t: this.t, phase: this.phase, move: this.move > 0.02 ? this.move : 0, run, since: this.since });
+    const walking = s.camp === 'free' || s.camp === 'placing';
+    const written = s.camp === 'sitting' || s.camp === 'choosing';
+    const fishing = s.fishing && s.state !== 'idle';
+    // leaning into starts, stops and turns, so the body does not move like a post
+    const turned = this.yaw === null ? 0 : Math.atan2(Math.sin(s.yaw - this.yaw), Math.cos(s.yaw - this.yaw));
+    this.yaw = s.yaw;
+    const ease = 1 - Math.exp(-6 * dt);
+    this.turn += (THREE.MathUtils.clamp(turned / Math.max(dt, 1e-3), -6, 6) - this.turn) * ease;
+    this.push += (THREE.MathUtils.clamp((s.speed - this.speed) / Math.max(dt, 1e-3), -8, 8) - this.push) * ease;
+    this.speed = s.speed;
+    const want = written ? this._written(s) : this._captured(dt, s, walking);
+
     const k = 1 - Math.exp(-this.cfg.blend * dt);
-    for (const n of JOINTS) {
-      const bone = this.fisher.bone['mixamorig' + n], want = out.joints[n];
+    for (const [n, q] of Object.entries(want.rot)) {
+      const bone = this.fisher.bone['mixamorig' + n];
       if (!bone) continue;
-      const now = (this.now[n] ??= [...want]);
-      for (let i = 0; i < 3; i++) now[i] += (want[i] - now[i]) * k;
-      bone.rotation.set(now[0], now[1], now[2]);
+      const now = (this.now[n] ??= q.clone());
+      bone.quaternion.copy(now.slerp(q, k));
     }
-    this.hips += (out.hips - this.hips) * k;
-    this.fisher.bone.mixamorigHips.position.y = this.hipsY + (s.camp === 'sitting' ? 0 : this.hips);
+    for (let c = 0; c < 2; c++) this.offset[c] += (want.hips[c] - this.offset[c]) * k;
+    this.fisher.bone.mixamorigHips.position.set(this.rest.x + this.offset[0], this.rest.y + this.offset[1], this.rest.z);
+    this._rod(dt, s, fishing);
+  }
+
+  /** the rod follows its pose on a spring and both arms reach for it */
+  _rod(dt, s, fishing) {
+    const k = 1 - Math.exp(-9 * dt);
+    this.hold += ((fishing ? 1 : 0) - this.hold) * k;
+    const sp = this.spring;
+    if (this.hold < 0.01 && !fishing) return;
+    const p = fishing ? (this.pose = rodPose(ROD, { ...s, t: this.t, since: this.since, cast: this.cast })) : this.pose;
+    if (!p) return;
+    const follow = (x, v, to, stiff) => {
+      for (let step = dt; step > 0; step -= 1 / 120) {
+        const h = Math.min(step, 1 / 120);
+        v.addScaledVector(V().set(...to).sub(x), stiff * h).multiplyScalar(Math.exp(-2 * ROD.damping * Math.sqrt(stiff) * h));
+        x.addScaledVector(v, h);
+      }
+    };
+    follow(sp.grip, sp.vg, p.grip, p.stiff);
+    follow(sp.dir, sp.vd, p.dir, p.stiff);
+    this.free += ((p.left ? 1 : 0) - this.free) * k;
+    if (p.left) follow(sp.left, sp.vl, p.left, p.stiff * 2.5);
+
+    const root = this.fisher.root, bone = this.fisher.bone;
+    root.updateMatrixWorld(true);
+    const spin = root.getWorldQuaternion(new THREE.Quaternion()), dir = V().copy(sp.dir).normalize().applyQuaternion(spin);
+    for (const [name, side] of SIDES) {
+      const limb = { arm: bone[`mixamorig${name}Arm`], fore: bone[`mixamorig${name}ForeArm`], hand: bone[`mixamorig${name}Hand`], socket: this.fisher.socket(side < 0 ? 'hand_R' : 'hand_L') };
+      const w = this.hold * (side < 0 ? 1 : this.free);
+      const before = [limb.arm, limb.fore, limb.hand].map((b) => b.quaternion.clone());
+      const at = root.localToWorld(V().copy(side < 0 ? sp.grip : sp.left));
+      holdAt(limb, at, dir, V().set(side * 0.75, -0.6, -0.25).applyQuaternion(spin), side);
+      [limb.arm, limb.fore, limb.hand].forEach((b, i) => b.quaternion.slerpQuaternions(before[i], b.quaternion.clone(), w));
+      limb.arm.updateWorldMatrix(false, true);
+    }
+  }
+
+  /** the chest, legs and hips of the fishing pose */
+  _stance(out, s) {
+    const p = rodPose(ROD, { ...s, t: this.t, since: this.since, cast: this.cast });
+    const set = (n, x, y = 0, z = 0) => { out.rot[n] = new THREE.Quaternion().setFromEuler(_e.set(x, y, z)); };
+    set('Spine', p.lean * 0.4, p.twist * 0.3);
+    set('Spine1', p.lean * 0.4, p.twist * 0.45);
+    set('Spine2', p.lean * 0.2, p.twist * 0.25);
+    set('Neck', 0, -p.twist * 0.4);
+    set('Head', -p.lean * 0.5, -p.twist * 0.35);                       // the eyes stay on the water
+    // left foot ahead, right foot back; knees soft, soles flat
+    const c = p.crouch;
+    for (const [side, ahead] of [['Left', 1], ['Right', -1]]) {
+      const thigh = -p.stance * ahead - c / 2, knee = c + (ahead > 0 ? p.stance * 0.5 : 0);
+      set(`${side}UpLeg`, thigh, 0, ahead * 0.04); set(`${side}Leg`, knee); set(`${side}Foot`, -thigh - knee);
+    }
+    out.hips = [0, -c * c * 0.11 - p.stance * p.stance * 0.16];
+  }
+
+  /** a pose from poses.js as quaternions */
+  _written(s) {
+    const out = pose(this.cfg, { ...s, t: this.t, since: this.since });
+    const rot = {};
+    for (const n of JOINTS) rot[n] = new THREE.Quaternion().setFromEuler(_e.set(...out.joints[n]));
+    // bones the captured motion turns and the pose says nothing about go back to rest
+    for (const n of MOCAP.bones) if (!rot[n] && !n.endsWith('Hand')) rot[n] = new THREE.Quaternion();
+    return { rot, hips: [0, out.hips] };
+  }
+
+  _captured(dt, s, walking) {
+    const out = { rot: {}, hips: [0, 0] };
+    const move = clamp01(s.speed / s.walkSpeed), run = clamp01((s.speed - s.walkSpeed) / (s.runSpeed - s.walkSpeed));
+    const clips = MOCAP.clips;
+    if (s.camp === 'building') sample(MOCAP, 'kneel', this.t / clips.kneel.duration, 1, out);
+    else {
+      sample(MOCAP, 'idle', this.t / clips.idle.duration, 1, out);
+      // the cycle follows the ground covered, so the feet do not skate
+      const stride = clips.walk.stride + (clips.run.stride - clips.walk.stride) * run;
+      this.phase = move > 0.02 ? this.phase + (s.speed * dt) / stride : 0;
+      sample(MOCAP, 'walk', this.phase, walking ? move : 0, out);
+      sample(MOCAP, 'run', this.phase, walking ? run : 0, out);
+    }
+    if (s.air) {
+      this.airTime += dt;
+      sample(MOCAP, 'jump', this.t / clips.jump.duration, clamp01(this.airTime / 0.08), out);
+    } else {
+      if (this.airTime > 0) this.landLeft = this.cfg.landTime;
+      this.airTime = 0;
+      this.landLeft = Math.max(0, this.landLeft - dt);
+      // standing still the landing is felt in the knees; on the run the stride takes it
+      const k = this.landLeft / this.cfg.landTime;
+      sample(MOCAP, 'land', (1 - k) * 0.4, k * (1 - 0.75 * move), out, false);
+    }
+    if (s.air) out.hips[1] = 0;
+    // a wide coat: the arms are held a little further out than the captured body's
+    for (const [n, side] of [['LeftArm', 1], ['RightArm', -1]]) out.rot[n]?.premultiply(_q.setFromAxisAngle(_z, side * this.cfg.armSpread));
+    if (s.fishing && s.state !== 'idle') this._stance(out, s);
+    else if (move > 0 && !s.air) {
+      const roll = -this.turn * 0.022 * move, pitch = this.push * 0.014;
+      out.rot.Spine?.multiply(_q.setFromEuler(_e.set(pitch, 0, roll)));
+      out.rot.Head?.multiply(_q.setFromEuler(_e.set(-pitch * 0.5, THREE.MathUtils.clamp(this.turn * 0.05, -0.3, 0.3), -roll)));
+    }
+    delete out.rot.LeftHand; delete out.rot.RightHand;            // hands keep the grip set by the game
+    if (s.rod && s.camp !== 'building') {
+      // the rod arm stays where it can hold the rod, swaying only a little with the step
+      const carry = pose(this.cfg, { ...s, state: 'idle', camp: 'free', t: this.t, since: 0 }).joints;
+      for (const n of CARRY_ARM) {
+        const [x, y, z] = carry[n] ?? [0, 0, 0];
+        const sway = n === 'RightArm' ? -Math.sin(this.phase * Math.PI * 2) * this.cfg.rodSway * move : 0;
+        out.rot[n] = new THREE.Quaternion().setFromEuler(_e.set(x + sway, y, z));
+      }
+    }
+    return out;
   }
 }

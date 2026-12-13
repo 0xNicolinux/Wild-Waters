@@ -7,6 +7,7 @@
   "turnRate": 11,
   "maxWadeDepth": 0.45,
   "wadeDrag": 0.55,
+  "jumpSpeed": 4.2, "gravity": 13,
   "radius": 0.45,
   "rippleEvery": 0.45,
   "runRippleScale": 1.6,

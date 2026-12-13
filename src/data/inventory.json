@@ -1,0 +1,17 @@
+{
+  "_doc": "Inventory and bare hands (src/game/inventory.js, src/game/hands.js). slots: squares on the bar. bucketSize: things the bucket holds. start: the squares a new game has, in order. reach: metres to pick something up. put: metres in front where a thing is set down. forage: searching the ground for bait with bare hands.",
+  "slots": 9,
+  "bucketSize": 16,
+  "start": ["hands", "rod", "bucket"],
+  "reach": 1.7,
+  "put": 0.8,
+  "forage": {
+    "seconds": 1.6,
+    "cooldown": 60,
+    "radius": 2,
+    "treeReach": 1.8,
+    "grassHeight": 0.35,
+    "worm": { "id": "minhoca", "chance": 0.75, "min": 1, "max": 2 },
+    "cricket": { "id": "grilo", "chance": 0.5, "min": 1, "max": 1 }
+  }
+}

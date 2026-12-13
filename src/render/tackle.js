@@ -32,13 +32,13 @@ void main(){
 
 const FS_DEPTH = `layout(location=0) out vec4 O; void main(){ O=vec4(1.); }`;
 
-const material = (color, gloss = 0.2, belly = color) => new THREE.ShaderMaterial({
+export const material = (color, gloss = 0.2, belly = color) => new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide,
   uniforms: U({ uColor: { value: new THREE.Color(color) }, uBelly: { value: new THREE.Color(belly) }, uGloss: { value: gloss } }),
 });
 const depth = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: FS_DEPTH });
 
-function mesh(geometry, mat, parent) {
+export function mesh(geometry, mat, parent) {
   const m = new THREE.Mesh(geometry, mat);
   m.userData.shadow = depth;
   m.frustumCulled = false;
@@ -49,6 +49,28 @@ function mesh(geometry, mat, parent) {
 const LINE_POINTS = 24;
 const ROD_LENGTH = 1.9;
 const UP = new THREE.Vector3(0, 1, 0);
+
+/** a flattened spindle along x, one metre long until painted */
+export function fishModel() {
+  const group = new THREE.Group();
+  const skin = material('#888888', 0.6, '#dddddd'), finMat = material('#aa8844', 0.3);
+  mesh(new THREE.SphereGeometry(0.5, 20, 14).scale(1, 0.3, 0.16), skin, group);
+  mesh(new THREE.ConeGeometry(0.15, 0.24, 4).rotateZ(-Math.PI / 2).scale(1, 1, 0.12).translate(-0.56, 0, 0), finMat, group);
+  mesh(new THREE.ConeGeometry(0.09, 0.16, 4).scale(1.4, 1, 0.12).translate(-0.05, 0.19, 0), finMat, group);
+  const eye = material('#14110e', 1);
+  for (const z of [-0.065, 0.065]) mesh(new THREE.SphereGeometry(0.024, 8, 6).translate(0.34, 0.035, z), eye, group);
+  return {
+    group,
+    /** colours and size of a species (src/data/fishing.json); @returns {number} length in metres */
+    paint(species, cm) {
+      skin.uniforms.uColor.value.set(species.color); skin.uniforms.uBelly.value.set(species.belly);
+      finMat.uniforms.uColor.value.set(species.fin); finMat.uniforms.uBelly.value.set(species.fin);
+      const len = Math.max(0.36, cm / 100);
+      group.scale.setScalar(len);
+      return len;
+    },
+  };
+}
 
 /**
  * The fishing tackle in the world.
@@ -78,15 +100,8 @@ export function makeTackle(scene) {
   line.frustumCulled = false;
   scene.add(line);
 
-  // fish: a flattened spindle along x, hanging head-up from the line when caught
-  const fish = new THREE.Group();
-  const skin = material('#888888', 0.6, '#dddddd'), finMat = material('#aa8844', 0.3);
-  mesh(new THREE.SphereGeometry(0.5, 20, 14).scale(1, 0.3, 0.16), skin, fish);
-  mesh(new THREE.ConeGeometry(0.15, 0.24, 4).rotateZ(-Math.PI / 2).scale(1, 1, 0.12).translate(-0.56, 0, 0), finMat, fish);
-  mesh(new THREE.ConeGeometry(0.09, 0.16, 4).scale(1.4, 1, 0.12).translate(-0.05, 0.19, 0), finMat, fish);
-  const eye = material('#14110e', 1);
-  for (const z of [-0.065, 0.065]) mesh(new THREE.SphereGeometry(0.024, 8, 6).translate(0.34, 0.035, z), eye, fish);
-  scene.add(fish);
+  const fish = fishModel();
+  scene.add(fish.group);
 
   const bubbles = new THREE.Group();
   const foam = material('#e8f6f2', 0.9);
@@ -100,18 +115,15 @@ export function makeTackle(scene) {
     /** paints the rod like the one in hand (src/data/shop.json) */
     setRod(color) { blank.uniforms.uColor.value.set(color); blank.uniforms.uBelly.value.set(color); },
     /** rod, line and float are put away while camping */
-    setVisible(on) { rod.visible = line.visible = on; if (!on) bobber.visible = fish.visible = false; else if (!fish.visible) bobber.visible = true; },
+    setVisible(on) { rod.visible = line.visible = on; if (!on) bobber.visible = fish.group.visible = false; else if (!fish.group.visible) bobber.visible = true; },
     /**
      * @param {THREE.Vector3} hand grip position
-     * @param {number} yaw facing
-     * @param {number} elevation rod angle above the horizon, radians (> PI/2 = behind the head)
+     * @param {THREE.Vector3} toward unit direction of the rod (character/animator.js)
      * @returns {THREE.Vector3} the rod tip
      */
-    holdRod(hand, yaw, elevation) {
-      const h = Math.cos(elevation);
-      dir.set(Math.sin(yaw) * h, Math.sin(elevation), Math.cos(yaw) * h);
+    holdRod(hand, toward) {
       rod.position.copy(hand);
-      rod.quaternion.setFromUnitVectors(UP, dir);
+      rod.quaternion.setFromUnitVectors(UP, dir.copy(toward));
       return tip.copy(hand).addScaledVector(dir, ROD_LENGTH);
     },
     /**
@@ -146,14 +158,12 @@ export function makeTackle(scene) {
     },
     /** show the caught fish under the rod tip, or hide it with null */
     showFish(caught, yaw, t) {
-      fish.visible = !!caught;
+      fish.group.visible = !!caught;
       bobber.visible = !caught;
       if (!caught) return;
-      const s = caught.species, len = Math.max(0.36, caught.cm / 100);
-      skin.uniforms.uColor.value.set(s.color); skin.uniforms.uBelly.value.set(s.belly); finMat.uniforms.uColor.value.set(s.fin); finMat.uniforms.uBelly.value.set(s.fin);
-      fish.scale.setScalar(len);
-      fish.position.copy(tip).y -= 0.25 + len * 0.5;
-      fish.rotation.set(0, yaw + Math.sin(t * 5) * 0.25, Math.PI / 2 + Math.sin(t * 9) * 0.09, 'YXZ');
+      const len = fish.paint(caught.species, caught.cm);
+      fish.group.position.copy(tip).y -= 0.25 + len * 0.5;
+      fish.group.rotation.set(0, yaw + Math.sin(t * 5) * 0.25, Math.PI / 2 + Math.sin(t * 9) * 0.09, 'YXZ');
     },
   };
 }
