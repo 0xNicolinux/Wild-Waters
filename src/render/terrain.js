@@ -6,6 +6,8 @@
 import * as THREE from 'three';
 import { mat, loadRaw } from './lib.js';
 import { G, U, COMMON, SHADOW, TERRAIN_GLSL } from './common.js';
+import { shapeBed } from '../game/lakebed.js';
+import LAKEBED from '../data/lakebed.json';
 
 export async function loadTerrain() {
   const meta = await (await fetch('/assets/terrain.json')).json();
@@ -18,6 +20,7 @@ export async function loadTerrain() {
     t.generateMipmaps = mips; t.anisotropy = mips ? 8 : 1; t.unpackAlignment = 1; t.needsUpdate = true;
     return t;
   };
+  shapeBed(LAKEBED, relief, meta);
   G.uRelief.value = tex(relief, THREE.RedFormat, THREE.FloatType, false);
   G.uMA.value = tex(ma, THREE.RGBAFormat, THREE.UnsignedByteType, true);
   G.uMB.value = tex(mb, THREE.RGBAFormat, THREE.UnsignedByteType, true);
@@ -37,7 +40,9 @@ export async function loadTerrain() {
     if (i < 0 || j < 0 || i >= nx || j >= nz) return 0;
     return arr[(j * nx + i) * 4 + ch] / 255;
   };
-  return { meta, relief, ma, mb, lm, nx, nz, heightAt: at, water: (x, z) => mask(mb, x, z, 3), aoAt: (x, z) => mask(lm, x, z, 1) };
+  return { meta, relief, ma, mb, lm, nx, nz, heightAt: at, water: (x, z) => mask(mb, x, z, 3), aoAt: (x, z) => mask(lm, x, z, 1),
+    // how much of each kind of ground the shader paints here (weights as in the fragment shader below)
+    biome: (x, z) => ({ forest: mask(ma, x, z, 0), autumn: mask(ma, x, z, 1), snow: mask(ma, x, z, 2), meadow: mask(ma, x, z, 3), beach: mask(mb, x, z, 0) }) };
 }
 
 const VS = `

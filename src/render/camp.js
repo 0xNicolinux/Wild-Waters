@@ -1,5 +1,6 @@
 // A camp built out of code, piece by piece: tent, fire ring, log seat and a few things around. Every piece is
 // shaped on the real ground, so nothing floats. Building it, loose pieces shake on the grass and hop into place.
+import { boulderGeometry } from './rocks.js';
 import * as THREE from 'three';
 import { U, COMMON, SHADOW, TERRAIN_GLSL } from './common.js';
 import { makeFire } from './fire.js';
@@ -93,7 +94,7 @@ function pieces(layout) {
   // the fire ring and its wood
   for (let i = 0; i < 11; i++) {
     const a = (i / 11) * Math.PI * 2, r = 0.5 + hash(i) * 0.05, p = at(Math.cos(a) * r, Math.sin(a) * r, 0.04);
-    add(new THREE.IcosahedronGeometry(0.11 + hash(i + 3) * 0.05, 1).scale(1.15, 0.75, 1).rotateY(a).translate(p.x, p.y, p.z), i % 3 ? stone : stoneD);
+    add(boulderGeometry(3, i + 2).scale(0.11 + hash(i + 3) * 0.05, 0.11 + hash(i + 3) * 0.05, 0.11 + hash(i + 3) * 0.05).scale(1.15, 0.75, 1).rotateY(a).translate(p.x, p.y, p.z), i % 3 ? stone : stoneD);
   }
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2 + 0.4;

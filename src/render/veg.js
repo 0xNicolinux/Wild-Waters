@@ -2,6 +2,7 @@
 // Ported from crossps/world-turtle-3js web/veg.js (MIT License, Copyright (c) 2026 crossps), used with the author's permission.
 // Changes: no black hole / fall / lava; per-instance terrain shadow from horizon maps (moving sun); lake biomes in vBio; wind strength.
 import * as THREE from 'three';
+import { boulderGeometry } from './rocks.js';
 import { mat, loadRaw, rng } from './lib.js';
 import { U, COMMON, SHADOW, TERRAIN_GLSL } from './common.js';
 
@@ -190,7 +191,20 @@ function frond(M, R, root, dir, len, width, droop, rise, segs, cellId, ao, id = 
   for (let k = 0; k < segs; k++) { M.quad(rows[k][0], rows[k + 1][0], rows[k + 1][1], rows[k][1]); M.quad(rows[k][1], rows[k + 1][1], rows[k + 1][2], rows[k][2]); }
 }
 
-// a lumpy solid ball (far trees, rocks)
+// a weathered rock (render/rocks.js), squeezed to its radii
+function boulder(M, center, rad, detail, seed) {
+  const g = boulderGeometry(detail, seed), p = g.attributes.position, n = g.attributes.normal, base = [];
+  for (let k = 0; k < p.count; k++) {
+    const at = V(p.getX(k) * rad.x, p.getY(k) * rad.y, p.getZ(k) * rad.z).add(center);
+    const normal = V(n.getX(k) / rad.x, n.getY(k) / rad.y, n.getZ(k) / rad.z).normalize();
+    base.push(M.vert(at, normal, 0, 0, 3, 0, .3 + .7 * (p.getY(k) * .5 + .5), 7));
+  }
+  const i = g.index.array;
+  for (let k = 0; k < i.length; k += 3) M.i.push(base[i[k]], base[i[k + 1]], base[i[k + 2]]);
+  g.dispose();
+}
+
+// a lumpy solid ball (far trees, mushrooms)
 function blob(M, R, center, rad, detail, rough, id, ao0, ao1) {
   const ico = new THREE.IcosahedronGeometry(1, detail);
   const pos = ico.attributes.position;
@@ -205,7 +219,7 @@ function blob(M, R, center, rad, detail, rough, id, ao0, ao1) {
     const tri = [verts[k], verts[k + 1], verts[k + 2]];
     const ps = tri.map(v => V(v.d.x * rad.x, v.d.y * rad.y, v.d.z * rad.z).multiplyScalar(v.r).add(center));
     const fn = V().subVectors(ps[1], ps[0]).cross(V().subVectors(ps[2], ps[0])).normalize();
-    const ids = tri.map((v, j) => M.vert(ps[j], v.d.clone().lerp(fn, id === 3 ? .72 : .3).normalize(), 0, 0, id, 0, ao0 + (ao1 - ao0) * (v.d.y * .5 + .5), 7));
+    const ids = tri.map((v, j) => M.vert(ps[j], v.d.clone().lerp(fn, .3).normalize(), 0, 0, id, 0, ao0 + (ao1 - ao0) * (v.d.y * .5 + .5), 7));
     M.i.push(ids[0], ids[1], ids[2]);
   }
   ico.dispose();
@@ -300,7 +314,7 @@ function build(name, lod) {
       M.quad(ids[0], ids[1], ids[2], ids[3]);
     }
   } else if (name === 'rock' || name === 'rock_sand') {
-    blob(M, R, V(0, .35, 0), V(1.25, .85, 1.0), lod === 0 ? 3 : lod === 1 ? 1 : 0, lod === 0 ? .2 : .26, 3, .3, 1);
+    boulder(M, V(0, .3, 0), V(1.3, .95, 1.05), lod === 0 ? 9 : lod === 1 ? 4 : 1, name === 'rock' ? 3 : 8);
   } else if (name === 'snag') {
     const sd = lod === 0 ? 7 : 3;
     tube(M, [V(0, -1.5, 0), V(.25, 4, .1), V(-.2, 8.5, -.1), V(.15, 12.5, .1)], [.6, .42, .28, .04], sd, 6, .6, 1);
@@ -484,10 +498,16 @@ void main(){
   } else if(id==3){ // stone
     float f=vn3(vL*2.3), f2=vn3(vL*7.1), f3_=vn3(vL*.9);
     vec3 jit=vec3(vn3(vL*3.4), vn3(vL*3.4+5.), vn3(vL*3.4+11.))-.5;
-    N=normalize(N+jit*.55);
+    N=normalize(N+jit*.22);
     vec3 grey=mix(vec3(.075,.070,.060), vec3(.17,.15,.12), f)*(.7+.6*f2);
     vec3 red=mix(vec3(.30,.105,.045), vec3(.55,.29,.13), smoothstep(.3,.7,vn3(vec3(0.,vL.y*6.,0.)+f)))*(.75+.5*f2);
     vec3 black=vec3(.017,.014,.013)*(.6+1.2*f2);
+    // grain, pits and pale crusts of lichen; the fine detail goes before it can sparkle
+    float near_=1.-smoothstep(25.,110.,dist);
+    float grit=vn3(vL*19.), pit=vn3(vL*9.+4.);
+    grey*=1.+near_*((grit-.5)*.45-.18*smoothstep(.7,.9,pit));
+    grey=mix(grey, vec3(.23,.24,.18)*(.8+.4*grit), smoothstep(.56,.7,vn3(vL*2.7+17.))*.4);
+    N=normalize(N+(vec3(pit,grit,vn3(vL*9.+31.))-.5)*.5*near_);
     alb=mix(grey, red, vBio.x);
     alb=mix(alb, black, vBio.z);
     alb=mix(alb, vec3(.022,.058,.010)*(.5+f2), smoothstep(.45,.75,N.y*.5+f3_*.5)*vBio.w);

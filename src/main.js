@@ -73,6 +73,12 @@ import NETBOAT from './data/netBoat.json';
 import { Schools } from './game/schools.js';
 import { makeSchools } from './render/schools.js';
 import SCHOOLS from './data/schools.json';
+import { Hooked } from './game/hooked.js';
+import { makeFlora } from './render/flora.js';
+import FLORA from './data/flora.json';
+import { Fauna } from './game/fauna.js';
+import { makeFauna } from './render/fauna.js';
+import FAUNA from './data/fauna.json';
 
 const qs = new URLSearchParams(location.search);
 const loading = document.getElementById('loading');
@@ -151,7 +157,7 @@ async function boot() {
   // play mode
   let player = null, follow = null, input = null, move = null, fishing = null, hud = null, menu = null, wallet = null, map = null, discovery = null, camp = null, market = null, progress = null, stallPrompt = null;
   let openBucket = null;
-  let boat = null, boatView = null, rower = null, schools = null, schoolsView = null;
+  let boat = null, boatView = null, rower = null, schools = null, schoolsView = null, flora = null, fauna = null, faunaView = null, hooked = null;
   let hands = null, hotbar = null, worldItems = null, handsNow = { action: null, searching: null, event: null };
   const ui = document.getElementById('ui');
   if (!qs.has('cam') && !qs.has('char')) {
@@ -187,6 +193,19 @@ async function boot() {
     boatView = makeBoat(P.scene, BOAT);
     schools = new Schools(SCHOOLS, FISHING.species, (x, z) => -P.terrain.heightAt(x, z), (x, z) => regionOf(x, z).id);
     schoolsView = makeSchools(P.scene, SCHOOLS.max);
+    hooked = new Hooked(FISHING.hooked);
+    // grass, flowers, cattails and weeds: nothing grows through the village, the stall, the pier or a camp
+    // the animals keep off the same built places
+    fauna = new Fauna(FAUNA, {
+      heightAt: (x, z) => P.terrain.heightAt(x, z), biome: (x, z) => P.terrain.biome(x, z),
+      free: (x, z) => !marks.blocked(x, z, 0.4) && deckAt(LANDMARKS.pier, x, z) === null && !camp.camps.list.some((c) => Math.hypot(x - c.x, z - c.z) < FLORA.camps),
+    });
+    faunaView = makeFauna(P.scene, FAUNA);
+    flora = makeFlora(P.scene, FLORA, {
+      heightAt: (x, z) => P.terrain.heightAt(x, z), biome: (x, z) => P.terrain.biome(x, z),
+      free: (x, z) => !marks.blocked(x, z, 0.2) && deckAt(LANDMARKS.pier, x, z) === null
+        && Math.hypot(x - SHOP.stall.x, z - SHOP.stall.z) > 2.5 && !camp.camps.list.some((c) => Math.hypot(x - c.x, z - c.z) < FLORA.camps),
+    });
     rower = { aboard: false, stand: 0, wake: 0, since: 0, prompt: document.createElement('div') };
     rower.prompt.className = 'stall-prompt'; rower.prompt.hidden = true;
     ui.appendChild(rower.prompt);
@@ -320,7 +339,7 @@ async function boot() {
     else { ui.hidden = true; menu.open(false, tod.hour); }
     if (qs.has('map')) openMap();
     if (qs.has('camp')) { camp.key('KeyB', player, fisher, true); camp.update(0, { player, fisher, camYaw: follow.yaw, button: { pressed: true }, moving: false }); }
-    window.__progress = progress; window.__player = player; window.__input = input; window.__fishing = fishing.state; window.__camp = camp; window.__inv = inv; window.__boat = boat; window.__schools = schools;
+    window.__progress = progress; window.__player = player; window.__input = input; window.__fishing = fishing.state; window.__camp = camp; window.__inv = inv; window.__boat = boat; window.__schools = schools; window.__flora = flora; window.__fauna = fauna; window.__faunaView = faunaView;
   }
 
   const animator = player && new Animator(fisher, ANIMATION);
@@ -408,7 +427,15 @@ async function boot() {
       if (Math.abs(boat.speed) > BOAT.stillSpeed) threats.push(boat);
       const floating = ['waiting', 'bite'].includes(fishing.state.state);
       schools.update(dt, { focus: player.pos, night: tod.isNight, threats, lure: floating ? fishing.state.bob : null });
-      schoolsView.update(schools);
+      // the one on the line, drawn with the rest but moved by the fishing
+      const one = hooked.update(dt, fishing.state, player.pos, fishing.tip);
+      if (one && !one.world) one.y += fishing.waterAt(one.x, one.z);
+      schoolsView.update(schools, one);
+      // animals mind the player wherever they are, and a boat under way
+      const scary = [{ x: player.pos.x, z: player.pos.z }, ...threats];
+      for (const s of fauna.update(dt, { focus: player.pos, night: tod.isNight, threats: scary })) P.water.splash(s.x, s.z, s.depth, s.radius);
+      faunaView.update(fauna, fishing.waterAt);
+      flora.update(player.pos, camp.camps.list.length);
       follow.update(dt, player, input.takeLook(), input.takeWheel());
       player.moving = moving;
     }
@@ -516,17 +543,20 @@ function makeFishingLoop(P, fisher, tod, weather, progress, schoolAt) {
   Object.assign(state, { xp: progress.fishing.xp, chests: progress.fishing.chests, caughtIds: new Set(progress.fishing.caught) });
   const hud = makeFishingHud(document.getElementById('ui'), FISHING.quality.names);
   const hand = new THREE.Vector3();
-  const SPLASH = { splash: [0.16, 0.3], nibble: [0.05, 0.2], bite: [0.2, 0.35], run: [0.12, 0.35], caught: [0.2, 0.45], escaped: [0.1, 0.3] };
-  let bubbleRing = 0;
+  const SPLASH = { splash: [0.16, 0.3], nibble: [0.05, 0.2], bite: [0.12, 0.3], run: [0.06, 0.3], caught: [0.2, 0.45], escaped: [0.1, 0.3] };
+  let bubbleRing = 0, landing = 0;
 
   return {
     state,
+    /** where the rod ends, for the catch on its way up (game/hooked.js) */
+    tip: new THREE.Vector3(),
     /** height of the drawn surface, for whatever floats */
     waterAt,
     update(dt, button, player, camping, rodDir) {
       fisher.root.updateMatrixWorld(true);
       fisher.socket('hand_R').getWorldPosition(hand);
       const tip = tackle.holdRod(hand, rodDir);
+      this.tip.copy(tip);
       state.bait = progress.bag.current;
       state.rod = progress.rod;
       tackle.setRod(progress.rod.color);
@@ -541,10 +571,12 @@ function makeFishingLoop(P, fisher, tod, weather, progress, schoolAt) {
       const out = ['flying', 'waiting', 'bite', 'minigame'].includes(state.state);
       const slack = state.state === 'minigame' ? (state.reeling ? 0.02 : 0.25) : state.state === 'waiting' ? 0.4 : 0.05;
       tackle.setLine(out ? state.bob : null, out ? slack : 0);
-      tackle.showFish(state.state === 'caught' ? state.fish : null, player.yaw, G.uT.value);
+      // the catch hangs from the rod only once it has come up out of the water
+      landing = state.state === 'caught' ? landing + dt : 0;
+      tackle.showFish(landing >= FISHING.hooked.lift ? state.fish : null, player.yaw, G.uT.value);
       const b = state.bubbles && { ...state.bubbles, y: waterAt(state.bubbles.x, state.bubbles.z) };
       tackle.showBubbles(b, G.uT.value);
-      if (b && (bubbleRing += dt) > 0.6) { bubbleRing = 0; P.water.splash(b.x, b.z, 0.03, 0.2); }
+      if (b && (bubbleRing += dt) > 0.35) { bubbleRing = 0; P.water.splash(b.x + Math.sin(G.uT.value * 7) * 0.4, b.z + Math.cos(G.uT.value * 11) * 0.4, 0.03, 0.14); }
       tackle.setVisible(!camping);
       hud.update(state, !camping, progress.bag);
     },

@@ -40,7 +40,7 @@ describe('schools', () => {
     const before = dist(k, boat);
     run(s, 2, { threats: [boat] });
     expect(dist(k, boat)).toBeGreaterThan(before + 1.5);
-    run(s, CFG.fear.calmAfter + 0.5);
+    run(s, CFG.habits[k.species.behaviour].fear.calmAfter + 0.5);
     expect(k.fear).toBe(0);
   });
 
@@ -57,6 +57,26 @@ describe('the float', () => {
     expect(s.at(k.x, k.z, 0.5)).toBeTruthy();
     expect(s.at(k.x + 500, k.z, 0.5)).toBeNull();
     run(s, 12, { lure });
-    expect(dist(k, lure)).toBeLessThan(1.5);
+    expect(dist(k, lure)).toBeLessThan(CFG.habits[k.species.behaviour].lure.ring + 1.5);
+  });
+});
+
+describe('temperament', () => {
+  const of = (behaviour) => {
+    const s = make(); run(s, 1);
+    s.list = [s.list[0]];
+    const k = s.list[0];
+    Object.assign(k, { species: { ...k.species, behaviour, when: 'any' }, x: 0, z: 0, speed: CFG.habits[behaviour].speed[0], resting: false, beat: 0 });
+    return { s, k };
+  };
+  it('a lurking kind hangs still between dashes, a cruising one keeps going', () => {
+    const still = (behaviour) => { const { s, k } = of(behaviour); let n = 0; for (let i = 0; i < 600; i++) { run(s, 1 / 30); n += k.resting; } return n / 600; };
+    expect(still('dart')).toBeGreaterThan(0.6);
+    expect(still('floater')).toBeLessThan(0.2);
+  });
+  it('a wary kind flees from further off than a slow bottom feeder', () => {
+    const fled = (behaviour) => { const { s, k } = of(behaviour); run(s, 0.2, { threats: [{ x: k.x + 5, z: k.z }] }); return k.fear > 0; };
+    expect(fled('floater')).toBe(true);
+    expect(fled('sinker')).toBe(false);
   });
 });

@@ -1,0 +1,29 @@
+{
+  "_doc": "Small plants around the player (src/game/flora.js says where, src/render/flora.js draws). Metres. radius: how far they are drawn (reach: a kind's own); cell: grid the placing is computed on. Each kind: side = tries per cell are side x side on a jittered grid (even spread); y = ground height range (lake surface 0); size = height range; patch/share = metres of the clumps and how much of the ground they cover. fields: flower fields of one kind each, fixed ones in list plus one in a macro x macro square with odds chance; radius = range. colors are linear rgb.",
+  "radius": 46, "cell": 5, "camps": 4.5,
+  "grass": { "side": 6, "y": [0.22, 140], "size": [0.18, 0.32], "patch": 9, "share": 0.74, "maxSlope": 0.75, "maxBeach": 0.35,
+    "colors": { "meadow": [[0.035, 0.11, 0.015], [0.15, 0.23, 0.035]], "autumn": [[0.19, 0.12, 0.02], [0.38, 0.25, 0.045]], "forest": [[0.018, 0.055, 0.009], [0.06, 0.125, 0.02]] } },
+  "grassMid": { "side": 4, "y": [0.22, 120], "size": [0.42, 0.66], "patch": 12, "share": 0.52, "maxSlope": 0.7, "maxBeach": 0.3 },
+  "grassTall": { "side": 4, "y": [0.25, 100], "size": [0.95, 1.35], "patch": 16, "share": 0.4, "maxSlope": 0.6, "maxBeach": 0.25 },
+  "flower": { "side": 4, "fieldSide": 8, "reach": 60, "y": [0.3, 90], "size": [0.28, 0.5], "patch": 13, "share": 0.33, "maxSlope": 0.6, "maxBeach": 0.3,
+    "colors": [[0.72, 0.7, 0.6], [0.8, 0.5, 0.035], [0.6, 0.11, 0.24], [0.27, 0.13, 0.55]] },
+  "sunflower": { "side": 5, "reach": 100, "y": [0.3, 90], "size": [1.1, 1.6], "maxSlope": 0.5, "maxBeach": 0.2, "face": 1.6, "colors": [[0.72, 0.36, 0.004]] },
+  "lavender": { "side": 6, "reach": 80, "y": [0.3, 90], "size": [0.55, 0.78], "maxSlope": 0.55, "maxBeach": 0.2, "colors": [[0.23, 0.09, 0.5]] },
+  "cattail": { "side": 4, "y": [-0.45, 0.2], "size": [1.1, 1.8], "patch": 11, "share": 0.36 },
+  "weed": { "side": 3, "y": [-3.2, -0.55], "size": [0.45, 1.3], "patch": 8, "share": 0.4 },
+  "pebble": { "side": 4, "reach": 40, "y": [-4, -0.12], "size": [0.07, 0.22], "patch": 7, "share": 0.42 },
+  "boulder": { "side": 2, "reach": 70, "y": [-7, -1.1], "size": [0.5, 1.4], "patch": 14, "share": 0.34 },
+  "ledge": { "side": 1, "reach": 70, "y": [-7, -1.0], "size": [1.1, 2.4], "patch": 19, "share": 0.36 },
+  "log": { "side": 1, "reach": 60, "y": [-6, -0.9], "size": [1.8, 3.6], "patch": 23, "share": 0.34 },
+  "tufa": { "side": 1, "reach": 90, "y": [-9, -1.6], "size": [1.2, 2.4], "spots": [{ "x": -790, "z": -285, "r": 9 }, { "x": -770, "z": -215, "r": 7 }] },
+  "fields": {
+    "macro": 70, "chance": 0.3, "radius": [9, 17],
+    "types": { "sunflower": { "kind": "sunflower" }, "lavender": { "kind": "lavender" }, "daisy": { "kind": "flower", "color": 0 }, "poppy": { "kind": "flower", "color": 2 } },
+    "list": [
+      { "type": "sunflower", "x": -885, "z": -268, "r": 14 },
+      { "type": "lavender", "x": -884, "z": -232, "r": 12 },
+      { "type": "daisy", "x": -858, "z": -330, "r": 11 },
+      { "type": "poppy", "x": -905, "z": -300, "r": 12 }
+    ]
+  }
+}

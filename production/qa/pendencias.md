@@ -95,3 +95,8 @@ Anotado em 2026-12-13. Para corrigir depois que o jogo estiver jogável.
 - [ ] Não testado na tela: chegada e descida nas ilhas, praia, tempestade, remar de ré e girar no lugar.
 - [ ] O pescador não acompanha a inclinação do casco nas ondas.
 - [ ] Sem som de remo.
+
+## Fauna, flora e fundo (2026-12-13)
+- Não visto em movimento por mim: fuga dos bichos, nado, voo, saltos (só testes e fotos paradas).
+- Samambaia antiga com cara de rede/tela quando vista de perto.
+- Bichos não têm som nem colisão; vagalumes só à noite.

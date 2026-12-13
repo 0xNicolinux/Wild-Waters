@@ -104,9 +104,9 @@ export function makeTackle(scene) {
   scene.add(fish.group);
 
   const bubbles = new THREE.Group();
-  const foam = material('#e8f6f2', 0.9);
-  const ball = new THREE.SphereGeometry(1, 8, 6);
-  for (let i = 0; i < 9; i++) mesh(ball, foam, bubbles);
+  const foam = material('#9fc9c4', 0.9);
+  const rim = new THREE.TorusGeometry(1, 0.16, 5, 16).rotateX(Math.PI / 2);     // a bubble seen as the ring it leaves
+  for (let i = 0; i < 16; i++) mesh(rim, foam, bubbles);
   scene.add(bubbles);
 
   const tip = new THREE.Vector3(), dir = new THREE.Vector3(), end = new THREE.Vector3();
@@ -151,9 +151,11 @@ export function makeTackle(scene) {
       if (!at) return;
       bubbles.position.set(at.x, at.y, at.z);
       bubbles.children.forEach((b, i) => {
-        const life = (t * (0.7 + (i % 3) * 0.25) + i * 0.37) % 1, a = i * 2.4, r = 0.12 + (i % 4) * 0.14;
-        b.position.set(Math.cos(a) * r, life * 0.12, Math.sin(a) * r);
-        b.scale.setScalar(0.03 + 0.05 * Math.sin(life * Math.PI));
+        // each rises, swells and bursts, then comes up again somewhere else
+        const clock = t * (0.55 + (i % 4) * 0.17) + i * 0.37, life = clock % 1, a = i * 2.4 + Math.floor(clock) * 1.9, r = 0.06 + ((i * 5 + Math.floor(clock) * 3) % 9) * 0.07;
+        b.position.set(Math.cos(a) * r, 0.006, Math.sin(a) * r);
+        b.scale.setScalar(0.008 + (0.012 + (i % 3) * 0.008) * life);
+        b.visible = life < 0.85;
       });
     },
     /** show the caught fish under the rod tip, or hide it with null */

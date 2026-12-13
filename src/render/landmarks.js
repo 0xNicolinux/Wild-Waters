@@ -5,6 +5,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, COMMON } from './common.js';
 import { material, depth } from './camp.js';
 import { rng } from './lib.js';
+import { boulderGeometry } from './rocks.js';
+import { flowerParts } from './flora.js';
 import { pushOut } from '../game/collision.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -111,13 +113,15 @@ function fence(c, T, pts) {
 }
 
 function flowerBed(c, T, x, z, R) {
-  const colors = ['#d8364f', '#f2c33c', '#eee8da', '#9a5fc0', '#ef7f3a'];
-  const main = colors[Math.floor(R() * colors.length)];
-  for (let i = 0; i < 26; i++) {
-    const a = R() * 6.283, r = Math.sqrt(R()) * 1.6, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r, y = T.heightAt(px, pz), h = 0.25 + R() * 0.25;
-    c.rod(V(px, y - 0.05, pz), V(px, y + h, pz), 0.018, '#3f7a35', 3);
-    c.add(new THREE.IcosahedronGeometry(0.09 + R() * 0.05, 0).scale(1, 0.6, 1).translate(px, y + h, pz), R() < 0.75 ? main : '#eee8da', 0.2);
-    c.add(new THREE.IcosahedronGeometry(0.14, 0).scale(1, 0.55, 1).translate(px + 0.1, y + 0.08, pz), '#4d8c3a', 0.4);
+  const colors = ['#d8364f', '#e9b52c', '#e6dfc8', '#8f57b4', '#e2722f'];
+  const main = colors[Math.floor(R() * colors.length)], pale = '#e6dfc8';
+  // the same flower that grows wild (render/flora.js), planted close
+  for (let i = 0; i < 34; i++) {
+    const a = R() * 6.283, r = Math.sqrt(R()) * 1.6, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+    const parts = flowerParts(), size = 0.3 + R() * 0.24, turn = R() * 6.283, color = R() < 0.75 ? main : pale;
+    for (const [geo, paint] of [[parts.green, '#3f7a35'], [parts.petals, color], [parts.heart, '#d99a1e']]) {
+      c.add(geo.scale(size, size, size).rotateY(turn).translate(px, T.heightAt(px, pz) - 0.02, pz), paint, 0.25);
+    }
   }
 }
 
@@ -159,14 +163,7 @@ function willow(c, T, at, R) {
 
 function stones(c, T, at, R) {
   for (const [dx, dz, h] of [[-3.2, 0, 9.5], [3.0, 1.2, 8.2]]) {
-    const g = new THREE.IcosahedronGeometry(1, 2);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const v = V(p.getX(i), p.getY(i), p.getZ(i));
-      const k = 1 + 0.16 * Math.sin(v.x * 5.1 + v.y * 3.3) * Math.cos(v.z * 4.7 + v.y * 6.1);
-      p.setXYZ(i, v.x * k * 1.7, v.y * k * h * 0.55 * (1 - 0.12 * v.y), v.z * k * 1.4);
-    }
-    g.computeVertexNormals();
+    const g = boulderGeometry(12, dx > 0 ? 21 : 34, 0.8).scale(1.7, h * 0.55, 1.4);
     c.add(g.rotateY(R() * 3).rotateZ(dx * 0.02).translate(at.x + dx, T.heightAt(at.x + dx, at.z + dz) + h * 0.45, at.z + dz), '#8b867d', 0.7);
   }
 }

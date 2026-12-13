@@ -5,6 +5,7 @@
     "wait": [3, 10],
     "rainWaitScale": 0.65,
     "rainThreshold": 0.2,
+    "approach": 2.6,
     "nibbles": [1, 3],
     "nibbleGap": [0.5, 1.4],
     "nibbleSink": 0.05,
@@ -31,6 +32,7 @@
     {"id": "corvina", "name": "Corvina-dourada", "rarity": "Incomum", "weight": 18, "kg": [0.8, 5], "cm": [32, 65], "when": "any", "color": "#c9a96a", "belly": "#f6ecd0", "fin": "#d68b30", "difficulty": 50, "behaviour": "mixed", "region": "enseada"}
   ],
   "school": { "radius": 2.5, "speedup": 2, "chance": 0.85 },
+  "hooked": { "from": 4, "depth": 0.16, "lift": 0.8, "leapEvery": 2.4, "leapTime": 0.6, "leapHeight": 0.6, "leapClear": 4 },
   "bubbles": {
     "gap": [10, 24],
     "life": 22,

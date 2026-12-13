@@ -203,3 +203,19 @@ describe('casting onto a school', () => {
     expect(f.fish.species.id).not.toBe('traira');
   });
 });
+
+describe('the fish coming to the float', () => {
+  it('is settled before the bite and is the one that bites', () => {
+    const f = make();
+    cast(f); until(f, 'waiting');
+    expect(f.approach).toBe(0);
+    let seen = null;
+    for (let i = 0; i < 2000 && f.state === 'waiting'; i++) {
+      f.update(0.02, { pressed: false, held: false, released: false, wheel: 0 }, { tip: { x: 0, y: 2, z: 1 }, player: { x: 0, z: 0 }, yaw: 0, night: false, rain: 0 });
+      if (f.fish && !seen) seen = f.fish;
+      if (f.state === 'waiting' && seen) expect(f.approach).toBeGreaterThanOrEqual(0);
+    }
+    expect(f.state).toBe('bite');
+    expect(f.fish).toBe(seen);
+  });
+});

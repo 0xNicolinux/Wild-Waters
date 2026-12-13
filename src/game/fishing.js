@@ -94,7 +94,7 @@ export class Fishing {
    * @param {number} dt seconds
    * @param {{pressed:boolean, held:boolean, released:boolean, wheel:number}} input primary button and wheel (negative = reel)
    * @param {{tip:{x,y,z}, player:{x,z}, yaw:number, night:boolean, rain:number}} ctx
-   * @returns {string[]} events: cast, splash, ground, reeled, nibble, bite, hooked, missed, run, chest, escaped, caught
+   * @returns {string[]} events: cast, splash, ground, reeled, approach, nibble, bite, hooked, missed, run, chest, escaped, caught
    */
   update(dt, input, ctx) {
     const ev = [];
@@ -155,6 +155,19 @@ export class Fishing {
     return s && speciesWeight(s, this.bait) > 0 ? s : null;
   }
 
+  /** what is about to take the float */
+  _pick(ctx) {
+    const Q = this.cfg.quality;
+    const bonus = (Q.shoreBonus * this.shoreDistance(this.bob.x, this.bob.z)) / Q.farShore + Q.levelBonus * this.level;
+    const school = this._school();
+    const species = school && this.rand() < this.cfg.school.chance ? school
+      : pickSpecies(this.cfg.species, ctx.night, this.rand, this.world.regionAt?.(this.bob.x, this.bob.z), this.bait);
+    return rollFish(species, this.rand, bonus);
+  }
+
+  /** 0 = out of sight, 1 = at the float: how close the fish that will bite has come */
+  get approach() { return this.state === 'waiting' && this.fish ? Math.max(0, Math.min(1, 1 - this._t / this.cfg.bite.approach)) : 0; }
+
   /** now and then a patch of bubbles shows up in front of the player: fish bite much faster there */
   _bubble(dt, ctx) {
     const B = this.cfg.bubbles;
@@ -180,6 +193,7 @@ export class Fishing {
         if (this.bubbles && Math.hypot(b.x - this.bubbles.x, b.z - this.bubbles.z) <= this.cfg.bubbles.radius) this._t /= this.cfg.bubbles.speedup;
         if (this._school()) this._t /= this.cfg.school.speedup;
         this._nibbles = Math.round(this._range(this.cfg.bite.nibbles));
+        this.fish = null;
         ev.push('splash');
       }
     } else if (b.y <= Math.max(this.world.groundAt(b.x, b.z), 0)) {
@@ -193,17 +207,14 @@ export class Fishing {
     if (input.pressed) { this._end(''); ev.push('reeled'); return; }
     // fish bite faster in the rain
     this._t -= dt / (ctx.rain > B.rainThreshold ? B.rainWaitScale : 1);
+    // the fish is settled a little before it arrives, so it can be seen swimming up
+    if (!this.fish && this._t <= B.approach) { this.fish = this._pick(ctx); ev.push('approach'); }
     if (this._t > 0) return;
     if (this._nibbles > 0) {
       this._nibbles--; this._t = this._range(B.nibbleGap);
       this.sink = B.nibbleSink; ev.push('nibble');
     } else {
-      const Q = this.cfg.quality;
-      const bonus = (Q.shoreBonus * this.shoreDistance(this.bob.x, this.bob.z)) / Q.farShore + Q.levelBonus * this.level;
-      const school = this._school();
-      const species = school && this.rand() < this.cfg.school.chance ? school
-        : pickSpecies(this.cfg.species, ctx.night, this.rand, this.world.regionAt?.(this.bob.x, this.bob.z), this.bait);
-      this.fish = rollFish(species, this.rand, bonus);
+      this.fish ??= this._pick(ctx);
       this.state = 'bite'; this._t = B.window; ev.push('bite');
     }
   }

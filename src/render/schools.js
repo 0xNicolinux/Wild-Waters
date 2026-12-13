@@ -55,13 +55,16 @@ export function makeSchools(scene, max) {
   const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: FS, uniforms: U() });
   const mesh = new THREE.InstancedMesh(geo, mat, max);
   mesh.frustumCulled = false;
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color(), e = new THREE.Euler();
   mesh.setColorAt(0, c);                                  // makes the colour buffer before the first compile
   mesh.count = 0;
   scene.add(mesh);
   return {
-    /** @param {import('../game/schools.js').Schools} schools */
-    update(schools) {
+    /**
+     * @param {import('../game/schools.js').Schools} schools
+     * @param {{x,y,z,heading,pitch,length,species}|null} [one] the fish on the line (game/hooked.js), y in the world
+     */
+    update(schools, one = null) {
       let i = 0;
       schools.each((x, y, z, heading, length, species, ph, hurry) => {
         if (i >= max) return;
@@ -69,9 +72,17 @@ export function makeSchools(scene, max) {
         mesh.setMatrixAt(i, m.compose(p.set(x, y, z), q, s.setScalar(length)));
         mesh.setColorAt(i, c.set(species.color));
         phase.array[i] = ph;
-        beat.array[i] = 6 + 10 * hurry + 1.5 / Math.max(length, 0.2);
+        beat.array[i] = Math.max(2, 6 + 10 * hurry) + 1.5 / Math.max(length, 0.2);   // hurry < 0: hanging still
         i++;
       });
+      if (one && i < max) {
+        q.setFromEuler(e.set(0, one.heading - Math.PI / 2, -one.pitch, 'YZX'));
+        mesh.setMatrixAt(i, m.compose(p.set(one.x, one.y, one.z), q, s.setScalar(one.length)));
+        mesh.setColorAt(i, c.set(one.species.color).multiplyScalar(2.6));   // the one that matters stands out
+        phase.array[i] = 0;
+        beat.array[i] = 7 + 12 * one.hurry;
+        i++;
+      }
       mesh.count = i;
       mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = phase.needsUpdate = beat.needsUpdate = true;
     },

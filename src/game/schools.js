@@ -6,6 +6,7 @@ import { pickSpecies } from './fishing.js';
 const TAU = Math.PI * 2;
 const wrap = (a) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
 const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export class Schools {
   /**
@@ -23,6 +24,9 @@ export class Schools {
 
   _range([a, b]) { return lerp(a, b, this.rand()); }
 
+  /** how a species carries itself (cfg.habits, by its behaviour in fishing.json) */
+  _habit(species) { return this.cfg.habits[species.behaviour] ?? this.cfg.habits.calm; }
+
   /** a new school somewhere in the ring around the focus, or null if that spot is not water enough */
   _spawn(focus, night, from) {
     const c = this.cfg, a = this.rand() * TAU, r = lerp(from, c.far, this.rand());
@@ -31,12 +35,14 @@ export class Schools {
     const s = pickSpecies(this.species, night, this.rand, this.regionAt(x, z));
     const [lo, hi] = c.size[s.rarity];
     const n = lo + Math.floor(this.rand() * (hi - lo + 1));
-    // loose formation: each fish has its own place and its own rhythm
+    const h = this._habit(s);
+    // loose formation: each fish has its own place, rhythm and nerve
     const fish = Array.from({ length: n }, () => ({
-      side: (this.rand() * 2 - 1) * c.spread, along: (this.rand() * 2 - 1) * c.spread, up: this.rand() - 0.5,
+      side: (this.rand() * 2 - 1) * h.spread, along: (this.rand() * 2 - 1) * h.spread, up: this.rand() - 0.5,
       cm: lerp(s.cm[0], s.cm[1], this.rand() * this.rand()), phase: this.rand() * TAU,
+      away: this.rand() * TAU, nerve: 0.4 + this.rand() * 1.2,
     }));
-    return { species: s, night, x, z, heading: this.rand() * TAU, depth: this._range(c.depth), speed: this._range(c.speed), fear: 0, age: 0, fish };
+    return { species: s, night, x, z, heading: this.rand() * TAU, depth: this._range(h.depth), speed: this._range(h.speed), fear: 0, age: 0, beat: 0, resting: false, fish };
   }
 
   /**
@@ -45,7 +51,7 @@ export class Schools {
    *   focus: where the schools are kept (the player); threats: what makes noise in the water; lure: a float on the water
    */
   update(dt, { focus, night, threats, lure = null }) {
-    const c = this.cfg, F = c.fear;
+    const c = this.cfg;
     const first = this.t === 0;
     this.t += dt;
     this.list = this.list.filter((s) => Math.hypot(s.x - focus.x, s.z - focus.z) <= c.drop && (s.species.when === 'any' || (s.species.when === 'night') === night));
@@ -55,6 +61,7 @@ export class Schools {
       if (s) { if (first) s.age = c.fadeIn; this.list.push(s); }
     }
     for (const s of this.list) {
+      const h = this._habit(s.species), F = h.fear;
       s.age += dt;
       for (const q of threats) {
         if (Math.hypot(s.x - q.x, s.z - q.z) >= F.radius) continue;
@@ -63,23 +70,26 @@ export class Schools {
       }
       s.fear = Math.max(0, s.fear - dt);
       const scared = s.fear / F.calmAfter;
+      // swim a while, hang still a while
+      if ((s.beat -= dt) <= 0) { s.resting = !s.resting && h.rest[1] > 0; s.beat = this._range(s.resting ? h.rest : h.burst); }
       // wander; when frightened, turn hard away from what caused it
       s.heading += scared > 0 ? wrap(s.flee - s.heading) * Math.min(1, dt * 6)
-        : Math.sin(this.t * 0.37 + s.fish[0].phase * 5) * c.turn * 0.4 * dt;
-      // a school that finds a float stays about it
-      let speed = lerp(s.speed, F.speed, scared);
+        : Math.sin(this.t * 0.37 + s.fish[0].phase * 5) * h.turn * 0.4 * dt;
+      let speed = scared > 0 ? lerp(s.speed, F.speed, scared) : s.speed * (s.resting ? 0.08 : 1);
+      // a float draws them, each kind in its own way: some crowd it, some keep circling wide
       if (lure && !scared) {
-        const d = Math.hypot(lure.x - s.x, lure.z - s.z);
-        if (d < c.lure.radius) {
-          s.heading += wrap(Math.atan2(lure.x - s.x, lure.z - s.z) - s.heading) * Math.min(1, dt * 2);
-          speed *= Math.min(1, d / c.lure.radius);
+        const d = Math.hypot(lure.x - s.x, lure.z - s.z), L = h.lure;
+        if (d < L.radius) {
+          const to = Math.atan2(lure.x - s.x, lure.z - s.z), around = d < L.ring * 1.6 ? clamp((L.ring * 1.6 - d) / L.ring, 0, 1) * (Math.PI / 2) : 0;
+          s.heading += wrap(to + around * (s.fish[0].phase > Math.PI ? 1 : -1) - s.heading) * Math.min(1, dt * L.pull);
+          speed = Math.min(speed, 0.15 + Math.abs(d - L.ring) * 0.5);
         }
       }
       // shallows ahead: turn until there is water again
       const ahead = (h) => this.depthAt(s.x + Math.sin(h) * c.lookAhead, s.z + Math.cos(h) * c.lookAhead);
       if (ahead(s.heading) < c.minDepth) {
         const left = ahead(s.heading - 1.2), right = ahead(s.heading + 1.2);
-        s.heading += (right >= left ? 1 : -1) * c.turn * 3 * dt;
+        s.heading += (right >= left ? 1 : -1) * h.turn * 3 * dt;
       }
       const x = s.x + Math.sin(s.heading) * speed * dt, z = s.z + Math.cos(s.heading) * speed * dt;
       if (this.depthAt(x, z) >= c.minDepth) { s.x = x; s.z = z; }
@@ -89,10 +99,10 @@ export class Schools {
 
   /** @returns {object|null} species of the closest school reaching within r of (x,z) */
   at(x, z, r) {
-    let best = null, near = r + this.cfg.spread;
+    let best = null, near = Infinity;
     for (const s of this.list) {
       const d = Math.hypot(s.x - x, s.z - z);
-      if (d <= near) { near = d; best = s.species; }
+      if (d <= r + this._habit(s.species).spread && d < near) { near = d; best = s.species; }
     }
     return best;
   }
@@ -104,17 +114,20 @@ export class Schools {
   each(f) {
     const c = this.cfg;
     for (const s of this.list) {
-      const scared = s.fear / c.fear.calmAfter, open = 1 + scared * (c.fear.scatter - 1);
+      const h = this._habit(s.species), scared = s.fear / h.fear.calmAfter;
       const sin = Math.sin(s.heading), cos = Math.cos(s.heading), grown = Math.min(1, s.age / c.fadeIn);
       for (const q of s.fish) {
-        const side = q.side * open + Math.sin(this.t * 0.9 + q.phase) * 0.18;
-        const along = q.along * open + Math.sin(this.t * 0.6 + q.phase * 2) * 0.22;
+        // frightened, each one breaks its own way, the jumpy ones furthest
+        const burst = scared * (h.fear.scatter - 1) * q.nerve;
+        const side = q.side + Math.sin(this.t * 0.9 * q.nerve + q.phase) * 0.22 + Math.sin(q.away) * burst;
+        const along = q.along + Math.sin(this.t * 0.6 * q.nerve + q.phase * 2) * 0.28 + Math.cos(q.away) * burst;
         const x = s.x + cos * side + sin * along, z = s.z - sin * side + cos * along;
         const bed = -this.depthAt(x, z);
         if (bed > -0.12) continue;                    // never out of the water
         const length = Math.max(c.minLength, q.cm / 100) * grown;
         const y = Math.min(-0.1, Math.max(bed + 0.08, -s.depth - q.up * 0.3));
-        f(x, y, z, s.heading + Math.cos(this.t * 0.9 + q.phase) * 0.18, length, s.species, q.phase, scared);
+        const own = Math.cos(this.t * 0.9 * q.nerve + q.phase) * 0.3 + wrap(q.away) * Math.min(1, burst) * 0.6;
+        f(x, y, z, s.heading + own, length, s.species, q.phase, s.resting && !scared ? -0.4 : scared);
       }
     }
   }
