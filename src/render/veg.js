@@ -597,7 +597,37 @@ export async function makeVeg() {
     }
   }
 
+  // plants a camp may clear away (and give back) / things too solid to camp on
+  const SOFT = new Set(['fern', 'shrub', 'rock', 'rock_sand']);
+  const hidden = [];
+  function clear(circles) {
+    for (const [data, i, scale] of hidden.splice(0)) data[i] = scale;
+    for (const c of circles) {
+      for (const sp of species) {
+        if (!SOFT.has(sp.name)) continue;
+        const d = sp.data;
+        for (let i = 0; i < d.length; i += 8) {
+          if (Math.abs(d[i] - c.x) < c.r && Math.abs(d[i + 2] - c.z) < c.r && Math.hypot(d[i] - c.x, d[i + 2] - c.z) < c.r && d[i + 3]) {
+            hidden.push([d, i + 3, d[i + 3]]); d[i + 3] = 0;
+          }
+        }
+      }
+    }
+    lastKey = '';
+  }
+  function blocked(x, z, r) {
+    return species.some((sp) => {
+      if (SOFT.has(sp.name)) return false;
+      const d = sp.data;
+      for (let i = 0; i < d.length; i += 8) if (Math.abs(d[i] - x) < r && Math.abs(d[i + 2] - z) < r && Math.hypot(d[i] - x, d[i + 2] - z) < r) return true;
+      return false;
+    });
+  }
+
   return {
+    clear,
+    /** true if a tree trunk stands within r metres */
+    blocked,
     solid: group,
     /** graphics quality: scales how far the detailed models are used */
     setDetail(k) { detail = k; lastKey = ''; },

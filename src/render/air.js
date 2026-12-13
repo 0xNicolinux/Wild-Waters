@@ -127,6 +127,7 @@ void main(){
     cl=textureLod(tCloud,vUv,0.);
     // stars are points: a thin edge of cloud must already hide them
     col=(col-skyPoints)*cl.a+skyPoints*smoothstep(.35,1.,cl.a)+cl.rgb;
+    col+=sunDisc(rd,uPix)*(1.-cl.a)*.55;          // the sun still shows through a passing cloud
   } else col=textureLod(tColor,vUv,0.).rgb;
   // bring the half-size air up without bleeding across silhouettes
   vec2 hs=vec2(textureSize(tAir,0));

@@ -31,3 +31,12 @@ Anotado em 2026-12-13. Para corrigir depois que o jogo estiver jogável.
 - A seta do jogador pode cobrir o nome da região quando ele está perto do ponto do nome.
 - Acampamentos (etapa 3): no lugar de cabanas, procedurais, bem afastados uns dos outros.
 - Visto em capturas com ?at= (sem andar até lá): tela quase toda escura em 0,-945 às 9h (parece a câmera dentro das copas; não confirmado).
+
+## Acampamento (2026-12-13)
+- O pescador atravessa barraca, tronco e fogueira (sem colisão).
+- Sem animação de montar; sentar é só dobrar as pernas (até ter Mixamo).
+- Sem sons (entram todos juntos depois). Sem gamepad.
+- No mapa, a barraca cobre o ícone da vila e a seta quando estão juntos.
+
+## Sol (2026-12-13)
+- Na Vila Pinhal o pôr do sol acontece atrás das montanhas do oeste (a vila fica encostada nelas); a vila entra em sombra por volta das 17h.

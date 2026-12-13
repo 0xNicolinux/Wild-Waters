@@ -5,6 +5,7 @@ import { regionAt } from '../game/regions.js';
 
 const LOCK = '<svg viewBox="0 0 24 24"><path d="M6 10V7a6 6 0 0 1 12 0v3h2v12H4V10Zm3 0h6V7a3 3 0 0 0-6 0Z" fill-rule="evenodd"/></svg>';
 const HOUSE = '<svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3Z"/></svg>';
+const TENT = '<svg viewBox="0 0 24 24"><path d="M12 4 2 20h7l3-6 3 6h7Z"/></svg>';
 const ARROW = '<svg viewBox="-12 -12 24 24"><path d="M0-10 8 9 0 5-8 9Z"/></svg>';
 
 /** world metres -> 0..1 across a map reaching `half` metres from the centre, north up */
@@ -22,7 +23,7 @@ function noise(x, z) {
  * @param {{heightAt:(x:number,z:number)=>number}} terrain
  * @param {{cfg:object, regions:object, islands:object[], village:object, discovery:{has:(id:string)=>boolean}, onClose:()=>void}} o
  */
-export function makeMap(root, terrain, { cfg, regions, islands, village, discovery, onClose }) {
+export function makeMap(root, terrain, { cfg, regions, islands, village, discovery, onClose, onTravel }) {
   const el = document.createElement('div');
   el.className = 'map'; el.hidden = true;
   el.innerHTML = `<div class="map-sheet"><canvas></canvas></div>
@@ -100,7 +101,7 @@ export function makeMap(root, terrain, { cfg, regions, islands, village, discove
     get isOpen() { return !el.hidden; },
     close,
     /** @param {{pos:{x,z}, yaw:number, spot:{x,z}|null}} s */
-    open({ pos, yaw, spot }) {
+    open({ pos, yaw, spot, camps = [] }) {
       el.hidden = false;
       paint();
       labels.textContent = ''; marks = [];
@@ -112,6 +113,10 @@ export function makeMap(root, terrain, { cfg, regions, islands, village, discove
       addMark('village', village.x, village.z, HOUSE);
       if (spot) addMark('spot', spot.x, spot.z, '');
       addMark('you', pos.x, pos.z, ARROW).querySelector('svg').style.rotate = `${Math.atan2(Math.sin(yaw), -Math.cos(yaw))}rad`;
+      for (const c of camps) {
+        const m = addMark('camp', c.x, c.z, `<button type="button">${TENT}</button>`);
+        m.querySelector('button').addEventListener('click', (e) => { e.stopPropagation(); close(); onTravel(c); });
+      }
       place();
     },
   };

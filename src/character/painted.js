@@ -2,7 +2,7 @@
 // (stripes, knit, canvas, strands, denim, rubber), palette slots for tinting. Lit by the world's shared
 // sun/sky/shadow uniforms; skinning and morph targets come from three's shader chunks.
 import * as THREE from 'three';
-import { U, COMMON, SHADOW } from '../render/common.js';
+import { U, COMMON, SHADOW, TERRAIN_GLSL } from '../render/common.js';
 import PAL from '../data/character-palette.json';
 
 /** Palette slot ids and default colours per body, as written by tools/character (src/data/character-palette.json). */
@@ -38,6 +38,7 @@ const FS = `
 #define TAU 6.28318530718
 ${COMMON}
 ${SHADOW}
+${TERRAIN_GLSL}
 uniform vec3 uSlot[14]; uniform vec3 uLining, uStripe;
 in vec3 vW, vN, vObj; in vec4 vCol; in float vAux, vHide; flat in int vSlot;
 layout(location=0) out vec4 O;
@@ -84,7 +85,7 @@ void main(){
   float wrap=clamp((ndl+.3)/1.3,0.,1.);
   float j=(paint-.5)*.16;
   float band=smoothstep(.34+j,.42+j,wrap)*.62+smoothstep(.66+j,.74+j,wrap)*.38;
-  float sh=uSun.y>0. ? sunShadow(vW+uSun*.55+N*.05, .6) : 0.;
+  float sh=uSun.y>0. ? sunShadow(vW+uSun*.55+N*.05, .6)*horizonShadow(vW.xz,.02)*contactShadow(vW+N*.05+uSun*.03) : 0.;
   float lit=band*sh;
   vec3 col=alb*uSunCol*lit*.95;
   col+=alb*hemi(N)*mix(.55,1.,ao)*1.25;
@@ -97,6 +98,7 @@ void main(){
   float sp=pow(max(dot(N,H),0.), mix(18.,90.,gloss));
   col+=uSunCol*sp*gloss*.6*sh*smoothstep(.2,.8,paint+.3);
   if(s==1) col+=vec3(.6)*pow(max(dot(N,normalize(V+vec3(0,.6,0))),0.),40.);
+  col+=alb*fireLight(vW,N);
   O=vec4(col,1.);
 }`;
 

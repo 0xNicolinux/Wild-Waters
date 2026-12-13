@@ -45,7 +45,7 @@ export function makeHud(root, terrain, map) {
       set(title, s.region.toUpperCase());
       const d = bearing(s.cameraYaw);
       set(point, compassPoint(d)); set(deg, `${d}°`);
-      minimap.draw(s.pos, s.yaw, s.cameraYaw, s.spot);
+      minimap.draw(s.pos, s.yaw, s.cameraYaw, s.spot, s.camps);
     },
   };
 }

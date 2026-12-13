@@ -1,0 +1,23 @@
+{
+  "_doc": "Camps the fisher builds (B). One per region. Metres and seconds. ahead = how far in front of the player the fire goes; maxStep = largest height difference under the camp; minHeight = ground height above the water; clear = radius cleared of bushes and stones; treeGap = no trunk within this radius. roast: heat 0..1 gained per second held; golden window between raw and burnt.",
+  "ahead": 4,
+  "radius": 3.2,
+  "maxStep": 0.9,
+  "minHeight": 0.3,
+  "minSpacing": 150,
+  "clear": 4.4,
+  "treeGap": 4.2,
+  "buildSeconds": 3.6,
+  "buildHop": 0.5,
+  "sitReach": 5,
+  "sleepFade": 1.2,
+  "wake": [
+    { "id": "dawn", "hour": 6 },
+    { "id": "noon", "hour": 12 },
+    { "id": "dusk", "hour": 17 },
+    { "id": "night", "hour": 21 }
+  ],
+  "sitView": { "turn": 1.25, "pitch": 0.28 },
+  "removeReach": 6,
+  "roast": { "perSecond": 0.3, "golden": 0.55, "burnt": 0.82 }
+}

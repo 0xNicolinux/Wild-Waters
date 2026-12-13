@@ -5,6 +5,7 @@ import { bearing } from './geo.js';
 
 const ARROW = '<svg class="you" viewBox="-12 -12 24 24"><path d="M0-10 8 9 0 5-8 9Z"/></svg>';
 const HOUSE = '<svg class="pin village" viewBox="0 0 24 24"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3Z"/></svg>';
+const TENT = '<svg viewBox="0 0 24 24"><path d="M12 4 2 20h7l3-6 3 6h7Z"/></svg>';
 const HOOK = '<svg class="pin spot" viewBox="0 0 24 24"><path d="M14 2v12a4 4 0 0 1-8 0v-2h2v2a2 2 0 0 0 4 0V2Z"/></svg>';
 
 /**
@@ -41,6 +42,7 @@ export function makeMinimap(box, terrain, cfg, village) {
   }
 
   let w = 0, h = 0, last = '';
+  const tents = [];
   /** the player sits a little below the middle, so there is more room ahead */
   let ox = 0, oy = 0, scale = 1, turn = 0, at = null;
   const project = (x, z) => {
@@ -59,10 +61,10 @@ export function makeMinimap(box, terrain, cfg, village) {
 
   return {
     /** @param {{x:number,z:number}} pos @param {number} yaw facing @param {number} cameraYaw @param {{x:number,z:number}|null} spot bubbling water */
-    draw(pos, yaw, cameraYaw, spot) {
+    draw(pos, yaw, cameraYaw, spot, camps = []) {
       const cw = box.clientWidth, ch = box.clientHeight;
       if (!cw) return;
-      const key = [cw, ch, pos.x.toFixed(1), pos.z.toFixed(1), yaw.toFixed(2), cameraYaw.toFixed(3), spot?.x, spot?.z].join();
+      const key = [cw, ch, pos.x.toFixed(1), pos.z.toFixed(1), yaw.toFixed(2), cameraYaw.toFixed(3), spot?.x, spot?.z, ...camps.map((c) => `${c.x}:${c.z}`)].join();
       if (key === last) return;
       last = key;
       if (cw !== w || ch !== h) {
@@ -87,6 +89,14 @@ export function makeMinimap(box, terrain, cfg, village) {
       you.style.rotate = `${cameraYaw - yaw}rad`;
       const [nx, ny] = onEdge(-cameraBearing, w, h, 11);
       north.style.translate = `${nx}px ${ny}px`;
+      while (tents.length < camps.length) {
+        const t = document.createElement('div');
+        t.innerHTML = TENT;
+        box.appendChild(t.firstChild);
+        tents.push(box.lastChild);
+        tents.at(-1).classList.add('pin', 'camp');
+      }
+      tents.forEach((t, i) => { t.style.display = camps[i] ? '' : 'none'; if (camps[i]) mark(t, pos, camps[i].x, camps[i].z, cameraBearing); });
       if (house) mark(house, pos, village.x, village.z, cameraBearing);
       spotPin.style.display = spot ? '' : 'none';
       if (spot) mark(spotPin, pos, spot.x, spot.z, cameraBearing);

@@ -90,6 +90,7 @@ void main(){
   float sh=horizonShadow(xz, .035);
   float treeSh = dist<5200. ? sunShadow(vW+base*1.5, 1.4) : 1.;
   sh*=treeSh;
+  if(dist<60.) sh*=contactShadow(vW+vec3(0.,.02,0.));
 
   // fine relief
   float near=1.-smoothstep(500.,1600.,dist);
@@ -206,6 +207,7 @@ void main(){
     float caus=pow(clamp(ca1,0.,1.),5.)*(1.-smoothstep(200.,900.,dist))*f9;
     col+=alb*uSunCol*max(uSun.y*.8,.0)*sh*caus*2.2*exp(-depth*.22)*wl;
   }
+  col+=alb*fireLight(vW,N);
   O=vec4(col,1.);
 }`;
 

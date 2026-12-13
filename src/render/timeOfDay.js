@@ -10,8 +10,8 @@ import { SKYU } from './sky.js';
  */
 const KEYS = [
   { e: -0.30, sun: [0.16, 0.21, 0.36], sky: [0.010, 0.016, 0.040], gnd: [0.008, 0.008, 0.012], cool: [0.016, 0.024, 0.055], warm: [0.020, 0.024, 0.050], zen: [0.002, 0.004, 0.012], night: 1, expo: 1.9, mist: 0.25 },
-  { e: -0.06, sun: [0.55, 0.30, 0.22], sky: [0.07, 0.08, 0.20], gnd: [0.06, 0.04, 0.04], cool: [0.16, 0.16, 0.34], warm: [1.10, 0.42, 0.18], zen: [0.012, 0.018, 0.065], night: 0.6, expo: 1.4, mist: 0.8 },
-  { e: 0.06, sun: [2.6, 1.35, 0.62], sky: [0.15, 0.21, 0.44], gnd: [0.15, 0.10, 0.075], cool: [0.26, 0.33, 0.58], warm: [1.25, 0.60, 0.26], zen: [0.024, 0.044, 0.14], night: 0, expo: 1.08, mist: 1.0 },
+  { e: -0.06, sun: [0.55, 0.30, 0.22], sky: [0.10, 0.11, 0.25], gnd: [0.09, 0.065, 0.06], cool: [0.16, 0.16, 0.34], warm: [1.10, 0.42, 0.18], zen: [0.012, 0.018, 0.065], night: 0.6, expo: 1.4, mist: 0.8 },
+  { e: 0.06, sun: [2.9, 1.55, 0.72], sky: [0.25, 0.29, 0.50], gnd: [0.23, 0.16, 0.12], cool: [0.26, 0.33, 0.58], warm: [1.25, 0.60, 0.26], zen: [0.024, 0.044, 0.14], night: 0, expo: 1.08, mist: 1.0 },
   { e: 0.40, sun: [3.7, 2.62, 1.68], sky: [0.20, 0.31, 0.58], gnd: [0.17, 0.12, 0.085], cool: [0.30, 0.42, 0.66], warm: [1.15, 0.66, 0.32], zen: [0.030, 0.055, 0.16], night: 0, expo: 1.0, mist: 0.25 },
   { e: 0.85, sun: [4.0, 3.2, 2.35], sky: [0.22, 0.34, 0.62], gnd: [0.17, 0.13, 0.095], cool: [0.33, 0.46, 0.72], warm: [0.95, 0.72, 0.48], zen: [0.034, 0.064, 0.18], night: 0, expo: 0.95, mist: 0.1 },
 ];
@@ -40,12 +40,22 @@ export class TimeOfDay {
     this.sunDir = { x: 0, y: 1, z: 0 };
   }
 
-  /** Sun direction: rises in the east (+x), crosses the south (-z), sets in the west. */
+  /**
+   * Sun direction: rises in the east (+x), crosses the north (-z), sets in the west. The lake is ringed by
+   * mountains 10-20 degrees high, so the sun climbs quickly after 6h and stays low enough at noon to be seen.
+   */
   sun(h) {
     const a = ((h - 6) / 24) * Math.PI * 2;
-    const x = Math.cos(a), y = Math.sin(a) * 0.86, z = -0.42 - 0.18 * Math.sin(a);
+    const s = Math.sin(a), lift = (s * 3) / (1 + 2 * Math.abs(s));
+    const x = Math.cos(a), y = lift * 0.58, z = -0.42 - 0.18 * s;
     const l = Math.hypot(x, y, z);
     return { x: x / l, y: y / l, z: z / l };
+  }
+
+  /** jump forward to the next time the clock reads `hour` (sleeping) */
+  sleepTo(hour) {
+    if (hour <= this.hour) this.day++;
+    this.hour = hour;
   }
 
   update(dt) {
@@ -57,15 +67,16 @@ export class TimeOfDay {
     this.sunDir = s;
     G.uSunDir.value.set(s.x, s.y, s.z);
     celestial(SKYU.uCelestial.value, this.hour);
-    const moon = { x: -s.x, y: Math.max(0.3, -s.y), z: -s.z * 0.5 + 0.25 };
-    const ml = Math.hypot(moon.x, moon.y, moon.z);
-    SKYU.uMoon.value.set(moon.x / ml, moon.y / ml, moon.z / ml);
+    // the moon runs the sun's road twelve hours behind: up at 18h in the east, down at 6h in the west
+    const moon = this.sun((this.hour + 12) % 24);
+    SKYU.uMoon.value.set(moon.x, moon.y, moon.z);
     let i = 0; while (i < KEYS.length - 2 && s.y > KEYS[i + 1].e) i++;
     const A = KEYS[i], B = KEYS[i + 1], t = Math.min(1, Math.max(0, (s.y - A.e) / (B.e - A.e)));
     const night = lerp(A.night, B.night, t);
     // the light that casts: the sun by day, the moon once the sun is well down
     if (s.y > -0.04) G.uSun.value.set(s.x, s.y, s.z);
-    else G.uSun.value.copy(SKYU.uMoon.value);
+    // moonlight is never allowed to come in flat, or the whole valley would sit in mountain shadow
+    else G.uSun.value.set(moon.x, Math.max(0.35, moon.y), moon.z).normalize();
     const oc = this.overcast, dim = 1 - 0.92 * oc;
     G.uOvercast.value = oc;
     if (s.y > -0.04) lerp3(G.uSunCol.value, A.sun, B.sun, t).multiplyScalar(dim * Math.min(1, (s.y + 0.04) * 12));

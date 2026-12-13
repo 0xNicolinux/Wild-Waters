@@ -96,8 +96,10 @@ export class FollowCamera {
       this.target.y + Math.sin(this.pitch) * this.dist,
       this.target.z - Math.cos(this.yaw) * cp * this.dist);
     const floor = Math.max(this.terrain.heightAt(p.x, p.z) + c.clearGround, c.clearWater);
-    if (p.y < floor) p.y = floor;
-    this.camera.lookAt(this.target);
+    // held up by the ground, the camera still tilts: it looks up past the player at the sky
+    const lift = Math.max(0, floor - p.y);
+    p.y += lift;
+    this.camera.lookAt(_v.copy(this.target).setY(this.target.y + lift));
   }
 }
 

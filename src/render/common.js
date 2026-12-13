@@ -18,6 +18,8 @@ export const G = {
   uN2: { value: null }, uN3: { value: null }, uSkyLUT: { value: null }, uCloudEnv: { value: null },
   uRelief: { value: null }, uMA: { value: null }, uMB: { value: null }, uLM: { value: null }, uHZA: { value: null }, uHZB: { value: null },
   uShadowA: { value: null }, uShadowB: { value: null }, uShadowMA: { value: new THREE.Matrix4() }, uShadowMB: { value: new THREE.Matrix4() },
+  uShadowC: { value: null }, uShadowMC: { value: new THREE.Matrix4() },   // fine map: small things by the player
+  uFire: { value: new THREE.Vector4() },   // nearest camp fire: position, strength
   uTMin: { value: new THREE.Vector2() }, uTSize: { value: new THREE.Vector2(1, 1) }, uTCell: f1(4), uPlateau: f1(58),
 };
 
@@ -38,6 +40,14 @@ uniform highp sampler3D uN3;
 uniform sampler2D uSkyLUT, uCloudEnv;
 ${NOISE}
 vec3 hemi(vec3 n){ return mix(uGndCol, uSkyCol, n.y*.5+.5); }
+uniform vec4 uFire;
+// warm light of a camp fire: what an albedo is multiplied by; strongest at night
+vec3 fireLight(vec3 w, vec3 n){
+  if(uFire.w<=0.) return vec3(0.);
+  vec3 d=uFire.xyz-w; float r=length(d);
+  float facing=clamp(dot(n,d/max(r,1e-3))*.6+.4,0.,1.);
+  return vec3(2.6,1.05,.32)*uFire.w*facing*(.3+.9*uNight)/(1.+r*r*.22)*smoothstep(11.,4.,r);
+}
 
 // the atmosphere (sky-view map from atmosphere.js), greyed by the weather
 vec3 skyAtmos(vec3 d){
@@ -77,8 +87,8 @@ float horizonShadow(vec2 xz, float soft){
 `;
 
 export const SHADOW = `
-uniform sampler2D uShadowA, uShadowB;
-uniform mat4 uShadowMA, uShadowMB;
+uniform sampler2D uShadowA, uShadowB, uShadowC;
+uniform mat4 uShadowMA, uShadowMB, uShadowMC;
 float shTap(sampler2D m, vec3 p, float bias, float rad){
   vec2 tx=1./vec2(textureSize(m,0));
   float s=0.;
@@ -87,6 +97,12 @@ float shTap(sampler2D m, vec3 p, float bias, float rad){
   vec2 k[6]=vec2[6](vec2(.2,.1),vec2(-.65,.3),vec2(.55,-.55),vec2(-.15,-.85),vec2(.8,.45),vec2(-.4,.9));
   for(int i=0;i<6;i++){ float d=textureLod(m, p.xy+R*k[i]*tx*rad, 0.).r; s+=step(d-bias, p.z); }
   return s/6.;
+}
+// the fisher, the camp and other small things: a few centimetres of bias, 200 m of depth
+float contactShadow(vec3 w){
+  vec4 c=uShadowMC*vec4(w,1.); vec3 p=vec3(c.xy*.5+.5, c.z);
+  if(any(lessThan(p.xy,vec2(.004))) || any(greaterThan(p.xy,vec2(.996))) || p.z<=0. || p.z>=1.) return 1.;
+  return shTap(uShadowC, p, .0003, 2.4);
 }
 // reversed depth: a nearer occluder holds a larger value
 float sunShadow(vec3 w, float bias){

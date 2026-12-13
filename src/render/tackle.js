@@ -1,7 +1,7 @@
 // Rod, line, bobber and the caught fish: procedural geometry lit by the world's shared sun, sky and shadows.
 // Presentation only (design/game-brief.md "First milestone"); the rules live in src/game/fishing.js.
 import * as THREE from 'three';
-import { U, COMMON, SHADOW } from './common.js';
+import { U, COMMON, SHADOW, TERRAIN_GLSL } from './common.js';
 
 const VS = `
 uniform vec3 uColor, uBelly;
@@ -16,6 +16,7 @@ void main(){
 const FS = `
 ${COMMON}
 ${SHADOW}
+${TERRAIN_GLSL}
 uniform float uGloss;
 in vec3 vW, vN, vCol;
 layout(location=0) out vec4 O;
@@ -23,7 +24,7 @@ void main(){
   vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N;
   vec3 V=normalize(uCam-vW);
   float wrap=clamp((dot(N,uSun)+.3)/1.3,0.,1.);
-  float sh=uSun.y>0. ? sunShadow(vW+uSun*.3, .6) : 0.;
+  float sh=uSun.y>0. ? sunShadow(vW+uSun*.3, .6)*horizonShadow(vW.xz,.02)*contactShadow(vW+N*.05+uSun*.03) : 0.;
   vec3 col=vCol*uSunCol*(smoothstep(.34,.44,wrap)*.6+smoothstep(.66,.76,wrap)*.4)*sh*.95 + vCol*hemi(N)*1.2;
   col+=uSunCol*pow(max(dot(N,normalize(V+uSun)),0.),60.)*uGloss*sh;
   O=vec4(col,1.);
@@ -96,6 +97,8 @@ export function makeTackle(scene) {
   const tip = new THREE.Vector3(), dir = new THREE.Vector3(), end = new THREE.Vector3();
 
   return {
+    /** rod, line and float are put away while camping */
+    setVisible(on) { rod.visible = line.visible = on; if (!on) bobber.visible = fish.visible = false; else if (!fish.visible) bobber.visible = true; },
     /**
      * @param {THREE.Vector3} hand grip position
      * @param {number} yaw facing

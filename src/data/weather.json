@@ -11,5 +11,5 @@
   "wet": { "risePerSec": 0.05, "dryPerSec": 0.006 },
   "lightning": { "minDist": 500, "maxDist": 4800, "minPulses": 2, "maxPulses": 4, "pulseSec": 0.07, "gapSec": 0.09, "boltMaxDist": 4200 },
   "night": { "auroraChance": 0.3, "meteorShowerChance": 0.2, "meteorShowerRate": 1.0 },
-  "sky": { "sunRadius": 0.017, "moonRadius": 0.02, "lunarCycleDays": 8, "moonPhaseStart": 2.7 }
+  "sky": { "sunRadius": 0.024, "moonRadius": 0.02, "lunarCycleDays": 8, "moonPhaseStart": 2.7 }
 }

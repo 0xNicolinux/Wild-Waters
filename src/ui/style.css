@@ -119,6 +119,16 @@ canvas { display: block; }
 .map header button:hover { background: #eef3f4; color: #14202b; }
 .map footer { position: absolute; left: 24px; bottom: 16px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #cfdbe2; pointer-events: none; text-shadow: 0 1px 3px #000; }
 .map-locked svg { width: 14px; height: 14px; fill: currentColor; vertical-align: -2px; margin-right: 6px; }
+.mark.camp button { pointer-events: auto; cursor: pointer; width: 30px; height: 30px; padding: 5px; border-radius: 50%; border: 2px solid #fff; background: #c8642c; line-height: 0; }
+.mark.camp button:hover { transform: scale(1.2); }
+.mark.camp svg { width: 100%; height: 100%; fill: #fff; }
+.minimap .pin.camp { background: #c8642c; }
+.camp-hud { position: absolute; left: 50%; bottom: calc(var(--u) * 130); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.roast { position: relative; width: calc(var(--u) * 300); height: calc(var(--u) * 16); border-radius: 10px; border: 3px solid var(--paper); background: #2b2418aa; }
+.roast i { position: absolute; top: 0; bottom: 0; }
+.roast .zone { background: #e0a53c; }
+.roast .needle { width: 5px; top: -5px; bottom: -5px; margin-left: -2px; border-radius: 3px; background: #fff; box-shadow: 0 0 4px #000; }
+.sleep-fade { position: fixed; inset: 0; z-index: -1; display: grid; place-content: center; background: #05080f; color: #cfd8ee; font-family: Rye, serif; font-size: calc(var(--u) * 46); letter-spacing: .3em; }
 .discovered { position: absolute; left: 50%; top: calc(var(--u) * 110); transform: translateX(-50%); padding: .5em 1.6em; border-radius: 14px; text-align: center; white-space: nowrap;
   background: #1b1d23d9; border: 2px solid #e3c98c; font-size: calc(var(--u) * 22); animation: fade .5s; }
 .discovered small { display: block; font-size: .6em; color: #e3c98c; text-transform: uppercase; letter-spacing: 2px; }

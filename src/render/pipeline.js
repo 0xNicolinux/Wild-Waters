@@ -82,6 +82,9 @@ export async function makePipeline(canvas, world) {
 
   const SA = shadowMap(sizeA), SB = shadowMap(sizeB);
   G.uShadowA.value = SA.depthTexture; G.uShadowB.value = SB.depthTexture;
+  const SC = shadowMap(2048), camC = new THREE.OrthographicCamera(-16, 16, 16, -16, 1, 200);
+  camC._reversedDepth = true; camC.updateProjectionMatrix();
+  G.uShadowC.value = SC.depthTexture;
   const camA = new THREE.OrthographicCamera(-160, 160, 160, -160, 1, 3000), camB = new THREE.OrthographicCamera(-900, 900, 900, -900, 1, 5000);
   camA._reversedDepth = camB._reversedDepth = true;
   camA.updateProjectionMatrix(); camB.updateProjectionMatrix();
@@ -124,6 +127,22 @@ export async function makePipeline(canvas, world) {
       });
       renderer.render(scene, cam);
       for (const [o, mm] of swapped) { if (mm) o.material = mm; else o.visible = true; }
+    }
+    // the fine map around the player: everything that casts, except the plants
+    fit(camC, G.uPlayer.value, 2048, 100);
+    G.uShadowMC.value.multiplyMatrices(camC.projectionMatrix, camC.matrixWorldInverse);
+    renderer.setRenderTarget(SC); renderer.setClearColor(0, 1); renderer.clear(true, true, false);
+    if (on) {
+      veg.solid.visible = false;
+      swapped.length = 0;
+      scene.traverse((o) => {
+        if (!o.isMesh && !o.isLine) return;
+        if (o.userData.shadow) { swapped.push([o, o.material]); o.material = o.userData.shadow; }
+        else if (o.visible) { swapped.push([o, null]); o.visible = false; }
+      });
+      renderer.render(scene, camC);
+      for (const [o, mm] of swapped) { if (mm) o.material = mm; else o.visible = true; }
+      veg.solid.visible = true;
     }
   }
 

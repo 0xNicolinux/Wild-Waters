@@ -136,6 +136,17 @@ vec4 moonDisc(vec3 rd, float px){
   return vec4(col, cover);
 }
 
+// the sun: limb-darkened disc reddened by the air, with a tight glow (the atmosphere draws the wide one)
+vec3 sunDisc(vec3 rd, float px){
+  float sa=length(rd-uSunDir);
+  float vis=smoothstep(-.03,.02,uSunDir.y)*(1.-.97*uOvercast)*smoothstep(-.02,.03,rd.y);
+  if(vis<=0.) return vec3(0.);
+  float disc=clamp((uSunR-sa)/px+.5,0.,1.);
+  float mu=sqrt(max(1.-sa*sa/(uSunR*uSunR),0.));
+  vec3 gold=vec3(1.,.74,.34);                  // warm, so it reads against white cloud
+  return airT(uSunDir.y)*(gold*disc*(1.-.45*(1.-mu))*34.+gold*(exp(-sa/(uSunR*.8))*1.1+exp(-sa/(uSunR*4.))*.3))*vis;
+}
+
 vec3 skyDome(vec3 rd, float px){
   vec3 col=skyAtmos(rd);
   float above=smoothstep(-.02,.03,rd.y);
@@ -153,14 +164,7 @@ vec3 skyDome(vec3 rd, float px){
     if(uAurora>.01) col+=aurora(rd)*uAurora*dark;
   }
 
-  // the sun: limb-darkened disc reddened by the air, with a tight glow (the atmosphere draws the wide one)
-  float sa=length(rd-uSunDir);
-  float vis=smoothstep(-.03,.02,uSunDir.y)*(1.-.97*uOvercast)*above;
-  if(vis>0.){
-    float disc=clamp((uSunR-sa)/px+.5,0.,1.);
-    float mu=sqrt(max(1.-sa*sa/(uSunR*uSunR),0.));
-    col+=airT(uSunDir.y)*(disc*(1.-.6*(1.-mu))*22.+exp(-sa/(uSunR*.8))*.6)*vis;
-  }
+  col+=sunDisc(rd,px);
 
   // the moon sits behind the air's glow (additive), with a soft aureole
   col+=moon.rgb*moon.a*T*mix(.25,1.,uNight);
