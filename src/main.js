@@ -36,6 +36,8 @@ import ECONOMY from './data/economy.json';
 import MENU from './data/menu.json';
 import QUALITY from './data/quality.json';
 import { AutoQuality } from './game/autoQuality.js';
+import { regionAt } from './game/regions.js';
+import REGIONS from './data/regions.json';
 import pkg from '../package.json';
 
 const qs = new URLSearchParams(location.search);
@@ -53,7 +55,7 @@ async function boot() {
     auto = v === 'auto' ? new AutoQuality(QUALITY.auto) : null;
     P.setQuality(QUALITY.levels[auto ? auto.level : v]);
   };
-  const tod = new TimeOfDay(Number(qs.get('hour') ?? 16.5));
+  const tod = new TimeOfDay(Number(qs.get('hour') ?? WORLD.startHour));
   tod.paused = qs.has('pause');
   const weather = new Weather(WEATHER);
   weather.hold = qs.has('pause');
@@ -178,7 +180,7 @@ async function boot() {
     if (fisher) { if (pose === 'test') testPose(fisher, G.uT.value); if (player) holdPose(fisher); fisher.update(dt); }
     if (player) {
       fishing.update(dt, input.takeButton(), player);
-      hud.update({ pos: player.pos, yaw: player.yaw, cameraYaw: follow.yaw, coins: wallet.coins, spot: fishing.state.bubbles });
+      hud.update({ pos: player.pos, yaw: player.yaw, cameraYaw: follow.yaw, coins: wallet.coins, region: regionOf(player.pos.x, player.pos.z).name, spot: fishing.state.bubbles });
     }
     if (splashAt && (splashT += dt) > 0.7) { splashT = 0; P.water.splash(splashAt[0], splashAt[1], 0.16, 0.35); }
     P.render(camera, { expo: tod.expo * (1 + 0.45 * G.uFlash.value) });
@@ -218,6 +220,8 @@ function hint() {
 }
 
 /** the fishing loop wired to the world: rules (game), rod/line/float (render) and HUD (ui) */
+const regionOf = (x, z) => regionAt(REGIONS, WORLD.islands, x, z);
+
 function makeFishingLoop(P, fisher, tod, weather, wallet) {
   const waves = waveSet(WATER);
   // same height the water shader draws: waves grow with the wind and die out in the shallows
@@ -225,7 +229,7 @@ function makeFishingLoop(P, fisher, tod, weather, wallet) {
     const shore = THREE.MathUtils.smoothstep(-P.terrain.heightAt(x, z), 0.1, WATER.shoreFadeDepth);
     return waveHeight(waves, x, z, G.uT.value, windScale(WATER, G.uWind.value) * shore);
   };
-  const state = new Fishing(FISHING, { groundAt: (x, z) => P.terrain.heightAt(x, z), waterAt });
+  const state = new Fishing(FISHING, { groundAt: (x, z) => P.terrain.heightAt(x, z), waterAt, regionAt: (x, z) => regionOf(x, z).id });
   const tackle = makeTackle(P.scene);
   const hud = makeFishingHud(document.getElementById('ui'), FISHING.quality.names);
   const hand = new THREE.Vector3();

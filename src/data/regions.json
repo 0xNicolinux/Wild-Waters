@@ -1,0 +1,10 @@
+{
+  "_doc": "Regions of the lake (src/game/regions.js). Standing on an island is the island region; elsewhere the nearest anchor wins. Metres; north is -z.",
+  "islands": { "id": "ilhas", "name": "Ilhas", "margin": 15 },
+  "anchors": [
+    { "id": "vila", "name": "Vila Pinhal", "x": -880, "z": -300 },
+    { "id": "cachoeira", "name": "Cachoeira do Véu", "x": -380, "z": 1000 },
+    { "id": "mata", "name": "Mata do Norte", "x": 0, "z": -900 },
+    { "id": "enseada", "name": "Enseada do Leste", "x": 900, "z": 100 }
+  ]
+}

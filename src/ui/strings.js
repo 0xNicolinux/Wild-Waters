@@ -13,8 +13,7 @@ export const STR = {
     'Fontes: Rye, Patrick Hand e Fredoka (OFL)',
     'Céu estrelado e Lua: ver public/sky/CREDITS.md',
   ],
-  lake: 'LAGO DOS PINHEIROS', region: 'LAGO SELVAGEM',
-  sectors: { norte: 'SETOR NORTE', sul: 'SETOR SUL', leste: 'SETOR LESTE', oeste: 'SETOR OESTE' },
+  lake: 'LAGO DOS PINHEIROS',
   coins: 'moedas',
   hint: 'WASD anda · Shift corre · roda aproxima · Esc abre o menu',
   prompts: {

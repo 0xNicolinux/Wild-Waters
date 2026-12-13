@@ -17,13 +17,14 @@ export const STATES = ['idle', 'charging', 'flying', 'waiting', 'bite', 'minigam
 const lerp = (a, b, t) => a + (b - a) * t;
 
 /**
- * Picks a species among those that are out at this time.
+ * Picks a species among those that are out at this time, here.
  * @param {object[]} species src/data/fishing.json species
  * @param {boolean} night
  * @param {() => number} rand 0..1
+ * @param {string} [region] region id; species with a `region` only come out there
  */
-export function pickSpecies(species, night, rand) {
-  const out = species.filter((s) => s.when === 'any' || (s.when === 'night') === night);
+export function pickSpecies(species, night, rand, region) {
+  const out = species.filter((s) => (s.when === 'any' || (s.when === 'night') === night) && (!s.region || s.region === region));
   let r = rand() * out.reduce((a, s) => a + s.weight, 0);
   for (const s of out) { r -= s.weight; if (r <= 0) return s; }
   return out[out.length - 1];
@@ -46,7 +47,7 @@ export function qualityOf(size, perfect, cuts) {
 export class Fishing {
   /**
    * @param {object} cfg src/data/fishing.json
-   * @param {{groundAt:(x:number,z:number)=>number, waterAt:(x:number,z:number)=>number}} world ground and water surface height
+   * @param {{groundAt:(x:number,z:number)=>number, waterAt:(x:number,z:number)=>number, regionAt?:(x:number,z:number)=>string}} world ground and water surface height, region id
    * @param {() => number} [rand]
    */
   constructor(cfg, world, rand = Math.random) {
@@ -183,7 +184,7 @@ export class Fishing {
     } else {
       const Q = this.cfg.quality;
       const bonus = (Q.shoreBonus * this.shoreDistance(this.bob.x, this.bob.z)) / Q.farShore + Q.levelBonus * this.level;
-      this.fish = rollFish(pickSpecies(this.cfg.species, ctx.night, this.rand), this.rand, bonus);
+      this.fish = rollFish(pickSpecies(this.cfg.species, ctx.night, this.rand, this.world.regionAt?.(this.bob.x, this.bob.z)), this.rand, bonus);
       this.state = 'bite'; this._t = B.window; ev.push('bite');
     }
   }

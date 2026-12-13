@@ -1,5 +1,5 @@
 {
-  "_doc": "Fishing tuning (src/game/fishing.js, minigame.js). Metres, seconds, kg, cm. Minigame track is 0..1 bottom to top. difficulty 0..100; behaviour = key of minigame.behaviours; weight is the spawn weight; when: any | night | day.",
+  "_doc": "Fishing tuning (src/game/fishing.js, minigame.js). Metres, seconds, kg, cm. Minigame track is 0..1 bottom to top. difficulty 0..100; behaviour = key of minigame.behaviours; weight is the spawn weight; when: any | night | day; region (src/data/regions.json) limits a species to that region.",
   "cast": { "chargeTime": 1.1, "minDistance": 4, "maxDistance": 14, "distancePerLevel": 0.3, "angle": 0.5, "gravity": 9.81, "minDepth": 0.15 },
   "bite": {
     "wait": [3, 10],
@@ -20,7 +20,15 @@
     {"id": "truta", "name": "Truta-arco-íris", "rarity": "Comum", "weight": 26, "kg": [0.4, 2.8], "cm": [25, 60], "when": "day", "color": "#6f8a5a", "belly": "#e8b7a6", "fin": "#b35a63", "difficulty": 40, "behaviour": "floater"},
     {"id": "traira", "name": "Traíra-das-pedras", "rarity": "Incomum", "weight": 16, "kg": [0.8, 4.5], "cm": [30, 68], "when": "any", "color": "#5b4a2e", "belly": "#c9b483", "fin": "#7a5a2c", "difficulty": 65, "behaviour": "dart"},
     {"id": "bagre", "name": "Bagre-bigodudo", "rarity": "Incomum", "weight": 14, "kg": [1.0, 7.5], "cm": [35, 85], "when": "night", "color": "#3f4652", "belly": "#b8b4a8", "fin": "#2e333d", "difficulty": 55, "behaviour": "sinker"},
-    {"id": "lua", "name": "Dourado-da-Lua", "rarity": "Lendário", "weight": 3, "kg": [8, 19], "cm": [80, 130], "when": "night", "color": "#e8b23c", "belly": "#fff0b8", "fin": "#8fd8ff", "difficulty": 90, "behaviour": "mixed"}
+    {"id": "lua", "name": "Dourado-da-Lua", "rarity": "Lendário", "weight": 3, "kg": [8, 19], "cm": [80, 130], "when": "night", "color": "#e8b23c", "belly": "#fff0b8", "fin": "#8fd8ff", "difficulty": 90, "behaviour": "mixed"},
+    {"id": "carpa", "name": "Carpa-da-vila", "rarity": "Comum", "weight": 22, "kg": [0.8, 6], "cm": [28, 70], "when": "any", "color": "#a9822f", "belly": "#ead9a0", "fin": "#c25a2a", "difficulty": 35, "behaviour": "sinker", "region": "vila"},
+    {"id": "tilapia", "name": "Tilápia-listrada", "rarity": "Comum", "weight": 20, "kg": [0.3, 2.5], "cm": [18, 45], "when": "day", "color": "#7d8a94", "belly": "#d9dcd6", "fin": "#b0525a", "difficulty": 28, "behaviour": "calm", "region": "vila"},
+    {"id": "piapara", "name": "Piapara-da-queda", "rarity": "Incomum", "weight": 18, "kg": [0.7, 4], "cm": [30, 60], "when": "day", "color": "#8f9aa0", "belly": "#eee8d0", "fin": "#e0b437", "difficulty": 58, "behaviour": "floater", "region": "cachoeira"},
+    {"id": "cascudo", "name": "Cascudo-de-pedra", "rarity": "Incomum", "weight": 14, "kg": [0.3, 2.2], "cm": [20, 45], "when": "any", "color": "#3d3a30", "belly": "#8d8366", "fin": "#6a5a38", "difficulty": 48, "behaviour": "sinker", "region": "cachoeira"},
+    {"id": "pintado", "name": "Pintado-da-sombra", "rarity": "Raro", "weight": 9, "kg": [3, 14], "cm": [55, 120], "when": "night", "color": "#5a646e", "belly": "#e6e6e0", "fin": "#39414c", "difficulty": 78, "behaviour": "mixed", "region": "mata"},
+    {"id": "jacunda", "name": "Jacundá", "rarity": "Comum", "weight": 20, "kg": [0.2, 1.4], "cm": [16, 40], "when": "day", "color": "#5f7a3a", "belly": "#d8c56a", "fin": "#b5482c", "difficulty": 42, "behaviour": "dart", "region": "mata"},
+    {"id": "tucunare", "name": "Tucunaré", "rarity": "Raro", "weight": 12, "kg": [1, 8], "cm": [35, 80], "when": "day", "color": "#b59a28", "belly": "#f0d878", "fin": "#c8461e", "difficulty": 72, "behaviour": "dart", "region": "enseada"},
+    {"id": "corvina", "name": "Corvina-dourada", "rarity": "Incomum", "weight": 18, "kg": [0.8, 5], "cm": [32, 65], "when": "any", "color": "#c9a96a", "belly": "#f6ecd0", "fin": "#d68b30", "difficulty": 50, "behaviour": "mixed", "region": "enseada"}
   ],
   "bubbles": {
     "gap": [10, 24],

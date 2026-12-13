@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { fishValue, Wallet } from '../../../src/game/wallet.js';
 import { AutoQuality } from '../../../src/game/autoQuality.js';
-import { bearing, compassPoint, sectorOf, backgroundFor } from '../../../src/ui/geo.js';
+import { bearing, compassPoint, backgroundFor } from '../../../src/ui/geo.js';
 import { loadSettings } from '../../../src/ui/settings.js';
 import ECONOMY from '../../../src/data/economy.json';
 import MENU from '../../../src/data/menu.json';
@@ -59,10 +59,6 @@ describe('hud geography', () => {
     expect(bearing(0)).toBe(180);
     expect(compassPoint(312)).toBe('NW');
     expect(compassPoint(359)).toBe('N');
-  });
-  it('names the lake sector', () => {
-    expect(sectorOf(-800, -300)).toBe('oeste');
-    expect(sectorOf(10, 500)).toBe('sul');
   });
   it('picks the background by hour', () => {
     const b = MENU.backgrounds;
