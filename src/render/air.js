@@ -194,6 +194,7 @@ export function makeAir(W, H) {
   const air = new Pass(AIR, Object.assign({ tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uSeed: { value: 0 }, uCover: AIRU.uCover, uMist: AIRU.uMist, uFall: AIRU.uFall }, G));
   const comp = new Pass(COMP, Object.assign({ tColor: { value: null }, tDepth: { value: null }, tAir: { value: null }, tCloud: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uPix: { value: .001 } }, SKYU, G));
   return {
+    dispose() { for (const t of [rtAir, ...hist]) t.dispose(); },
     render(renderer, solid, out, invVP, pix, seed, cloudTex) {
       comp.uniforms.tCloud.value = cloudTex;
       air.uniforms.tDepth.value = solid.depthTexture; air.uniforms.uInvVP.value.copy(invVP); air.uniforms.uSeed.value = seed;

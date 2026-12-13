@@ -544,14 +544,15 @@ export async function makeVeg() {
     lv.mesh.geometry.instanceCount = lv.count; lv.mesh.visible = lv.count > 0;
     lv.buf.clearUpdateRanges(); lv.buf.addUpdateRange(0, Math.max(8, lv.count * 8)); lv.buf.needsUpdate = true;
   };
-  let lastKey = '';
+  let lastKey = '', detail = 1;
 
   function fillMain(t, s, camera) {
     pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(pm, THREE.WebGLCoordinateSystem, camera.reversedDepth);
     const cp = camera.position, falling = false;
     for (const sp of species) {
-      const { data, range } = sp;
+      const { data } = sp;
+      const range = [sp.range[0] * detail, sp.range[1] * detail, sp.range[2]];
       const [L0, L1, L2] = sp.levels;
       L0.count = 0; L1.count = 0; if (L2) L2.count = 0;
       const far2 = range[2];
@@ -598,6 +599,8 @@ export async function makeVeg() {
 
   return {
     solid: group,
+    /** graphics quality: scales how far the detailed models are used */
+    setDetail(k) { detail = k; lastKey = ''; },
     update(t, s, camera, shadowCam) {
       if (shadowCam) {
         fillShadow(camera, shadowCam);

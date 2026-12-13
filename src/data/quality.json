@@ -1,0 +1,9 @@
+{
+  "_doc": "Graphics presets. renderScale: fraction of the window resolution. msaa: samples. shadowNear/shadowFar: shadow map size. vegDetail: multiplies the vegetation detail distances. auto: starts at high and steps down while the average frame rate is under minFps.",
+  "levels": {
+    "low": { "renderScale": 0.6, "msaa": 0, "shadowNear": 1024, "shadowFar": 1024, "vegDetail": 0.45 },
+    "medium": { "renderScale": 0.8, "msaa": 2, "shadowNear": 2048, "shadowFar": 1536, "vegDetail": 0.7 },
+    "high": { "renderScale": 1, "msaa": 4, "shadowNear": 4096, "shadowFar": 3072, "vegDetail": 1 }
+  },
+  "auto": { "minFps": 40, "seconds": 4, "warmup": 3 }
+}

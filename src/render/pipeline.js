@@ -52,7 +52,8 @@ function shadowMap(size) {
  */
 export async function makePipeline(canvas, world) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false, reversedDepthBuffer: true });
-  const scale = world.renderScale ?? 1;
+  const baseScale = world.renderScale ?? 1;
+  let scale = baseScale, samples = 4, sizeA = 4096, sizeB = 3072;
   renderer.setPixelRatio(1);
   renderer.autoClear = false;
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -72,14 +73,14 @@ export async function makePipeline(canvas, world) {
   const veg = await makeVeg();
   scene.add(terrain.solid, veg.solid);
 
-  let rtSolid = rt(W, H, { depthTex: true, depth: true, samples: 4 });
+  let rtSolid = rt(W, H, { depthTex: true, depth: true, samples });
   let water = makeWater(W, H);
   let air = makeAir(W, H);
   let post = makePost(W, H);
   let rtComp = rt(W, H);
   let clouds = makeClouds(W, H, AIRU.uCover);
 
-  const SA = shadowMap(4096), SB = shadowMap(3072);
+  const SA = shadowMap(sizeA), SB = shadowMap(sizeB);
   G.uShadowA.value = SA.depthTexture; G.uShadowB.value = SB.depthTexture;
   const camA = new THREE.OrthographicCamera(-160, 160, 160, -160, 1, 3000), camB = new THREE.OrthographicCamera(-900, 900, 900, -900, 1, 5000);
   camA._reversedDepth = camB._reversedDepth = true;
@@ -105,9 +106,9 @@ export async function makePipeline(canvas, world) {
     fwd.set(0, 0, -1).applyQuaternion(camera.quaternion); fwd.y = 0; fwd.normalize();
     const agl = camera.position.y - terrainData.heightAt(camera.position.x, camera.position.z);
     focus.copy(camera.position).addScaledVector(fwd, 110); focus.y -= Math.max(0, agl);
-    fit(camA, focus, 4096, 1400);
+    fit(camA, focus, sizeA, 1400);
     focus.copy(camera.position).addScaledVector(fwd, 750); focus.y -= Math.max(0, agl);
-    fit(camB, focus, 3072, 2600);
+    fit(camB, focus, sizeB, 2600);
     G.uShadowMA.value.multiplyMatrices(camA.projectionMatrix, camA.matrixWorldInverse);
     G.uShadowMB.value.multiplyMatrices(camB.projectionMatrix, camB.matrixWorldInverse);
     const on = sunDir.y > 0.02;
@@ -130,9 +131,19 @@ export async function makePipeline(canvas, world) {
     W = Math.round(innerWidth * scale); H = Math.round(innerHeight * scale);
     renderer.setSize(W, H, false);
     for (const r of [rtSolid, rtComp]) r.dispose();
-    rtSolid = rt(W, H, { depthTex: true, depth: true, samples: 4 }); rtComp = rt(W, H);
-    water = makeWater(W, H); air = makeAir(W, H); post = makePost(W, H); stars.setSize(W, H); clouds.dispose(); clouds = makeClouds(W, H, AIRU.uCover);
-    P.water = water; P.post = post;
+    rtSolid = rt(W, H, { depthTex: true, depth: true, samples }); rtComp = rt(W, H);
+    water.setSize(W, H); stars.setSize(W, H);
+    air.dispose(); post.dispose(); clouds.dispose();
+    air = makeAir(W, H); post = makePost(W, H); clouds = makeClouds(W, H, AIRU.uCover);
+    P.post = post;
+  }
+
+  /** @param {{renderScale:number, msaa:number, shadowNear:number, shadowFar:number, vegDetail:number}} q src/data/quality.json */
+  function setQuality(q) {
+    scale = baseScale * q.renderScale; samples = q.msaa; sizeA = q.shadowNear; sizeB = q.shadowFar;
+    SA.setSize(sizeA, sizeA); SB.setSize(sizeB, sizeB);
+    veg.setDetail(q.vegDetail);
+    resize();
   }
 
   let frame = 0;
@@ -140,6 +151,7 @@ export async function makePipeline(canvas, world) {
     renderer, scene, terrain: terrainData, water, post, veg,
     get size() { return { W, H }; },
     resize,
+    setQuality,
     /** draw one frame */
     render(camera, look) {
       frame++;

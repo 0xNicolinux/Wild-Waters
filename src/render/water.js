@@ -255,6 +255,7 @@ export function makeWater(W, H) {
       renderer.setRenderTarget(solid);
       renderer.render(scene, camera);
     },
+    setSize(w, h) { rtRefr.setSize(w, h); },
     dispose() { rtRefr.dispose(); },
   };
 }

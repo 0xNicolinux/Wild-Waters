@@ -1,6 +1,8 @@
 // Wild Waters entry.
 //  play (default): walk the fisher around the lake — WASD, Shift to run, mouse to look (click to capture).
 //    hold the left button to cast, click on the bite, hold/release to keep the bar on the fish
+//    &quality=low|medium|high (graphics preset for this run)
+//    opens on the title menu; ?nomenu skips it (so do ?at, ?move and ?look, for screenshots)
 //    ?at=x,z (start there)  ?body=f  ?move=x,z (scripted move wish, for screenshots)  ?look=yaw,pitch (initial camera, degrees)
 //  ?cam=x,y,z,tx,ty,tz : fixed debug camera.   ?char... : character viewer (see below).   &hour=16.5&pause
 //  sky/weather: &weather=clear|cloudy|rain|storm (held)  &aurora=0..1  &meteors=0..1  &moon=phase(rad, PI full)
@@ -25,6 +27,16 @@ import { waveSet, windScale, heightAt as waveHeight } from './game/waves.js';
 import WATER from './data/water.json';
 import { makeTackle } from './render/tackle.js';
 import { makeFishingHud } from './ui/fishingHud.js';
+import { makeHud } from './ui/hud.js';
+import { makeMenu } from './ui/menu.js';
+import { loadSettings, saveSettings } from './ui/settings.js';
+import { STR } from './ui/strings.js';
+import { Wallet, fishValue } from './game/wallet.js';
+import ECONOMY from './data/economy.json';
+import MENU from './data/menu.json';
+import QUALITY from './data/quality.json';
+import { AutoQuality } from './game/autoQuality.js';
+import pkg from '../package.json';
 
 const qs = new URLSearchParams(location.search);
 const loading = document.getElementById('loading');
@@ -33,6 +45,14 @@ async function boot() {
   const canvas = document.createElement('canvas');
   document.body.appendChild(canvas);
   const P = await makePipeline(canvas, WORLD);
+  let auto = null;
+  const forced = QUALITY.levels[qs.get('quality')];
+  if (forced) P.setQuality(forced);
+  const setQuality = (v) => {
+    if (forced) return;
+    auto = v === 'auto' ? new AutoQuality(QUALITY.auto) : null;
+    P.setQuality(QUALITY.levels[auto ? auto.level : v]);
+  };
   const tod = new TimeOfDay(Number(qs.get('hour') ?? 16.5));
   tod.paused = qs.has('pause');
   const weather = new Weather(WEATHER);
@@ -79,7 +99,8 @@ async function boot() {
   const pose = qs.get('pose');
 
   // play mode
-  let player = null, follow = null, input = null, move = null, fishing = null;
+  let player = null, follow = null, input = null, move = null, fishing = null, hud = null, menu = null, wallet = null;
+  const ui = document.getElementById('ui');
   if (!qs.has('cam') && !qs.has('char')) {
     fisher = await loadFisherman(qs.get('body') ?? 'm');
     P.scene.add(fisher.root);
@@ -87,13 +108,42 @@ async function boot() {
     player = new Player(P.terrain, PLAYER, at[0], at[1]);
     follow = new FollowCamera(camera, P.terrain, PLAYER.camera);
     follow.yaw = PLAYER.start.yaw * Math.PI / 180;
-    fishing = makeFishingLoop(P, fisher, tod, weather);
+    wallet = new Wallet(localStorage);
+    fishing = makeFishingLoop(P, fisher, tod, weather, wallet);
+    hud = makeHud(ui, P.terrain, { ...MENU.minimap, village: WORLD.village });
     const look = (qs.get('look') ?? '').split(',').filter(Boolean).map((v) => Number(v) * Math.PI / 180);
     if (look.length) { follow.yaw = look[0]; if (look.length > 1) follow.pitch = look[1]; }
     player.yaw = follow.yaw;
     input = new Input(canvas);
     move = qs.get('move')?.split(',').map(Number);
-    hint();
+
+    const settings = loadSettings(localStorage);
+    const apply = (id, v) => {
+      if (id === 'quality') setQuality(v);
+      if (id === 'volume') audio.setVolume(v);
+      if (id === 'sensitivity') follow.cfg = { ...PLAYER.camera, sensitivity: PLAYER.camera.sensitivity * v };
+      if (id === 'uiScale') document.documentElement.style.setProperty('--ui-scale', v);
+    };
+    for (const [id, v] of Object.entries(settings)) apply(id, v);
+    let hinted = false;
+    const start = () => {
+      ui.hidden = false;
+      input.reset();
+      if (!hinted) { hinted = true; hint(); }
+    };
+    menu = makeMenu(document.body, {
+      bands: MENU.backgrounds, version: pkg.version, settings,
+      // the click or key that chose "Jogar" is the gesture pointer lock needs; if refused, a click on the game captures
+      onPlay: () => { start(); Promise.resolve(canvas.requestPointerLock?.()).catch(() => {}); },
+      onSetting: (id, v) => { settings[id] = v; apply(id, v); saveSettings(localStorage, settings); },
+    });
+    const pause = () => { ui.hidden = true; menu.open(true, tod.hour); };
+    // Esc releases the mouse (the browser swallows the key), and that opens the menu
+    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !menu.isOpen) pause(); });
+    addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.repeat && !menu.isOpen && !input.locked) { e.stopImmediatePropagation(); pause(); } });
+    menu.pause = pause;
+    if (['nomenu', 'at', 'move', 'look'].some((k) => qs.has(k))) start();
+    else { ui.hidden = true; menu.open(false, tod.hour); }
     window.__player = player; window.__input = input; window.__fishing = fishing.state;
   }
 
@@ -102,8 +152,13 @@ async function boot() {
   function frame() {
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.1);
+    menu?.pollGamepad(menu.pause);
+    // behind the menu the world stands still (a few first frames warm up the renderer)
+    if (menu?.isOpen && frames > 5) { frames++; requestAnimationFrame(frame); return; }
     G.uT.value += dt;
     weather.update(dt, tod.isNight);
+    const lower = auto?.sample(dt);
+    if (lower) P.setQuality(QUALITY.levels[lower]);
     applyWeather(weather, tod, frozenBolt);
     tod.update(dt);
     for (const th of weather.thunder.splice(0)) audio.thunder(th.delay, th.dist);
@@ -121,7 +176,10 @@ async function boot() {
       follow.update(dt, player, input.takeLook(), input.takeWheel());
     }
     if (fisher) { if (pose === 'test') testPose(fisher, G.uT.value); if (player) holdPose(fisher); fisher.update(dt); }
-    if (player) fishing.update(dt, input.takeButton(), player);
+    if (player) {
+      fishing.update(dt, input.takeButton(), player);
+      hud.update({ pos: player.pos, yaw: player.yaw, cameraYaw: follow.yaw, coins: wallet.coins, spot: fishing.state.bubbles });
+    }
     if (splashAt && (splashT += dt) > 0.7) { splashT = 0; P.water.splash(splashAt[0], splashAt[1], 0.16, 0.35); }
     P.render(camera, { expo: tod.expo * (1 + 0.45 * G.uFlash.value) });
     frames++;
@@ -154,13 +212,13 @@ function applyWeather(w, tod, frozenBolt) {
 function hint() {
   const el = document.createElement('div');
   el.className = 'hint';
-  el.textContent = 'Clique para capturar o mouse · WASD anda · Shift corre · roda aproxima · Esc solta o mouse';
+  el.textContent = STR.hint;
   document.getElementById('ui').appendChild(el);
   setTimeout(() => el.classList.add('gone'), 9000);
 }
 
 /** the fishing loop wired to the world: rules (game), rod/line/float (render) and HUD (ui) */
-function makeFishingLoop(P, fisher, tod, weather) {
+function makeFishingLoop(P, fisher, tod, weather, wallet) {
   const waves = waveSet(WATER);
   // same height the water shader draws: waves grow with the wind and die out in the shallows
   const waterAt = (x, z) => {
@@ -185,6 +243,7 @@ function makeFishingLoop(P, fisher, tod, weather) {
       const tip = tackle.holdRod(hand, player.yaw, elevation);
       const events = state.update(dt, button, { tip, player: player.pos, yaw: player.yaw, night: tod.isNight, rain: weather.rain });
       for (const e of events) if (SPLASH[e]) P.water.splash(state.bob.x, state.bob.z, ...SPLASH[e]);
+      if (events.includes('caught')) { state.fish.value = fishValue(ECONOMY, state.fish); wallet.add(state.fish.value); }
       const out = ['flying', 'waiting', 'bite', 'minigame'].includes(state.state);
       const slack = state.state === 'minigame' ? (state.reeling ? 0.02 : 0.25) : state.state === 'waiting' ? 0.4 : 0.05;
       tackle.setLine(out ? state.bob : null, out ? slack : 0);

@@ -24,6 +24,9 @@ export class Input {
   /** @param {...string} codes KeyboardEvent.code values */
   down(...codes) { return codes.some((c) => this.keys.has(c)); }
 
+  /** forget pending mouse input (used while a menu is up) */
+  reset() { this.keys.clear(); this.held = this._pressed = this._released = false; this._dx = this._dy = this._wheel = 0; }
+
   /** primary button: edges since the last call, and whether it is down */
   takeButton() {
     const b = { pressed: this._pressed, held: this.held, released: this._released };

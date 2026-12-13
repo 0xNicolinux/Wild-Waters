@@ -1,4 +1,9 @@
-:root { --ink: #2b2418; --paper: #f4ead2; --paper2: #e8d9b5; --accent: #c8642c; --leaf: #46631d; }
+@import '@fontsource/rye/400.css';
+@import '@fontsource/patrick-hand/400.css';
+@import '@fontsource/fredoka/500.css';
+@import '@fontsource/fredoka/600.css';
+/* --u is one pixel of the 1344x756 reference art, scaled to the window and the player's UI size */
+:root { --ui-scale: 1; --u: calc(min(100vw / 1344, 100vh / 756) * var(--ui-scale)); --ink: #2b2418; --paper: #f4ead2; --paper2: #e8d9b5; --accent: #c8642c; --leaf: #46631d; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #1a2030; font-family: 'Trebuchet MS', 'Segoe UI', sans-serif; color: var(--ink); }
 canvas { display: block; }
@@ -6,14 +11,17 @@ canvas { display: block; }
 #loading h1 { font-size: 64px; margin: 0; letter-spacing: 4px; font-family: Georgia, serif; text-shadow: 0 4px 20px #0006; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
 
-.hint { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); padding: 8px 16px; border-radius: 18px;
-  background: #f4ead2e6; color: var(--ink); font-size: 15px; box-shadow: 0 3px 12px #0004; transition: opacity 1.2s; }
+.hint { position: absolute; left: 50%; top: calc(var(--u) * 22); transform: translateX(-50%); padding: 8px 16px; border-radius: 10px; white-space: nowrap;
+  background: #1b1d23d9; color: #f4ead2; font-size: calc(var(--u) * 13); transition: opacity 1.2s; }
 .hint.gone { opacity: 0; }
 
 [hidden] { display: none !important; }
-.fishing { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.fishing-prompt, .fishing-msg, .fishing-info { padding: 6px 16px; border-radius: 16px; background: #f4ead2e6; font-size: 16px; box-shadow: 0 3px 12px #0004; white-space: nowrap; }
+.fishing { position: absolute; left: 50%; bottom: calc(var(--u) * 30); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.fishing-prompt, .fishing-msg, .fishing-info { display: flex; align-items: center; gap: .55em; padding: .42em .9em; border-radius: .55em; background: #1b1d23d9; color: #f4ead2;
+  border: 1px solid #ffffff1f; font-family: Fredoka, sans-serif; font-size: calc(var(--u) * 15); box-shadow: 0 3px 12px #0004; white-space: nowrap; }
 .fishing-prompt:empty, .fishing-msg:empty, .fishing-info:empty { display: none; }
+.mouse { width: 1em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.mouse .btn { fill: currentColor; }
 .fishing[data-state="bite"] .fishing-prompt { background: var(--accent); color: #fff; font-size: 30px; font-weight: bold; animation: pulse .3s infinite alternate; }
 .bar { width: 320px; height: 18px; border-radius: 10px; background: #2b2418aa; border: 3px solid var(--paper); overflow: hidden; box-shadow: 0 3px 12px #0004; }
 .bar .fill { height: 100%; }
@@ -38,3 +46,49 @@ canvas { display: block; }
 .meter { position: relative; width: 14px; height: 100%; border-radius: 7px; background: #2b2418aa; overflow: hidden; }
 .meter .fill { position: absolute; left: 0; right: 0; bottom: 0; }
 .fill { background: var(--leaf); }
+
+/* HUD (after "refencias design/hud_jogo.jpeg") */
+.hud { font-family: Fredoka, sans-serif; color: #f4ead2; }
+.coin { width: 1em; height: 1em; flex: none; }
+.money { position: absolute; top: calc(var(--u) * 34); right: calc(var(--u) * 36); display: flex; align-items: center; gap: .3em; font-size: calc(var(--u) * 30);
+  color: #ffe9b0; text-shadow: 0 2px 0 #3a2410, 0 0 10px #0008; }
+.money b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.money .coin { width: 1.1em; height: 1.1em; filter: drop-shadow(0 2px 3px #0008); }
+.money.gain { animation: gain .5s ease-out; }
+@keyframes gain { 35% { transform: scale(1.22); } }
+.place, .minimap { position: absolute; left: calc(var(--u) * 36); width: calc(var(--u) * 271); border-radius: calc(var(--u) * 9); box-shadow: 0 4px 16px #0006; }
+.place { bottom: calc(var(--u) * 203); height: calc(var(--u) * 43); display: flex; align-items: center; gap: calc(var(--u) * 9); padding: 0 calc(var(--u) * 12);
+  background: #1b1d23d9; border: 1px solid #ffffff1f; }
+.place svg { width: calc(var(--u) * 18); height: calc(var(--u) * 18); fill: #e3c98c; flex: none; }
+.place b, .place small { display: block; white-space: nowrap; line-height: 1.25; }
+.place b { font-weight: 600; font-size: calc(var(--u) * 12.5); }
+.place small { font-size: calc(var(--u) * 10.5); opacity: .75; }
+.place .name { flex: 1; min-width: 0; }
+.compass { text-align: right; border-left: 1px solid #ffffff33; padding-left: calc(var(--u) * 10); min-width: calc(var(--u) * 42); }
+.minimap { bottom: calc(var(--u) * 30); height: calc(var(--u) * 164); border: calc(var(--u) * 3) solid #2b2a27e6; background: #245f83; }
+.catch .value { display: flex; justify-content: center; align-items: center; gap: .3em; font-family: Fredoka, sans-serif; font-weight: 600; color: #8a5a08; margin-top: -4px; }
+
+/* title and pause menu (after "refencias design/Menu.jpeg") */
+.menu { position: fixed; inset: 0; z-index: 5; overflow: hidden; font-family: 'Patrick Hand', sans-serif; color: #3a2618; animation: fade .4s; }
+.menu-bg { position: absolute; inset: 0; background: #1a2030 center / cover; animation: drift 40s ease-in-out infinite alternate; }
+.menu-center { position: absolute; left: 50%; top: calc(50% - var(--u) * 320); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; }
+.logo { width: calc(var(--u) * 440); height: calc(var(--u) * 232); overflow: visible; filter: drop-shadow(0 6px 10px #0007); }
+.page { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 11); margin-top: calc(var(--u) * 27); }
+.menu button { position: relative; width: calc(var(--u) * 216); height: calc(var(--u) * 46); flex: none; border: calc(var(--u) * 2) solid #8a6a40; border-radius: calc(var(--u) * 14);
+  background: linear-gradient(#fbf2dc, #ead9b4); box-shadow: 0 calc(var(--u) * 4) 0 #7a5a34, 0 6px 14px #0006; font: inherit; font-size: calc(var(--u) * 21); color: inherit; cursor: pointer; transition: transform .12s; }
+.menu button svg { position: absolute; left: calc(var(--u) * 22); top: 50%; transform: translateY(-50%); width: calc(var(--u) * 22); height: calc(var(--u) * 22); fill: currentColor; }
+.menu button span { display: block; padding-left: calc(var(--u) * 28); }
+.menu button:focus { outline: none; background: linear-gradient(#ffd966, #f4b32a); border-color: #9a6a12; transform: scale(1.05); }
+.panel { width: calc(var(--u) * 360); padding: calc(var(--u) * 20); border-radius: calc(var(--u) * 16); background: #f3e6cbf2; border: calc(var(--u) * 3) solid #8a6a40;
+  box-shadow: 0 10px 30px #0008; font-size: calc(var(--u) * 19); text-align: center; }
+.panel p, .panel h2 { margin: 0; }
+.panel label { display: grid; grid-template-columns: 1fr auto; width: 100%; text-align: left; }
+.menu .panel button.choice { width: 100%; }
+.menu .choice span { padding-left: 0; }
+.panel input { grid-column: 1; accent-color: #c8842c; }
+.menu-version { position: absolute; left: calc(var(--u) * 22); bottom: calc(var(--u) * 20); font-size: calc(var(--u) * 14); color: #f4ead2cc; text-shadow: 0 1px 3px #000; }
+.menu-tag { position: absolute; right: calc(var(--u) * 26); bottom: calc(var(--u) * 24); padding: calc(var(--u) * 6) calc(var(--u) * 18); background: #f3e6cb; border: calc(var(--u) * 2) solid #8a6a40;
+  border-radius: calc(var(--u) * 6); font-size: calc(var(--u) * 17); box-shadow: 0 4px 12px #0006; }
+@keyframes drift { to { transform: scale(1.05); } }
+@keyframes fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .menu, .menu-bg, .money.gain, .fishing-prompt { animation: none !important; } }

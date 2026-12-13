@@ -42,6 +42,12 @@ export class WeatherAudio {
     }
   }
 
+  /** @param {number} v master volume 0..1 */
+  setVolume(v) {
+    this.volume = v;
+    if (this.ctx) this.master.gain.value = v;
+  }
+
   /** @param {number} rain 0..1 */
   setRain(rain) {
     if (!this.ctx) return;

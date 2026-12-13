@@ -1,14 +1,9 @@
 // Fishing HUD (pt-BR): prompts, cast power, the catch minigame and the catch card. Reads the Fishing state; never changes it.
 
-const PROMPTS = {
-  idle: 'Segure o botão esquerdo para lançar',
-  charging: 'Solte para lançar',
-  flying: '',
-  waiting: 'Aguarde a fisgada · clique para recolher',
-  bite: 'FISGOU! Clique!',
-  minigame: 'Segure para subir a barra · solte para descer',
-  caught: '',
-};
+import { STR } from './strings.js';
+import { coinSvg } from './coin.js';
+
+const MOUSE = '<svg class="mouse" viewBox="0 0 16 20" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="17" rx="6.5"/><path d="M8 1.5V8H1.5V7Q2 2 8 1.5Z" class="btn"/></svg>';
 
 const el = (cls, parent) => {
   const d = document.createElement('div');
@@ -51,14 +46,14 @@ export function makeFishingHud(root, qualities) {
   target.innerHTML = miniFish;
   const meter = el('meter', mini), meterFill = el('fill', meter);
   const pct = (v) => `${(v * 100).toFixed(2)}%`;
-  let shown = null, last = '';
+  let shown = null, last = '', said = null;
 
   return {
     update(f, show) {
       box.hidden = !show;
-      const text = f.message || PROMPTS[f.state];
+      const text = f.message ? '' : STR.prompts[f.state];
       msg.textContent = f.message;
-      prompt.textContent = f.message ? '' : text;
+      if (text !== said) { said = text; prompt.innerHTML = text ? MOUSE + text : ''; }
       if (f.state !== last) { box.dataset.state = f.state; last = f.state; }
       bar.hidden = f.state !== 'charging';
       if (!bar.hidden) fill.style.width = pct(f.charge);
@@ -86,6 +81,7 @@ export function makeFishingHud(root, qualities) {
         card.innerHTML = `<small>${s.rarity}</small><h2>${s.name}</h2>${fishSvg(s)}
           <p><b>${kg(fish.kg)}</b> · <b>${Math.round(fish.cm)} cm</b></p>
           <p class="quality" style="color:${QUALITY_COLOR[fish.quality]}">★ ${qualities[fish.quality]}</p>
+          ${fish.value ? `<p class="value">+ ${coinSvg()} ${fish.value.toLocaleString('pt-BR')}</p>` : ''}
           ${notes.map((n) => `<em>${n}</em>`).join('')}<span>Clique para continuar</span>`;
       }
     },

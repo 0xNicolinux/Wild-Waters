@@ -142,5 +142,6 @@ export function makePost(W, H) {
     fin.uniforms.tC.value = source.texture; fin.uniforms.tB.value = mips[0].texture; fin.uniforms.tS.value = streakB.texture;
     fin.render(r, null);
   }
-  return { render, uniforms: fin.uniforms };
+  const dispose = () => { for (const t of [...mips, streakA, streakB, smearRT]) t.dispose(); };
+  return { render, dispose, uniforms: fin.uniforms };
 }

@@ -1,0 +1,11 @@
+{
+  "_doc": "Menu backgrounds by game hour (the first band whose `until` is above the hour wins), and the HUD minimap width in metres.",
+  "backgrounds": [
+    { "until": 5, "image": "night" },
+    { "until": 8.5, "image": "dawn" },
+    { "until": 16.8, "image": "day" },
+    { "until": 19.5, "image": "dusk" },
+    { "until": 24, "image": "night" }
+  ],
+  "minimap": { "metresAcross": 170 }
+}
