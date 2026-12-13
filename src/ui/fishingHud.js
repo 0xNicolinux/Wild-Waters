@@ -39,6 +39,7 @@ export function makeFishingHud(root, qualities) {
   const prompt = el('fishing-prompt', box);
   const bar = el('bar', box), fill = el('fill', bar);
   const info = el('fishing-info', box);
+  const baitLine = el('fishing-bait', box);
   const mini = el('minigame', root);
   const track = el('track', mini), catchBar = el('catchbar', track), target = el('target', track), chest = el('chest', track);
   const chestFill = el('fill', el('chest-meter', chest));
@@ -46,10 +47,10 @@ export function makeFishingHud(root, qualities) {
   target.innerHTML = miniFish;
   const meter = el('meter', mini), meterFill = el('fill', meter);
   const pct = (v) => `${(v * 100).toFixed(2)}%`;
-  let shown = null, last = '', said = null;
+  let shown = null, last = '', said = null, baitSaid = null;
 
   return {
-    update(f, show) {
+    update(f, show, bag) {
       box.hidden = !show;
       const text = f.message ? '' : STR.prompts[f.state];
       msg.textContent = f.message;
@@ -58,6 +59,9 @@ export function makeFishingHud(root, qualities) {
       bar.hidden = f.state !== 'charging';
       if (!bar.hidden) fill.style.width = pct(f.charge);
       info.textContent = f.state === 'idle' ? `Pesca nível ${f.level}${f.chests ? ` · baús guardados: ${f.chests}` : ''}` : '';
+
+      const bait = bag && f.state === 'idle' ? `Isca: <b>${bag.current.name}</b>${bag.left < 0 ? '' : ` ×${bag.left}`} <kbd>Q</kbd>` : '';
+      if (bait !== baitSaid) { baitSaid = bait; baitLine.innerHTML = bait; baitLine.hidden = !bait; }
 
       const g = f.state === 'minigame' ? f.game : null;
       mini.hidden = !g;

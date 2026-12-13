@@ -30,7 +30,7 @@ export const STR = {
     unknown: '?', locked: 'Ilhas: liberadas com o bote', found: 'Nova região descoberta',
     help: 'M fecha · clique numa barraca para viajar',
   },
-  hint: 'WASD anda · Shift corre · M mapa · B acampar · roda aproxima · Esc abre o menu',
+  hint: 'WASD anda · Shift corre · M mapa · Q troca isca · B acampar · roda aproxima · Esc abre o menu',
   prompts: {
     idle: 'Segure para lançar a linha', charging: 'Solte para lançar', flying: '', waiting: 'Clique para recolher',
     bite: 'FISGOU! Clique!', minigame: 'Segure para subir a barra · solte para descer', caught: '',

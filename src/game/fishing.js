@@ -16,17 +16,23 @@ export const STATES = ['idle', 'charging', 'flying', 'waiting', 'bite', 'minigam
 
 const lerp = (a, b, t) => a + (b - a) * t;
 
+/** spawn weight of a species with this bait on the hook (src/data/baits.json) */
+export function speciesWeight(s, bait) {
+  return s.weight * (bait ? bait.likes[s.id] ?? bait.other : 1);
+}
+
 /**
  * Picks a species among those that are out at this time, here.
  * @param {object[]} species src/data/fishing.json species
  * @param {boolean} night
  * @param {() => number} rand 0..1
  * @param {string} [region] region id; species with a `region` only come out there
+ * @param {{likes:Record<string,number>, other:number}} [bait] what is on the hook
  */
-export function pickSpecies(species, night, rand, region) {
+export function pickSpecies(species, night, rand, region, bait) {
   const out = species.filter((s) => (s.when === 'any' || (s.when === 'night') === night) && (!s.region || s.region === region));
-  let r = rand() * out.reduce((a, s) => a + s.weight, 0);
-  for (const s of out) { r -= s.weight; if (r <= 0) return s; }
+  let r = rand() * out.reduce((a, s) => a + speciesWeight(s, bait), 0);
+  for (const s of out) { const w = speciesWeight(s, bait); r -= w; if (w > 0 && r <= 0) return s; }
   return out[out.length - 1];
 }
 
@@ -55,6 +61,7 @@ export class Fishing {
     this.state = 'idle';
     this.charge = 0; this.distance = 0; this.sink = 0; this.reeling = false; this.game = null;
     this.xp = 0; this.chests = 0; this.caughtIds = new Set();     // kept until the page reloads (saving comes later)
+    this.bait = null;                 // set by the game before a cast (src/data/baits.json entry)
     this.bubbles = null; this._bubbleT = cfg.bubbles.gap[0];
     this.bob = { x: 0, y: 0, z: 0 };
     this.fish = null; this.message = ''; this._msgT = 0; this._t = 0;
@@ -161,7 +168,7 @@ export class Fishing {
         b.y = w;
         this.state = 'waiting';
         const B = this.cfg.bite;
-        this._t = Math.max(B.minWait, this._range(B.wait) - B.waitPerLevel * this.level);
+        this._t = Math.max(B.minWait, this._range(B.wait) - B.waitPerLevel * this.level) * (this.bait?.waitScale ?? 1);
         if (this.bubbles && Math.hypot(b.x - this.bubbles.x, b.z - this.bubbles.z) <= this.cfg.bubbles.radius) this._t /= this.cfg.bubbles.speedup;
         this._nibbles = Math.round(this._range(this.cfg.bite.nibbles));
         ev.push('splash');
@@ -184,7 +191,7 @@ export class Fishing {
     } else {
       const Q = this.cfg.quality;
       const bonus = (Q.shoreBonus * this.shoreDistance(this.bob.x, this.bob.z)) / Q.farShore + Q.levelBonus * this.level;
-      this.fish = rollFish(pickSpecies(this.cfg.species, ctx.night, this.rand, this.world.regionAt?.(this.bob.x, this.bob.z)), this.rand, bonus);
+      this.fish = rollFish(pickSpecies(this.cfg.species, ctx.night, this.rand, this.world.regionAt?.(this.bob.x, this.bob.z), this.bait), this.rand, bonus);
       this.state = 'bite'; this._t = B.window; ev.push('bite');
     }
   }

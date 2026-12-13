@@ -17,9 +17,10 @@ canvas { display: block; }
 
 [hidden] { display: none !important; }
 .fishing { position: absolute; left: 50%; bottom: calc(var(--u) * 30); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.fishing-prompt, .fishing-msg, .fishing-info { display: flex; align-items: center; gap: .55em; padding: .42em .9em; border-radius: .55em; background: #1b1d23d9; color: #f4ead2;
+.fishing-prompt, .fishing-msg, .fishing-info, .fishing-bait { display: flex; align-items: center; gap: .55em; padding: .42em .9em; border-radius: .55em; background: #1b1d23d9; color: #f4ead2;
   border: 1px solid #ffffff1f; font-family: Fredoka, sans-serif; font-size: calc(var(--u) * 15); box-shadow: 0 3px 12px #0004; white-space: nowrap; }
-.fishing-prompt:empty, .fishing-msg:empty, .fishing-info:empty { display: none; }
+.fishing-prompt:empty, .fishing-msg:empty, .fishing-info:empty, .fishing-bait[hidden] { display: none; }
+.fishing-bait kbd { font: inherit; font-size: .85em; border: 1px solid #ffffff55; border-radius: .3em; padding: 0 .4em; }
 .mouse { width: 1em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .mouse .btn { fill: currentColor; }
 .fishing[data-state="bite"] .fishing-prompt { background: var(--accent); color: #fff; font-size: 30px; font-weight: bold; animation: pulse .3s infinite alternate; }

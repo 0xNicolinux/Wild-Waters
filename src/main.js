@@ -25,6 +25,8 @@ import { Weather } from './game/weather.js';
 import { WeatherAudio } from './game/weatherAudio.js';
 import { Fishing } from './game/fishing.js';
 import FISHING from './data/fishing.json';
+import { BaitBox } from './game/bait.js';
+import BAITS from './data/baits.json';
 import { waveSet, windScale, heightAt as waveHeight } from './game/waves.js';
 import WATER from './data/water.json';
 import { makeTackle } from './render/tackle.js';
@@ -183,6 +185,7 @@ async function boot() {
         if (e.code === 'KeyM' || e.code === 'Escape') map.close();
         e.stopImmediatePropagation();
       } else if (e.code === 'KeyM' && !e.repeat) openMap();
+      else if (e.code === BAITS.key && !e.repeat && !menu.isOpen) { if (!fishing.state.busy) fishing.bag.next(); }
       else if (!menu.isOpen && !e.repeat) camp.key(e.code, player, fisher, !fishing.state.busy);
     });
     addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.repeat && !menu.isOpen && !input.locked) { e.stopImmediatePropagation(); pause(); } });
@@ -284,6 +287,7 @@ function makeFishingLoop(P, fisher, tod, weather, wallet) {
   };
   const state = new Fishing(FISHING, { groundAt: (x, z) => P.terrain.heightAt(x, z), waterAt, regionAt: (x, z) => regionOf(x, z).id });
   const tackle = makeTackle(P.scene);
+  const bag = new BaitBox(BAITS);
   const hud = makeFishingHud(document.getElementById('ui'), FISHING.quality.names);
   const hand = new THREE.Vector3();
   let elevation = 0.8;
@@ -292,13 +296,16 @@ function makeFishingLoop(P, fisher, tod, weather, wallet) {
 
   return {
     state,
+    bag,
     update(dt, button, player, camping) {
       fisher.root.updateMatrixWorld(true);
       fisher.socket('hand_R').getWorldPosition(hand);
       const goal = { charging: 0.8 + state.charge * 1.5, minigame: state.reeling ? 1.2 : 0.8, caught: 1.15, idle: 0.9 }[state.state] ?? 0.55;
       elevation += (goal - elevation) * (1 - Math.exp(-12 * dt));
       const tip = tackle.holdRod(hand, player.yaw, elevation);
+      state.bait = bag.current;
       const events = state.update(dt, button, { tip, player: player.pos, yaw: player.yaw, night: tod.isNight, rain: weather.rain });
+      if (events.includes('bite')) bag.use();
       for (const e of events) if (SPLASH[e]) P.water.splash(state.bob.x, state.bob.z, ...SPLASH[e]);
       if (events.includes('caught')) { state.fish.value = fishValue(ECONOMY, state.fish); wallet.add(state.fish.value); }
       const out = ['flying', 'waiting', 'bite', 'minigame'].includes(state.state);
@@ -309,7 +316,7 @@ function makeFishingLoop(P, fisher, tod, weather, wallet) {
       tackle.showBubbles(b, G.uT.value);
       if (b && (bubbleRing += dt) > 0.6) { bubbleRing = 0; P.water.splash(b.x, b.z, 0.03, 0.2); }
       tackle.setVisible(!camping);
-      hud.update(state, !camping);
+      hud.update(state, !camping, bag);
     },
   };
 }
