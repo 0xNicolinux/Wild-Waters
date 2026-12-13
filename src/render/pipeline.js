@@ -9,6 +9,10 @@ import { makeVeg } from './veg.js';
 import { makeWater } from './water.js';
 import { makeAir, AIRU } from './air.js';
 import { makePost } from './post.js';
+import { makeAtmosphere } from './atmosphere.js';
+import { makeStars } from './stars.js';
+import { makeClouds } from './clouds.js';
+import { SKYU } from './sky.js';
 
 async function noiseTextures() {
   const [a, b] = await Promise.all([loadRaw('/assets/n3.bin'), loadRaw('/assets/n2.bin')]);
@@ -20,6 +24,18 @@ async function noiseTextures() {
   n2.wrapS = n2.wrapT = THREE.RepeatWrapping; n2.minFilter = THREE.LinearMipmapLinearFilter; n2.magFilter = THREE.LinearFilter;
   n2.generateMipmaps = true; n2.anisotropy = 8; n2.needsUpdate = true;
   G.uN3.value = n3; G.uN2.value = n2;
+}
+
+async function skyTextures(renderer) {
+  const loader = new THREE.TextureLoader();
+  const load = (url, repeat) => loader.loadAsync(url).then((t) => {
+    t.wrapS = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+    t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return t;
+  });
+  const [mw, moon, moonN] = await Promise.all([load('/sky/milkyway.jpg', true), load('/sky/moon.jpg', true), load('/sky/moon_normal.png', true)]);
+  mw.colorSpace = moon.colorSpace = THREE.SRGBColorSpace;     // sampled as linear light
+  SKYU.tMW.value = mw; SKYU.tMoon.value = moon; SKYU.tMoonN.value = moonN;
 }
 
 function shadowMap(size) {
@@ -45,6 +61,9 @@ export async function makePipeline(canvas, world) {
   canvas.style.width = '100vw'; canvas.style.height = '100vh';
 
   await noiseTextures();
+  await skyTextures(renderer);
+  const atmosphere = makeAtmosphere();
+  const stars = await makeStars(W, H);
   const terrainData = await loadTerrain();
   const fall = world.waterfall; AIRU.uFall.value.set(fall.x, fall.z);
 
@@ -53,11 +72,12 @@ export async function makePipeline(canvas, world) {
   const veg = await makeVeg();
   scene.add(terrain.solid, veg.solid);
 
-  let rtSolid = rt(W, H, { depthTex: true, depth: true });
+  let rtSolid = rt(W, H, { depthTex: true, depth: true, samples: 4 });
   let water = makeWater(W, H);
   let air = makeAir(W, H);
   let post = makePost(W, H);
   let rtComp = rt(W, H);
+  let clouds = makeClouds(W, H, AIRU.uCover);
 
   const SA = shadowMap(4096), SB = shadowMap(3072);
   G.uShadowA.value = SA.depthTexture; G.uShadowB.value = SB.depthTexture;
@@ -110,8 +130,8 @@ export async function makePipeline(canvas, world) {
     W = Math.round(innerWidth * scale); H = Math.round(innerHeight * scale);
     renderer.setSize(W, H, false);
     for (const r of [rtSolid, rtComp]) r.dispose();
-    rtSolid = rt(W, H, { depthTex: true, depth: true }); rtComp = rt(W, H);
-    water = makeWater(W, H); air = makeAir(W, H); post = makePost(W, H);
+    rtSolid = rt(W, H, { depthTex: true, depth: true, samples: 4 }); rtComp = rt(W, H);
+    water = makeWater(W, H); air = makeAir(W, H); post = makePost(W, H); stars.setSize(W, H); clouds.dispose(); clouds = makeClouds(W, H, AIRU.uCover);
     P.water = water; P.post = post;
   }
 
@@ -132,11 +152,15 @@ export async function makePipeline(canvas, world) {
       renderer.setRenderTarget(rtSolid); renderer.setClearColor(0, 1); renderer.clear(true, true, false);
       renderer.render(scene, camera);
       invVP.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert();
-      water.render(renderer, rtSolid, camera, invVP);
-      air.render(renderer, rtSolid, rtComp, invVP, 2 * Math.tan(camera.fov * Math.PI / 360) / H, frame % 64);
+      water.render(renderer, rtSolid, camera, invVP, G.uPlayer.value);
+      atmosphere.render(renderer);
+      stars.render(renderer, camera);
+      SKYU.tStars.value = stars.texture;
+      const cloudTex = clouds.render(renderer, invVP, frame % 64);
+      air.render(renderer, rtSolid, rtComp, invVP, 2 * Math.tan(camera.fov * Math.PI / 360) / H, frame % 64, cloudTex);
       const u = post.uniforms;
       u.uExpo.value = look.expo; u.uBloom.value = look.bloom ?? 0.075; u.uSeed.value = (frame % 997) + 1; u.uTime.value = G.uT.value;
-      u.uStreak.value = look.streak ?? 0.05; u.uCA.value = 0.004; u.uSat.value = look.sat ?? 1.08; u.uWet.value = look.wet ?? 0;
+      u.uStreak.value = look.streak ?? 0; u.uCA.value = 0; u.uSat.value = look.sat ?? 1.08; u.uWet.value = look.wet ?? 0;
       const sp = camera.position.clone().addScaledVector(sunDir, 1e5).project(camera);
       const facing = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).dot(sunDir);
       u.uSunUV.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5);

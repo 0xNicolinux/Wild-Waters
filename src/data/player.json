@@ -1,0 +1,17 @@
+{
+  "_doc": "Player movement and follow camera tuning (metres, seconds, radians).",
+  "walkSpeed": 2.1,
+  "runSpeed": 4.4,
+  "accel": 12,
+  "turnRate": 11,
+  "maxWadeDepth": 0.45,
+  "wadeDrag": 0.55,
+  "rippleEvery": 0.45,
+  "runRippleScale": 1.6,
+  "camera": {
+    "distance": 4.6, "minDistance": 2.2, "maxDistance": 9,
+    "pitch": 0.32, "minPitch": -0.35, "maxPitch": 1.1,
+    "targetHeight": 1.35, "sensitivity": 0.0024, "follow": 10,
+    "clearGround": 0.35, "clearWater": 0.25
+  }
+}

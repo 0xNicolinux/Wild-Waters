@@ -1,146 +1,260 @@
 // The lake surface and the stream above the falls.
 // Shading ported from the water branch of crossps/world-turtle-3js web/terrain.js
 // (MIT License, Copyright (c) 2026 crossps), used with the author's permission.
+// The surface is real geometry: Gerstner waves (src/game/waves.js mirrors them for gameplay), a ripple
+// simulation around the player, and rain rings further out (rings after the author's game Pirates!).
 // Changes: drawn as its own pass over the opaque scene, whose colour/depth stand in for the reference's
 // in-shader "floor" (so fish and the lit lake bed show through); interactive ripples (float, fish, boat, rain).
 import * as THREE from 'three';
 import { mat, Pass, rt } from './lib.js';
 import { G, U, COMMON, SHADOW, TERRAIN_GLSL } from './common.js';
+import { waveSet, windScale } from '../game/waves.js';
+import { makeRipples } from './ripples.js';
+import CFG from '../data/water.json';
+import { SKYU } from './sky.js';
 
-const MAXR = 24;
+const NW = CFG.waves.length;
 
+// The grid follows the camera: dense underfoot, coarse toward the far shore.
 const VS = `
 in vec3 position;
 ${COMMON}
-out vec3 vW; out vec4 vClip;
-uniform float uLevel;
-void main(){ vW=vec3(position.x, uLevel, position.z); vClip=projectionMatrix*viewMatrix*vec4(vW,1.); gl_Position=vClip; }`;
+${TERRAIN_GLSL}
+uniform float uLevel, uStream, uScale;
+uniform vec4 uWave[${NW}];      // dirX, dirZ, k, amplitude
+uniform vec2 uWave2[${NW}];     // omega, steepness
+out vec3 vW; out vec4 vClip; out vec2 vSlope; out float vCrest;
+void main(){
+  vec3 p=vec3(position.x+uCam.x, uLevel, position.z+uCam.z);
+  float dist=length(p.xz-uCam.xz);
+  vSlope=vec2(0.); vCrest=0.;
+  if(uStream<.5){
+    float depth=uLevel-textureLod(uRelief,tuv(p.xz),0.).r;
+    float shore=smoothstep(.1,${CFG.shoreFadeDepth.toFixed(2)},depth);
+    vec3 d=vec3(0.);
+    for(int i=0;i<${NW};i++){
+      vec4 w=uWave[i]; vec2 w2=uWave2[i];
+      float len=TAU/w.z;
+      float a=w.w*uScale*shore*(1.-smoothstep(len*14.,len*40.,dist));   // fade before the grid can't hold it
+      float ph=w.z*dot(w.xy,p.xz)-w2.x*uT;
+      float c=cos(ph), s=sin(ph);
+      d+=vec3(w2.y*a*w.x*c, a*s, w2.y*a*w.y*c);
+      vSlope+=w.xy*w.z*a*c;
+      vCrest+=a*s;
+    }
+    p+=d;
+  }
+  vW=p; vClip=projectionMatrix*viewMatrix*vec4(p,1.); gl_Position=vClip;
+}`;
 
 const FS = `
 ${COMMON}
 ${SHADOW}
 ${TERRAIN_GLSL}
 uniform sampler2D tRefr;          // rgb: opaque scene, a: its distance from the camera
+uniform sampler2D tRip;           // ripple heightfield around the player
+uniform vec4 uRipFrame;           // centre xz, width, texel (uv)
 uniform float uLevel, uStream;
-uniform vec4 uRip[${MAXR}];
-in vec3 vW; in vec4 vClip;
+uniform vec3 uMoonDir;
+in vec3 vW; in vec4 vClip; in vec2 vSlope; in float vCrest;
 layout(location=0) out vec4 O;
 vec2 bump(vec2 xz, float s, float h){
   vec2 uv=xz/s; float e=1.5/1024.;
   float c=textureLod(uN2,uv,0.).g, x=textureLod(uN2,uv+vec2(e,0),0.).g, z=textureLod(uN2,uv+vec2(0,e),0.).g;
   return vec2(x-c,z-c)*h/(e*s);
 }
-vec2 rainRipple(vec2 p){
-  vec2 g=vec2(0.), c=floor(p);
+// raindrop rings in hashed cells, one drop per cell per cycle
+vec2 rainRings(vec2 p, float cell, float period, inout float spl){
+  vec2 g=vec2(0.), q=p/cell, c=floor(q);
   for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){
-    vec2 cc=c+vec2(i,j); float r0=hash12(cc); vec2 o=cc+hash22(cc+3.1);
-    float ph=fract(uT*1.3+r0); vec2 d=p-o; float l=length(d);
-    g+=d/(l+1e-3)*sin((l-ph*1.2)*28.)*smoothstep(.0,.1,l)*(1.-ph)*smoothstep(1.2*ph+.15,1.2*ph,l);
+    vec2 cc=c+vec2(i,j); float r0=hash12(cc+31.7);
+    float tt=uT/period+r0, n=floor(tt), ph=fract(tt);
+    vec2 o=cc+hash22(cc+n*7.13);
+    vec2 d=(q-o)*cell; float l=length(d), R=ph*cell*1.1;
+    float x=(l-R)/.035;
+    float on=step(hash12(cc+n),uRain);
+    g+=d/(l+1e-3)*(-x*exp(-x*x*.5))*(1.-ph)*(1.-ph)*on;
+    spl+=exp(-l*l/.0022)*(1.-smoothstep(.0,.09,ph))*on + exp(-x*x)*(1.-ph)*(1.-ph)*on*.28;
   }
   return g;
+}
+float ggx(vec3 N, vec3 V, vec3 L, float a){
+  vec3 H=normalize(V+L);
+  float nh=max(dot(N,H),0.), nv=max(dot(N,V),1e-3), nl=max(dot(N,L),0.), vh=max(dot(V,H),0.);
+  float a2=a*a, d=nh*nh*(a2-1.)+1.;
+  float D=a2/(PI*d*d);
+  float G1=nv/(nv*(1.-a*.5)+a*.5), G2=nl/(nl*(1.-a*.5)+a*.5);
+  float F=.02+.98*pow(1.-vh,5.);
+  return D*G1*G2*F/(4.*nv+1e-3);
 }
 void main(){
   vec2 xz=vW.xz;
   vec2 uv=tuv(xz);
   vec4 mb=textureLod(uMB,uv,0.);
   float rel=textureLod(uRelief,uv,0.).r;
-  if(uStream>.5){ if(mb.g<.4) discard; } else if(rel>uLevel+.6) discard;
+  if(uStream>.5){ if(mb.g<.4) discard; } else if(rel>vW.y+.03) discard;
   vec3 V=uCam-vW; float dist=length(V); V/=dist;
   vec2 suv=vClip.xy/vClip.w*.5+.5;
   vec4 scene=textureLod(tRefr,suv,0.);
   float thick=max(scene.a-dist,0.);
-  float depth=uStream>.5 ? 1.6 : max(uLevel-rel,.05);
-  float sh=horizonShadow(xz,.035)*(dist<5200.?sunShadow(vW+vec3(0.,1.5,0.),1.4):1.);
-  vec3 up=vec3(0.,1.,0.);
-  float rough=.55*(1.+.6*uWind);
+  float depth=uStream>.5 ? 1.6 : max(vW.y-rel,.01);
+  float sh=horizonShadow(xz,.035)*(dist<5200.?sunShadow(vW+vec3(0.,.6,0.),1.4):1.);
+
+  // ---- surface slope: swells from the vertices, wind chop, ripples, rain
+  float fw=length(fwidth(xz));                         // metres per pixel here
+  float k1=1.-smoothstep(.012,.07,fw/17.), k2=1.-smoothstep(.012,.07,fw/4.7), k3=1.-smoothstep(.012,.07,fw/1.3);
   vec2 flow=uStream>.5 ? vec2(0.,-uT*2.2) : vec2(0.);
-  vec2 w1=bump(xz+vec2(uT*3.1,uT*1.7)+flow,61.,.34), w2=bump(xz-vec2(uT*1.9,-uT*2.6)+flow,17.,.10), w3=bump(xz+vec2(-uT*.9,uT*1.4)+flow,4.7,.024);
-  vec2 wg=(w1+w2*(1.-smoothstep(900.,2600.,dist))+w3*(1.-smoothstep(150.,600.,dist)))*rough;
-  // things touching the water: the float, fish, the boat, footsteps
-  for(int i=0;i<${MAXR};i++){
-    vec4 r=uRip[i]; float age=uT-r.z; if(age<0.||age>4.) continue;
-    vec2 d=xz-r.xy; float l=length(d); float fr=age*1.5;
-    wg+=d/(l+1e-3)*sin((l-fr)*10.)*exp(-abs(l-fr)*3.2)*exp(-age*1.2)*r.w*.35;
+  float rough=.35+.4*uWind;
+  vec2 wg=vSlope+(bump(xz+vec2(uT*1.5,uT*.9)+flow,17.,.10)*k1+bump(xz-vec2(uT*.9,-uT*1.2)+flow,4.7,.030)*k2
+          +bump(xz+vec2(-uT*.45,uT*.7)+flow,1.3,.0065)*k3)*rough;
+  float foamSim=0.;
+  vec2 ru=(xz-uRipFrame.xy)/uRipFrame.z+.5;
+  float inSim=0., ripLight=0.;
+  if(all(greaterThan(ru,vec2(.01)))&&all(lessThan(ru,vec2(.99)))){
+    float e=uRipFrame.w, m=uRipFrame.z*e;
+    float hx=textureLod(tRip,ru+vec2(e,0.),0.).r-textureLod(tRip,ru-vec2(e,0.),0.).r;
+    float hz=textureLod(tRip,ru+vec2(0.,e),0.).r-textureLod(tRip,ru-vec2(0.,e),0.).r;
+    vec2 ed=smoothstep(vec2(0.),vec2(.12),ru)*smoothstep(vec2(1.),vec2(.88),ru);
+    inSim=ed.x*ed.y;
+    wg+=vec2(hx,hz)/(2.*m)*inSim*7.;
+    ripLight=textureLod(tRip,ru,0.).r*inSim;
+    foamSim=smoothstep(.05,.14,abs(textureLod(tRip,ru,0.).g))*inSim;
   }
-  if(uRain>.01) wg+=rainRipple(xz*1.3)*uRain*.18*smoothstep(60.,5.,dist);
+  float splash=0.;
+  if(uRain>.01){
+    float near=smoothstep(90.,25.,dist);
+    wg+=(rainRings(xz,.55,.85,splash)+rainRings(xz+13.1,.9,1.1,splash))*near*(1.-inSim*.4)*.5;
+    splash*=smoothstep(45.,10.,dist);
+  }
   vec3 N=normalize(vec3(-wg.x, 1., -wg.y));
-  float nv=clamp(dot(N,V),.02,1.);
-  float F=.022+.978*pow(1.-nv,5.);
-  vec3 R=reflect(-V,N); if(R.y<.02) R=normalize(R+up*(.04-R.y));
-  vec3 refl=skySoft(R)*1.05;
-  // walk the mirrored ray until it meets a bank or the trees on it
+  float nv=clamp(dot(N,V),.001,1.);
+  float F=.02+.98*pow(1.-nv,5.);
+  F=mix(F, F*.6+.05, uRain*.5);                        // a rain-beaten surface scatters
+
+  // ---- the water body: absorption over the path to the bed, scattering for the rest
+  vec2 ruv=clamp(suv+wg*min(thick,3.)*.035,.001,.999);
+  vec4 under=textureLod(tRefr,ruv,0.);
+  if(under.a<dist) under=scene;
+  float path=max(under.a-dist,0.)+depth*.4;
+  vec3 trans=exp(-vec3(.55,.19,.14)*path);
+  float sunUp=clamp(uSun.y*1.6,0.,1.);
+  vec3 lightIn=uSunCol*.20*sunUp*mix(.35,1.,sh)+uSkyCol*.9;
+  vec3 deep=(uStream>.5?vec3(.030,.085,.070):vec3(.010,.052,.062))*lightIn;
+  // light through the back of a wave toward the sun
+  float sss=pow(max(dot(V,-uSun),0.),4.)*max(vCrest*9.+.25,0.)*(.5+.5*(1.-nv));
+  deep+=vec3(.02,.20,.17)*uSunCol*sss*.12*sunUp;
+  vec3 body=under.rgb*trans+deep*(1.-trans);
+
+  // ---- reflection: sky and clouds, with the far bank marched over the height field
+  vec3 R=reflect(-V,N); if(R.y<.015) R=normalize(vec3(R.x,.015+(.015-R.y)*.4,R.z));
+  vec3 refl=skySoft(R);
   {
-    vec3 rp=vec3(vW.x, vW.y+.5, vW.z); float stp=3.;
-    float hit=0., hh=0.;
-    vec4 m=vec4(0.);
-    for(int i=0;i<10;i++){
-      rp+=R*stp*(i==0?.6+.8*hash12(gl_FragCoord.xy+fract(uT*5.1)*19.):1.); stp*=1.42;
-      vec2 ru=tuv(rp.xz);
-      float rh=textureLod(uRelief,ru,0.).r;
-      m=textureLod(uMA,ru,0.);
-      float wat=textureLod(uMB,ru,1.).a;
-      float canopy=(m.r*19.+m.g*13.+m.b*4.+m.a*3.)*(1.-smoothstep(.05,.5,wat))*(.55+.9*textureLod(uN2,rp.xz/37.,0.).b)*smoothstep(420.,250.,rh);
-      if(rp.y<max(rh,uLevel)+canopy){ hit=1.; hh=clamp((rp.y-rh)/max(canopy,1.),0.,1.); break; }
-    }
-    if(hit>0.){
-      vec3 leafC=mix(vec3(.006,.030,.018), vec3(.12,.045,.006), m.g/(m.g+m.r+m.a+.001));
-      leafC=mix(leafC, vec3(.09,.10,.13), m.b);
-      float mot=textureLod(uN2,(rp.xz+vec2(rp.y*2.))/23.,0.).g;
-      vec3 bankCol=leafC*(.45+1.6*hh*sh)*(.4+1.3*mot)*(1.+1.2*sh);
-      refl=mix(refl, bankCol, .93);
+    vec3 R0=reflect(-V,normalize(vec3(-wg.x*.25,1.,-wg.y*.25))); R0.y=max(R0.y,.015); R0=normalize(R0);
+    vec3 rp=vec3(vW.x, vW.y+.3, vW.z); float stp=2.5;
+    for(int i=0;i<18;i++){
+      rp+=R0*stp; stp*=1.3;
+      vec2 q=tuv(rp.xz);
+      float rh=textureLod(uRelief,q,1.).r;
+      vec4 m=textureLod(uMA,q,1.);
+      float wat=textureLod(uMB,q,1.).a;
+      float canopy=(m.r*19.+m.g*13.+m.b*4.+m.a*3.)*(1.-smoothstep(.05,.5,wat))*smoothstep(420.,250.,rh);
+      canopy*=.55+.9*textureLod(uN2,rp.xz/23.,0.).g;     // ragged tree line
+      if(rp.y<max(rh,uLevel-50.)+canopy && max(rh,0.)+canopy>uLevel+.4){
+        vec3 leafC=mix(vec3(.018,.045,.022), vec3(.14,.07,.02), m.g/(m.g+m.r+m.a+.001));
+        leafC=mix(leafC, vec3(.09,.09,.10), max(m.b, smoothstep(200.,380.,rh)));
+        vec3 far=leafC*(uSunCol*.25*sh+uSkyCol*1.2);
+        refl=mix(far, refl, smoothstep(500.,2600.,length(rp-vW))*.7);
+        break;
+      }
     }
   }
-  // what lies under it: the opaque scene, bent by the waves
-  vec2 ruv=clamp(suv+wg*min(thick,6.)*.006,.001,.999);
-  vec4 under=textureLod(tRefr,ruv,0.);
-  if(under.a<dist) under=scene;              // never pull in something above the water
-  vec3 floorC=under.rgb;
-  float path=min(max(under.a-dist,0.), depth*2.5+2.);
-  vec3 absorb=vec3(.55,.28,.30);
-  vec3 deep=uStream>.5 ? vec3(.004,.07,.07) : vec3(.006,.022,.012);
-  vec3 trans=exp(-absorb*path*.62);
-  vec3 body=floorC*trans + deep*(1.-trans)*(uSunCol*.55*sh+uSkyCol*2.2);
   vec3 col=mix(body, refl, F);
-  vec3 H=normalize(V+uSun);
-  float gl=pow(max(dot(N,H),0.),1400.);
-  col+=uSunCol*gl*28.*sh*F*4.*(1.-uNight);
-  // foam at the shore
-  float fo=texture(uN2,xz/13.+vec2(uT*.05,-uT*.03)).g*.6+texture(uN2,xz/4.2-vec2(uT*.09)).r*.4;
-  float shore=smoothstep(1.7,.15,depth)*(1.-uStream);
-  float surf=uStream>.5 ? smoothstep(.55,.9,fo)*.6 : 0.;
-  float foam=clamp((shore*.9*.45+surf)*smoothstep(.46,.74,fo),0.,1.)*.85;
-  col=mix(col, vec3(.78,.84,.86)*(uSunCol*.32*sh+uSkyCol*.8), foam);
+
+  // ---- sun and moon glitter, wider where the waves are too small to see
+  float a=mix(.06,.34,smoothstep(.01,.5,fw))+.06*uRain;
+  col+=uSunCol*min(ggx(N,V,uSun,a),.6)*sh*(1.-uNight)*(1.-.95*uOvercast)*2.4;
+  col+=vec3(.55,.65,.9)*min(ggx(N,V,uMoonDir,a*1.3),1.2)*uNight*(1.-.9*uOvercast)*.35;
+
+  // ---- foam: soft broken lace at the shore, streaks on the stream and in a blow
+  float shore=(1.-uStream)*smoothstep(.55,.02,depth);
+  float n1=texture(uN2,xz/3.1+vec2(uT*.03,-uT*.021)).g, n2=texture(uN2,xz/.9-vec2(uT*.05)).g;
+  float lap=.5+.5*sin(depth*11.-uT*1.6+n1*5.);
+  float foam=shore*smoothstep(.55,.85,n1*.6+n2*.5+lap*.25-depth*.3);
+  if(uStream>.5) foam=max(foam, smoothstep(.62,.82,texture(uN2,xz/9.+vec2(0.,uT*.25)).g)*.7);
+  foam=max(foam, smoothstep(.62,.9,texture(uN2,xz/vec2(31.,7.)+vec2(uT*.02)).g)*smoothstep(.05,.11,vCrest)*(n2)*clamp(uWind-1.,0.,1.));
+  foam=max(foam, foamSim*.35);
+  col=mix(col, vec3(.8,.84,.86)*(uSunCol*.20*sh+uSkyCol*.9), clamp(foam,0.,1.));
+  col=mix(col, vec3(.75,.8,.86)*(uSkyCol*1.3+uSunCol*.12), clamp(splash,0.,1.)*.75);
+  col*=1.+clamp(ripLight*15.,-.35,.6);             // crests catch the sky, troughs darken
+  // the waterline itself is soft: thin water shows the bed
+  col=mix(scene.rgb, col, uStream>.5?1.:smoothstep(.0,.12,depth));
   O=vec4(col,1.);
 }`;
+
+/** polar grid around the origin: rings spaced closely near the centre */
+function radialGrid(sectors, rings, rMax) {
+  const pos = [], idx = [];
+  for (let j = 0; j <= rings; j++) {
+    const r = 0.35 * j + (rMax - 0.35 * rings) * (j / rings) ** 4;
+    for (let i = 0; i < sectors; i++) {
+      const a = (i / sectors) * Math.PI * 2;
+      pos.push(Math.cos(a) * r, 0, Math.sin(a) * r);
+    }
+  }
+  for (let j = 0; j < rings; j++) {
+    for (let i = 0; i < sectors; i++) {
+      const a = j * sectors + i, b = j * sectors + ((i + 1) % sectors), c = a + sectors, d = b + sectors;
+      idx.push(a, b, c, b, d, c);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  return g;
+}
 
 /** Water: copies the opaque scene, then draws the lake and the plateau stream over it. */
 export function makeWater(W, H) {
   const rtRefr = rt(W, H, { type: THREE.FloatType });
-  const ripples = Array.from({ length: MAXR }, () => new THREE.Vector4(0, 0, -100, 0));
-  let ri = 0;
   const copy = new Pass(`uniform sampler2D tC, tD; uniform mat4 uInvVP; uniform vec3 uCam; in vec2 vUv; layout(location=0) out vec4 O;
     void main(){ float d=textureLod(tD,vUv,0.).r; float dist=1e6;
       if(d>0.){ vec4 w=uInvVP*vec4(vUv*2.-1.,d,1.); dist=length(w.xyz/w.w-uCam); }
       O=vec4(textureLod(tC,vUv,0.).rgb, dist); }`,
   { tC: { value: null }, tD: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uCam: G.uCam });
-  const extra = { tRefr: { value: rtRefr.texture }, uRip: { value: ripples } };
+  const set = waveSet(CFG);
+  const ripples = makeRipples(CFG.ripples);
+  const scale = { value: 1 };
+  const extra = {
+    tRefr: { value: rtRefr.texture }, tRip: { value: ripples.texture }, uRipFrame: { value: ripples.frame },
+    uWave: { value: set.map((w) => new THREE.Vector4(w[0], w[1], w[2], w[3])) },
+    uWave2: { value: set.map((w) => new THREE.Vector2(w[4], w[5])) }, uScale: scale, uMoonDir: SKYU.uMoon,
+  };
   const lakeMat = mat(VS, FS, U({ ...extra, uLevel: { value: 0 }, uStream: { value: 0 } }), { side: THREE.DoubleSide });
   const streamMat = mat(VS, FS, U({ ...extra, uLevel: G.uPlateau, uStream: { value: 1 } }), { side: THREE.DoubleSide });
-  const plane = (size, seg) => new THREE.PlaneGeometry(size, size, seg, seg).rotateX(-Math.PI / 2);
-  const lake = new THREE.Mesh(plane(5200, 1), lakeMat);
-  const stream = new THREE.Mesh(plane(5200, 1), streamMat);
+  const grid = radialGrid(384, 220, 4200);
+  const lake = new THREE.Mesh(grid, lakeMat);
+  const stream = new THREE.Mesh(grid, streamMat);
   const scene = new THREE.Scene();
   for (const m of [lake, stream]) { m.frustumCulled = false; scene.add(m); }
+  let last = G.uT.value;
   return {
-    scene, ripples,
-    /** Add a ring at (x,z). strength 0..2 */
-    ripple(x, z, s = 1) { ripples[ri++ % MAXR].set(x, z, G.uT.value, s); },
-    render(renderer, solid, camera, invVP) {
+    scene,
+    /** Disturb the surface at (x,z). strength 0..2 */
+    ripple(x, z, s = 1) { ripples.splash(x, z, 0.07 * s, 0.3); },
+    /** raw splash: depth of the dent (m) and radius (m) — bobber, fish, boat hull */
+    splash: ripples.splash,
+    /** @param {THREE.Vector3} [focus] the simulation window's centre (the player) */
+    render(renderer, solid, camera, invVP, focus) {
+      const dt = G.uT.value - last; last = G.uT.value;
+      const at = focus && focus.lengthSq() > 0 ? focus : camera.position;
+      ripples.update(renderer, at.x, at.z, dt, G.uRain.value);
+      extra.tRip.value = ripples.texture;
+      scale.value = windScale(CFG, G.uWind.value);
       copy.uniforms.tC.value = solid.texture; copy.uniforms.tD.value = solid.depthTexture; copy.uniforms.uInvVP.value.copy(invVP);
       copy.render(renderer, rtRefr);
       renderer.setRenderTarget(solid);
       renderer.render(scene, camera);
     },
-    setSize(w, h) { rtRefr.setSize(w, h); },
+    dispose() { rtRefr.dispose(); },
   };
 }

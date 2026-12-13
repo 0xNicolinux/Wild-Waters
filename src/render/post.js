@@ -87,7 +87,7 @@ export function makePost(W, H) {
         col+=vec3(1.,.62,.30)*uSunVis*(.075*exp(-r*r*2.2)+.02*exp(-r*.9));
       }
       col*=uExpo;
-      col*=1.-.36*smoothstep(.10,.58,r2*(1.+.25*r2));
+      col*=1.-.18*smoothstep(.10,.58,r2*(1.+.25*r2));
       col=aces(col*1.02);
       float l=dot(col,vec3(.2126,.7152,.0722));
       col=max(mix(vec3(l),col,uSat),0.);
@@ -97,8 +97,7 @@ export function makePost(W, H) {
       col=mix(col, col*vec3(1.,.45,.28), uRed*(1.-smoothstep(.55,1.,l)));
       col=clamp(col,0.,1.);
       vec3 g=mix(col*12.92, 1.055*pow(col,vec3(1./2.4))-.055, step(.0031308,col));
-      float n=hash13(vec3(gl_FragCoord.xy,uSeed))-.5, n2=hash13(vec3(gl_FragCoord.xy*.5+9.,uSeed+3.))-.5;
-      g+=(n*.022+n2*.012)*(1.-.55*abs(l*2.-1.));
+      // (no film grain: the painted look wants clean colour)
       g*=1.-uFade;
       // the flash: from a point of light to a whole sky, then it thins
       if(uFlash>.001){
@@ -114,7 +113,7 @@ export function makePost(W, H) {
         f=max(f, exp(-dot(d,d)*900.)*smoothstep(0.,.03,uFlash));
         g=mix(g,fc,f);
       }
-      g+=(hash13(vec3(gl_FragCoord.yx,uSeed+11.))-.5)/255.;
+      g+=(hash12(gl_FragCoord.xy)-.5)/255.;          // static 1/255 dither against banding
       O=vec4(clamp(g,0.,1.),1.);
     }`,
     { tC: { value: null }, tB: { value: null }, tS: { value: null }, uExpo: { value: 1 }, uBloom: { value: .07 }, uSeed: { value: 1 }, uFade: { value: 0 }, uCA: { value: .006 },

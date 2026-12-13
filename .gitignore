@@ -182,3 +182,4 @@ test-results/
 .venv/
 work/
 public/assets/
+exports/

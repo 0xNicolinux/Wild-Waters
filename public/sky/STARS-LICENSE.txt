@@ -1,0 +1,6 @@
+hyg_v7_6.txt and star_grid.res: stars with V <= 7.6 from the HYG Database v4.0 by David Nash /
+astronexus (https://github.com/astronexus/HYG-Database), licensed under Creative Commons
+Attribution-ShareAlike 4.0 International (https://creativecommons.org/licenses/by-sa/4.0/).
+Changes: filtered to V <= 7.6 and reduced to RA/Dec/V/B-V (via Santos-Dumont's tools/sky_data.py
+stars.bin, then tools/sky/stars_from_bin.py), baked into a lookup grid (tools/bake_star_grid.gd).
+These derived data files are shared under the same CC BY-SA 4.0 license.

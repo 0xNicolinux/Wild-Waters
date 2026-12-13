@@ -1,0 +1,14 @@
+{
+  "_doc": "Lake simulation tuning (see src/game/waves.js, src/render/water.js, src/render/ripples.js). waves: [angle_deg, wavelength_m, amplitude_m, steepness 0..1] Gerstner; windGain: extra amplitude per unit of wind above 1. ripples: heightfield sim around the player.",
+  "waves": [
+    [20, 23.0, 0.070, 0.55],
+    [55, 13.5, 0.042, 0.55],
+    [-15, 8.2, 0.026, 0.6],
+    [95, 5.1, 0.015, 0.6],
+    [-55, 3.3, 0.009, 0.5],
+    [35, 2.1, 0.006, 0.45]
+  ],
+  "windGain": 1.1,
+  "shoreFadeDepth": 1.6,
+  "ripples": { "size": 512, "extent": 48, "speed": 0.45, "damping": 0.985, "rainPerSec": 900, "rainStrength": 0.012, "rainRadius": 0.09 }
+}

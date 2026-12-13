@@ -1,0 +1,15 @@
+{
+  "_doc": "Weather and night-sky tuning. States blend toward their targets; durations in seconds of play; next = weights of the following state. Lightning per minute at full storm. See src/game/weather.js.",
+  "start": "clear",
+  "blendPerSec": 0.035,
+  "states": {
+    "clear":  { "cover": 0.35, "overcast": 0.0,  "rain": 0.0,  "lightningPerMin": 0, "minSec": 240, "maxSec": 540, "next": { "cloudy": 1 } },
+    "cloudy": { "cover": 0.75, "overcast": 0.45, "rain": 0.0,  "lightningPerMin": 0, "minSec": 120, "maxSec": 300, "next": { "clear": 0.5, "rain": 0.38, "storm": 0.12 } },
+    "rain":   { "cover": 0.92, "overcast": 0.8,  "rain": 0.65, "lightningPerMin": 0, "minSec": 150, "maxSec": 360, "next": { "cloudy": 0.7, "storm": 0.3 } },
+    "storm":  { "cover": 1.0,  "overcast": 1.0,  "rain": 1.0,  "lightningPerMin": 7, "minSec": 120, "maxSec": 260, "next": { "rain": 1 } }
+  },
+  "wet": { "risePerSec": 0.05, "dryPerSec": 0.006 },
+  "lightning": { "minDist": 500, "maxDist": 4800, "minPulses": 2, "maxPulses": 4, "pulseSec": 0.07, "gapSec": 0.09, "boltMaxDist": 4200 },
+  "night": { "auroraChance": 0.3, "meteorShowerChance": 0.2, "meteorShowerRate": 1.0 },
+  "sky": { "sunRadius": 0.017, "moonRadius": 0.02, "lunarCycleDays": 8, "moonPhaseStart": 2.7 }
+}

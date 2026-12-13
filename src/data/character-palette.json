@@ -1,0 +1,13 @@
+{
+  "_doc": "Character palette slots (ids written into the GLB by tools/character) and default sRGB colours. Shared by the build (Mixamo OBJ colours) and src/character/painted.js.",
+  "slots": { "skin": 0, "eye": 1, "mouth": 2, "hair": 3, "beanie": 4, "jacket": 5, "cuff": 6, "collar": 7, "shirt": 8,
+             "pants": 9, "belt": 10, "buckle": 11, "boots": 12, "sole": 13 },
+  "bodies": {
+    "m": { "skin": "#e8a27a", "eye": "#15110f", "mouth": "#1e0a08", "hair": "#b0532a", "beanie": "#3f5560", "jacket": "#e0a51c",
+           "cuff": "#2f8f86", "collar": "#d9d2c2", "shirt": "#d8dde0", "pants": "#3a4048", "belt": "#2a1c14", "buckle": "#d6a23a",
+           "boots": "#e7b31d", "sole": "#3b2f28", "lining": "#8c2a22", "stripe": "#2d4a66" },
+    "f": { "skin": "#f0b38e", "eye": "#15110f", "mouth": "#3a0f0c", "hair": "#2b1a12", "beanie": "#b8463a", "jacket": "#2f6f8f",
+           "cuff": "#e0a51c", "collar": "#e8e2d4", "shirt": "#eef0ee", "pants": "#3b4a3a", "belt": "#3a2418", "buckle": "#c9cdd2",
+           "boots": "#c43c2c", "sole": "#2a2420", "lining": "#e0a51c", "stripe": "#b8463a" }
+  }
+}

@@ -1,0 +1,103 @@
+// Implements design/game-brief.md "Controls" (WASD, mouse orbit camera) for the first milestone.
+// The player on foot: walks over the terrain relative to the camera, wades into the shallows, and a
+// third-person orbit camera that follows them and stays above the ground and the water.
+import * as THREE from 'three';
+
+const TAU = Math.PI * 2;
+const wrap = (a) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI;
+
+/**
+ * Player movement. Pure state + update so it can be tested with a fake terrain.
+ * @param {{heightAt:(x:number,z:number)=>number}} terrain
+ * @param {object} cfg src/data/player.json
+ */
+export class Player {
+  constructor(terrain, cfg, x = 0, z = 0) {
+    this.terrain = terrain; this.cfg = cfg;
+    this.pos = new THREE.Vector3(x, terrain.heightAt(x, z), z);
+    this.vel = new THREE.Vector2();
+    this.yaw = 0;               // facing; 0 looks along +z
+    this.speed = 0;
+    this._step = 0;
+  }
+
+  /** water depth at (x,z): positive under the lake surface (y = 0) */
+  depthAt(x, z) { return -this.terrain.heightAt(x, z); }
+
+  /**
+   * @param {number} dt seconds
+   * @param {{x:number,z:number}} move wish direction in camera space (x right, z forward), length <= 1
+   * @param {boolean} run
+   * @param {number} camYaw camera heading
+   * @returns {boolean} true on a footstep in water (for a ripple)
+   */
+  update(dt, move, run, camYaw) {
+    const c = this.cfg;
+    const s = Math.sin(camYaw), co = Math.cos(camYaw);
+    // camera forward on the ground is (s, co); right is (-co, s)
+    let wx = move.z * s - move.x * co, wz = move.z * co + move.x * s;
+    const len = Math.hypot(wx, wz);
+    if (len > 1) { wx /= len; wz /= len; }
+    const top = run ? c.runSpeed : c.walkSpeed;
+    // deeper water slows you down
+    const d = this.depthAt(this.pos.x, this.pos.z);
+    const drag = d > 0 ? 1 - c.wadeDrag * Math.min(d / c.maxWadeDepth, 1) : 1;
+    const k = 1 - Math.exp(-c.accel * dt);
+    this.vel.x += (wx * top * drag - this.vel.x) * k;
+    this.vel.y += (wz * top * drag - this.vel.y) * k;
+    let nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.y * dt;
+    // no swimming: slide along the line where the water gets too deep
+    const ok = (x, z) => this.depthAt(x, z) <= c.maxWadeDepth;
+    if (!ok(nx, nz)) {
+      if (ok(nx, this.pos.z)) nz = this.pos.z;
+      else if (ok(this.pos.x, nz)) nx = this.pos.x;
+      else { nx = this.pos.x; nz = this.pos.z; this.vel.set(0, 0); }
+    }
+    this.pos.set(nx, this.terrain.heightAt(nx, nz), nz);
+    this.speed = this.vel.length();
+    if (this.speed > 0.15) {
+      const want = Math.atan2(this.vel.x, this.vel.y);
+      this.yaw += wrap(want - this.yaw) * (1 - Math.exp(-c.turnRate * dt));
+    }
+    this._step += this.speed * dt;
+    if (this._step > c.rippleEvery * (run ? c.runRippleScale : 1)) { this._step = 0; return this.depthAt(nx, nz) > 0.02; }
+    return false;
+  }
+}
+
+/** Orbit camera around the player's head. */
+export class FollowCamera {
+  /**
+   * @param {THREE.PerspectiveCamera} camera
+   * @param {{heightAt:(x:number,z:number)=>number}} terrain
+   * @param {object} cfg src/data/player.json camera block
+   */
+  constructor(camera, terrain, cfg) {
+    this.camera = camera; this.terrain = terrain; this.cfg = cfg;
+    this.yaw = Math.PI; this.pitch = cfg.pitch; this.dist = cfg.distance;
+    this.target = new THREE.Vector3();
+    this._first = true;
+  }
+
+  /** @param {[number,number]} look mouse delta px  @param {number} wheel notches */
+  update(dt, player, look, wheel) {
+    const c = this.cfg;
+    this.yaw -= look[0] * c.sensitivity;
+    this.pitch = THREE.MathUtils.clamp(this.pitch + look[1] * c.sensitivity, c.minPitch, c.maxPitch);
+    this.dist = THREE.MathUtils.clamp(this.dist * Math.pow(1.12, wheel), c.minDistance, c.maxDistance);
+    const goal = _v.set(player.pos.x, player.pos.y + c.targetHeight, player.pos.z);
+    if (this._first) { this.target.copy(goal); this._first = false; }
+    else this.target.lerp(goal, 1 - Math.exp(-c.follow * dt));
+    // camera sits behind the heading yaw (looking along +yaw)
+    const cp = Math.cos(this.pitch);
+    const p = this.camera.position.set(
+      this.target.x - Math.sin(this.yaw) * cp * this.dist,
+      this.target.y + Math.sin(this.pitch) * this.dist,
+      this.target.z - Math.cos(this.yaw) * cp * this.dist);
+    const floor = Math.max(this.terrain.heightAt(p.x, p.z) + c.clearGround, c.clearWater);
+    if (p.y < floor) p.y = floor;
+    this.camera.lookAt(this.target);
+  }
+}
+
+const _v = new THREE.Vector3();

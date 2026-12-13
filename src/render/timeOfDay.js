@@ -1,5 +1,6 @@
 import { G } from './common.js';
 import { AIRU } from './air.js';
+import { SKYU } from './sky.js';
 
 /**
  * Hour of day -> the light uniforms the reference shaders read.
@@ -17,10 +18,21 @@ const KEYS = [
 const lerp = (a, b, t) => a + (b - a) * t;
 const lerp3 = (out, a, b, t) => out.set(lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t));
 
+/** J2000 equatorial -> world (x east, y up, z south->north is -z) for an observer at 23.5 S, at `hour`. */
+function celestial(m, hour) {
+  const lst = (266 * Math.PI) / 180 + (hour / 24) * Math.PI * 2;     // the galactic core is high at midnight
+  const lat = (-23.5 * Math.PI) / 180;
+  const c = Math.cos(lst), s = Math.sin(lst), cl = Math.cos(lat), sl = Math.sin(lat);
+  m.set(-s, c, 0,
+    cl * c, cl * s, sl,
+    sl * c, sl * s, -cl);
+}
+
 /** Owns the hour; writes G.uSun/uSunCol/uSkyCol/uGndCol/skySoft colours, the moon and the mist. */
 export class TimeOfDay {
   constructor(hour = 16.5) {
     this.hour = hour;
+    this.day = 0;               // whole days passed (the moon's phase follows it)
     this.dayLengthSec = 24 * 60;
     this.paused = false;
     this.overcast = 0;          // set by weather, 0..1
@@ -37,19 +49,25 @@ export class TimeOfDay {
   }
 
   update(dt) {
-    if (!this.paused) this.hour = (this.hour + (dt / this.dayLengthSec) * 24) % 24;
+    if (!this.paused) {
+      this.hour += (dt / this.dayLengthSec) * 24;
+      if (this.hour >= 24) { this.hour -= 24; this.day++; }
+    }
     const s = this.sun(this.hour);
     this.sunDir = s;
+    G.uSunDir.value.set(s.x, s.y, s.z);
+    celestial(SKYU.uCelestial.value, this.hour);
     const moon = { x: -s.x, y: Math.max(0.3, -s.y), z: -s.z * 0.5 + 0.25 };
     const ml = Math.hypot(moon.x, moon.y, moon.z);
-    AIRU.uMoon.value.set(moon.x / ml, moon.y / ml, moon.z / ml);
+    SKYU.uMoon.value.set(moon.x / ml, moon.y / ml, moon.z / ml);
     let i = 0; while (i < KEYS.length - 2 && s.y > KEYS[i + 1].e) i++;
     const A = KEYS[i], B = KEYS[i + 1], t = Math.min(1, Math.max(0, (s.y - A.e) / (B.e - A.e)));
     const night = lerp(A.night, B.night, t);
     // the light that casts: the sun by day, the moon once the sun is well down
     if (s.y > -0.04) G.uSun.value.set(s.x, s.y, s.z);
-    else G.uSun.value.copy(AIRU.uMoon.value);
-    const oc = this.overcast, dim = 1 - 0.7 * oc;
+    else G.uSun.value.copy(SKYU.uMoon.value);
+    const oc = this.overcast, dim = 1 - 0.92 * oc;
+    G.uOvercast.value = oc;
     if (s.y > -0.04) lerp3(G.uSunCol.value, A.sun, B.sun, t).multiplyScalar(dim * Math.min(1, (s.y + 0.04) * 12));
     else lerp3(G.uSunCol.value, KEYS[0].sun, KEYS[0].sun, 0).multiplyScalar(dim * Math.min(1, (-0.04 - s.y) * 10));
     lerp3(G.uSkyCol.value, A.sky, B.sky, t).multiplyScalar(1 - 0.25 * oc);
@@ -59,12 +77,13 @@ export class TimeOfDay {
     lerp3(G.uZenith.value, A.zen, B.zen, t);
     // overcast: the sky goes to one grey, the sun's share moves into the sky light
     if (oc > 0) {
-      const g = 0.32 * (1 - night * 0.9);
+      const g = 0.32 * (1 - night * 0.9) * (1 - 0.5 * G.uRain.value);   // rain clouds are darker
       for (const k of ['uHorCool', 'uHorWarm']) G[k].value.lerp({ x: g, y: g * 1.04, z: g * 1.12 }, oc * 0.85);
       G.uZenith.value.lerp({ x: g * 0.55, y: g * 0.6, z: g * 0.68 }, oc * 0.85);
-      G.uSkyCol.value.addScalar(0.06 * oc * (1 - night));
+      G.uSkyCol.value.addScalar(0.06 * oc * (1 - night) * (1 - 0.6 * G.uRain.value));
     }
     G.uNight.value = night;
+    SKYU.uMoonLit.value = 0.5 - 0.5 * Math.cos(SKYU.uMoonPhase.value);
     AIRU.uMist.value = lerp(A.mist, B.mist, t) + 0.5 * oc;
     this.expo = lerp(A.expo, B.expo, t);
     this.isNight = night > 0.5;

@@ -77,11 +77,14 @@ void main(){
   float ao=lm.g, dep=lm.b;
   vec3 V=uCam-vW; float dist=length(V); V/=dist;
   float e=uTCell;
+  // detail finer than a pixel is faded to its average (it would only alias into sparkle)
+  float fw=length(fwidth(xz))+1e-4;
+  float f140=1.-smoothstep(.03,.15,fw/140.), f37=1.-smoothstep(.03,.15,fw/37.), f9=1.-smoothstep(.03,.15,fw/9.5), f2=1.-smoothstep(.03,.15,fw/2.1);
   vec2 g=vec2(reliefAt(xz+vec2(e,0))-reliefAt(xz-vec2(e,0)), reliefAt(xz+vec2(0,e))-reliefAt(xz-vec2(0,e)))/(2.*e);
   vec3 base=normalize(vec3(-g.x,1.,-g.y));
   float flat_=clamp(base.y,0.,1.);          // 1 on level ground, 0 on a wall
 
-  float n1=texture(uN2,xz/820.).r, n2=texture(uN2,xz/190.+vec2(.31,.67)).g, n3=texture(uN2,xz/43.).r, n4=texture(uN2,xz/9.5).a;
+  float n1=texture(uN2,xz/820.).r, n2=texture(uN2,xz/190.+vec2(.31,.67)).g, n3=texture(uN2,xz/43.).r, n4=mix(.5,texture(uN2,xz/9.5).a,f9);
   float cl=texture(uN2,xz/260.).b;
 
   float sh=horizonShadow(xz, .035);
@@ -91,9 +94,9 @@ void main(){
   // fine relief
   float near=1.-smoothstep(500.,1600.,dist);
   vec2 db=vec2(0.);
-  db+=bump(xz,140.,2.9)*(wf+wa+ws*1.4+wm*.4);
-  db+=bump(xz,37.,.85)*(wf+wa*.8+ws*.6+wm*.5);
-  if(near>0.) db+=bump(xz,9.,.2)*near*(1.-ws*.6);
+  db+=bump(xz,140.,2.9)*(wf+wa+ws*1.4+wm*.4)*f140;
+  db+=bump(xz,37.,.85)*(wf+wa*.8+ws*.6+wm*.5)*f37*.7;
+  if(near>0.) db+=bump(xz,9.,.2)*near*(1.-ws*.6)*f9*.5;
   // rock faces break into ledges
   float steep=1.-smoothstep(.55,.86,flat_);
   float ledge=0.;
@@ -127,7 +130,7 @@ void main(){
   // meadows (the reference's island green)
   vec3 cm=mix(vec3(.025,.085,.012), vec3(.11,.17,.025), n3);
   cm=mix(cm, vec3(.17,.105,.018)*1.4, smoothstep(.62,.8,n1)*.45);
-  cm*=.85+.3*n4;
+  cm*=.93+.14*n4;
   vec3 lime=mix(vec3(.11,.095,.070), vec3(.34,.28,.19), ledge*n3+n4*.25);
   lime=mix(lime, vec3(.022,.065,.012), smoothstep(.46,.66,n3+n4*.25-.1));
   cm=mix(cm, lime, steep);
@@ -140,7 +143,7 @@ void main(){
   // a cliff is textured by its height as well as its place: beds, cracks, hanging green
   if(steep>0.){
     vec2 wc=vec2(xz.x*.83+xz.y*.55, vW.y);
-    float r1=texture(uN2,wc/118.+vec2(.2)).g, r2=texture(uN2,wc/31.+vec2(r1*.4,0.)).r, r3=texture(uN2,wc/7.5).a;
+    float r1=texture(uN2,wc/118.+vec2(.2)).g, r2=texture(uN2,wc/31.+vec2(r1*.4,0.)).r, r3=mix(.5,texture(uN2,wc/7.5).a,f9);
     float cr=smoothstep(.0,.055,abs(texture(uN2,vec2(wc.x/41., wc.y/260.+r2*.1)).g-.5));
     float bed=texture(uN2,vec2(.5+r1*.05, wc.y/130.)).r;
     float rock_=(.30+1.5*r2*r1+.55*r3)*(.45+.55*cr)*(.7+.6*bed);
@@ -164,17 +167,27 @@ void main(){
   alb=mix(alb, alb*1.18+vec3(.01), dep*.35);
   alb=mix(alb, alb*vec3(.72,.78,.86), uWet*.5*(1.-steep));
 
-  float ndl=clamp(dot(N,uSun),0.,1.);
-  float wrap=clamp((dot(N,uSun)+.25)/1.25,0.,1.);
-  float aoo=mix(1.,ao,.85)*(1.-.35*wf*(1.-steep));
-  vec3 col=alb*(uSunCol*mix(ndl,wrap*wrap,ws*.35)*sh + hemi(N)*aoo*1.15);
+  // painted light (same language as the characters): wrap diffuse cut into two soft bands, the band
+  // edges wobbled by a large brush noise; shade is cool and coloured, never black
+  // the bands follow the big forms (slopes, ledges); fine relief only shades inside a band
+  vec3 Nb=normalize(mix(base, N, .3+.5*steep));
+  float fine=clamp(dot(N,uSun)-dot(Nb,uSun),-.3,.3)*.5;
+  float brush=(texture(uN2,xz/31.+vec2(.4,.1)).g-.5)*.12*f37;
+  float wrap=clamp((dot(Nb,uSun)+.3)/1.3,0.,1.);
+  float band=smoothstep(.33+brush,.47+brush,wrap)*.6+smoothstep(.63+brush,.75+brush,wrap)*.4;
+  band=clamp(band+fine,0.,1.);
+  float ndl=band;
+  float aoo=mix(1.,ao,.75)*(1.-.3*wf*(1.-steep));
+  float lit=band*smoothstep(.3,.7,sh);
+  vec3 shadeTint=mix(vec3(.85,.95,1.25), vec3(1.), lit);
+  vec3 col=alb*(uSunCol*lit*.95 + hemi(N)*aoo*1.3*shadeTint);
   // a wall turned from the sun still has the whole bright valley to look at
   if(steep>0.){
     float turned=1.-ndl*sh;
     float fd=clamp(dot(N,normalize(vec3(.45,.55,.70)))*1.5-.12,0.,1.);
     vec3 fillC=(uSkyCol*1.4+uSunCol*.08+vec3(.015,.035,.02))*(.12+1.1*fd*fd);
     vec3 rp=vW*vec3(1.,.42,1.);
-    float k1=vn3(rp/17.), k2=vn3(rp/6.3+k1*1.7), k3=vn3(rp/2.1+9.);
+    float k1=vn3(rp/17.), k2=mix(.5,vn3(rp/6.3+k1*1.7),f9), k3=mix(.5,vn3(rp/2.1+9.),f2);
     float carve=smoothstep(.22,.82,k1*.52+k2*.34+k3*.22-.04)*2.1+.08;
     col*=mix(1., clamp(.45+carve*.55,0.,1.5), steep*(1.-ws));
     col+=(alb*1.35+.003)*fillC*carve*steep*turned*(wf+wm*.5+wa*.4+ws*.25)/tot*(.45+.55*aoo);
@@ -183,20 +196,14 @@ void main(){
   if(ws>.3){
     float snk=snowK*ws;
     col+=vec3(.03,.07,.16)*snk*(1.-sh)*aoo;
-    if(dist<700.){
-      vec3 H=normalize(V+uSun);
-      vec3 cell=floor(vec3(xz*1.9, vW.y*1.9));
-      vec3 jit=hash33(cell)*2.-1.;
-      float s=pow(max(dot(normalize(N+jit*.55),H),0.),220.);
-      col+=uSunCol*s*8.*snk*sh*(1.-smoothstep(250.,700.,dist));
-    }
+    col+=uSunCol*.12*snk*lit;                  // snow glows in the sun (no per-pixel glitter)
   }
   // caustic net on the lake bed (the reference's, moved here from its water branch)
   if(wl>0. && rel<0.){
     float depth=-rel;
     vec2 cp=xz/7.; cp+=vec2(texture(uN2,cp/9.+uT*.021).r, texture(uN2,cp/9.-uT*.017).g)*2.6;
     float ca1=1.-abs(sin(cp.x*2.1+uT*.9)+sin(cp.y*1.8-uT*.7))*.5;
-    float caus=pow(clamp(ca1,0.,1.),5.)*(1.-smoothstep(200.,900.,dist));
+    float caus=pow(clamp(ca1,0.,1.),5.)*(1.-smoothstep(200.,900.,dist))*f9;
     col+=alb*uSunCol*max(uSun.y*.8,.0)*sh*caus*2.2*exp(-depth*.22)*wl;
   }
   O=vec4(col,1.);

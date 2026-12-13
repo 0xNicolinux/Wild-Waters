@@ -1,9 +1,10 @@
 // the air over the valley: haze, valley mist, cloud, spray at the falls; then the whole picture put together
 // Ported from crossps/world-turtle-3js web/air.js (MIT License, Copyright (c) 2026 crossps), used with the author's permission.
-// Changes: flat world (no dome), clouds above the peaks, no volcano/black hole; the visible sky is skySoft with sun, moon and stars.
+// Changes: flat world (no dome), clouds above the peaks, no volcano/black hole; the visible sky comes from sky.js.
 import * as THREE from 'three';
 import { Pass, rt } from './lib.js';
 import { G, COMMON, SHADOW, TERRAIN_GLSL } from './common.js';
+import { SKYGLSL, STORMGLSL, SKYU } from './sky.js';
 
 const AIR = `
 ${COMMON}
@@ -24,24 +25,6 @@ vec2 ellip(vec3 ro, vec3 rd, vec3 c, vec3 r){
   h=sqrt(h); return vec2((-b-h)/a,(-b+h)/a);
 }
 
-// cloud density (per metre) at a point
-float cloudAt(vec3 p, float alt, float rr, bool detail){
-  float d=0.;
-  float k=smoothstep(900.,1000.,alt)*smoothstep(1500.,1250.,alt)*smoothstep(1.06,.88,rr);
-  if(k>0.){
-    float weather=textureLod(uN2, p.xz/5200.+vec2(uT*.0016,.13), 0.).r;
-    float cov=smoothstep(.62-.34*uCover,.86-.2*uCover,weather);
-    if(cov>0.){
-      float shape=textureLod(uN3, p/1100.+vec3(uT*.005,0.,uT*.0025), 0.).r;
-      float v=shape*k-(1.-cov*.85);
-      if(v>0.){
-        if(detail){ float det=textureLod(uN3, p/270.+vec3(0.,uT*.011,0.), 0.).g; v-=(1.-det)*.27*(1.-v*.7); float det2=textureLod(uN3, p/92.+vec3(uT*.03,0.,0.), 0.).g; v-=(1.-det2)*.06; }
-        d+=max(v,0.)*.022;
-      }
-    }
-  }
-  return d;
-}
 float mistAt(vec3 p, float alt, float rr, out float wj_){
   wj_=0.;
   if(rr>1. || alt>260.) return 0.;
@@ -101,8 +84,7 @@ void main(){
       float haze=.000062*exp(-max(alt,0.)/330.)*inside*smoothstep(-320.,-40.,alt)*(1.+2.2*uRain);
       float wj_;
       float mist=mistAt(p,alt,rr,wj_);
-      float cloud=cloudAt(p,alt,rr,t<3500.);
-      float sig=(haze+mist+cloud)*fade;
+      float sig=(haze+mist)*fade;
       if(sig<1e-7) continue;
       float vis=1.;
       if(alt<260. && rr<1.){
@@ -111,18 +93,10 @@ void main(){
         vis=mix(baked,1.,smoothstep(30.,260.,alt));
         if(mist>0. && t<1500.) vis*=sunShadow(p,1.0);
       }
-      float cvis=1.;
-      if(cloud>1e-5){
-        float od=0.; float st=28.; vec3 lp=p;
-        for(int j=0;j<4;j++){ lp+=uSun*st; vec2 le=lp.xz/vec2(3000.,3000.); od+=cloudAt(lp,lp.y,length(le),false)*st; st*=1.9; }
-        cvis=exp(-od*.9)*.85+.15*exp(-od*.12);
-      }
       float day=clamp(uSun.y*1.6+.25,0.,1.);
       vec3 hazeCol=uSkyCol*vec3(.85,1.02,1.28)*mix(vec3(1.05),vec3(.8,1.25,1.7),airless) + uSunCol*(.040+.11*phF)*vis*day*(1.-.55*airless);
       vec3 mistCol=uSkyCol*1.05+uSunCol*(.055+.19*phF)*vis;
-      vec3 cloudCol=mix(uSkyCol,vec3(.7,.55,.5),.25)*(.45+.75*smoothstep(320.,560.,alt)) + uSunCol*(.17+.20*phC)*cvis;
-      cloudCol+=vec3(.8,.85,1.)*uFlash*3.;
-      vec3 S=(hazeCol*haze+mistCol*mist+cloudCol*cloud)*fade/max(sig,1e-7);
+      vec3 S=(hazeCol*haze+mistCol*mist)*fade/max(sig,1e-7);
       float a=exp(-sig*ds);
       L+=T*(1.-a)*S;
       T*=a;
@@ -133,40 +107,26 @@ void main(){
 }
 `;
 
-export const SKYGLSL = `
-uniform vec3 uMoon;
-vec3 skyDome(vec3 rd, float px){
-  vec3 col=skySoft(rd);
-  float s=dot(rd,uSun);
-  // the sun's disc, sized to the pixel so it stays crisp
-  col+=uSunCol*8.*smoothstep(.99985-px*2.,.99985,s)*(1.-uNight);
-  float m=dot(rd,uMoon);
-  col+=vec3(.9,.92,1.)*1.6*smoothstep(.99965-px*2.,.99965,m)*uNight;
-  col+=vec3(.12,.15,.25)*pow(max(m,0.),40.)*uNight;
-  if(uNight>.01 && rd.y>0.){
-    vec3 c=floor(rd*480.); float h=hash13(c);
-    col+=vec3(.85,.9,1.)*step(.9972,h)*(.5+.5*sin(uT*2.+h*60.))*uNight*smoothstep(0.,.25,rd.y)*1.5;
-  }
-  col=mix(col, uHorCool*.5, smoothstep(0.,-.3,rd.y));
-  return col+vec3(.7,.75,.9)*uFlash;
-}
-`;
-
 const COMP = `
 ${COMMON}
+in vec2 vUv; layout(location=0) out vec4 O;
 ${SKYGLSL}
-uniform sampler2D tColor, tDepth, tAir;
+${STORMGLSL}
+uniform sampler2D tColor, tDepth, tAir, tCloud;
 uniform mat4 uInvVP;
 uniform float uPix;
-in vec2 vUv; layout(location=0) out vec4 O;
 void main(){
   vec2 ndc=vUv*2.-1.;
   float depth=textureLod(tDepth,vUv,0.).r;
   vec3 col;
+  vec4 cl=vec4(0.,0.,0.,1.);
   if(depth<=0.){
     vec4 pn=uInvVP*vec4(ndc,1.,1.);
     vec3 rd=normalize(pn.xyz/pn.w-uCam);
     col=skyDome(rd,uPix);
+    cl=textureLod(tCloud,vUv,0.);
+    // stars are points: a thin edge of cloud must already hide them
+    col=(col-skyPoints)*cl.a+skyPoints*smoothstep(.35,1.,cl.a)+cl.rgb;
   } else col=textureLod(tColor,vUv,0.).rgb;
   // bring the half-size air up without bleeding across silhouettes
   vec2 hs=vec2(textureSize(tAir,0));
@@ -183,22 +143,67 @@ void main(){
   }
   acc/=wsum;
   col=col*acc.a+acc.rgb;
+  // the storm, in front of the air
+  vec4 pn2=uInvVP*vec4(ndc,1.,1.);
+  vec3 rd2=normalize(pn2.xyz/pn2.w-uCam);
+  float tHit=1e9;
+  if(depth>0.){ vec4 w=uInvVP*vec4(ndc,depth,1.); tHit=length(w.xyz/w.w-uCam); }
+  col+=bolt(rd2,tHit,uPix)*(.35+.65*acc.a);
+  if(uRain>.01){
+    vec3 rainCol=uSkyCol*2.2+uSunCol*.06+vec3(.6,.65,.8)*uFlash;
+    for(int k=0;k<3;k++){
+      float r=2.*pow(2.4,float(k));
+      vec4 rl=rainLayer(rd2,r,tHit,uPix,float(k));
+      col=mix(col, rainCol, clamp(rl.a*(.26-.05*float(k)),0.,1.));
+    }
+  }
   if(!(col.r+col.g+col.b<1e6)) col=vec3(0.);
   O=vec4(max(col,0.),1.);
 }
 `;
 
+// Temporal accumulation of the air (the reference averaged several sub-frames per frame; a game frame has
+// one): the history is reprojected through the point each pixel sees and clamped to the current frame's
+// neighbourhood, so the ray-march dither averages out instead of crawling.
+const RESOLVE = `
+uniform sampler2D tCur, tHist, tDepth; uniform mat4 uInvVP, uPrevVP; uniform float uReset, uKeep;
+in vec2 vUv; layout(location=0) out vec4 O;
+void main(){
+  vec4 c=textureLod(tCur,vUv,0.);
+  float d=textureLod(tDepth,vUv,0.).r;
+  vec4 w=uInvVP*vec4(vUv*2.-1., d>0.?d:1e-6, 1.); w/=w.w;
+  vec4 pc=uPrevVP*vec4(w.xyz,1.); vec2 puv=pc.xy/pc.w*.5+.5;
+  if(uReset>.5 || pc.w<=0. || any(lessThan(puv,vec2(0.))) || any(greaterThan(puv,vec2(1.)))){ O=c; return; }
+  vec4 h=textureLod(tHist,puv,0.);
+  vec2 px=1./vec2(textureSize(tCur,0));
+  vec4 mn=c, mx=c;
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec4 s=textureLod(tCur,vUv+vec2(x,y)*px,0.); mn=min(mn,s); mx=max(mx,s); }
+  O=mix(c, clamp(h,mn,mx), uKeep);
+}`;
+
 /** weather & time-of-day knobs for the air */
-export const AIRU = { uCover: { value: .35 }, uMist: { value: .3 }, uFall: { value: new THREE.Vector2() }, uMoon: { value: new THREE.Vector3(0, 1, 0) } };
+export const AIRU = { uCover: { value: .35 }, uMist: { value: .3 }, uFall: { value: new THREE.Vector2() }, uMoon: SKYU.uMoon };
 
 export function makeAir(W, H) {
   const rtAir = rt(W >> 1, H >> 1);
+  const hist = [rt(W >> 1, H >> 1), rt(W >> 1, H >> 1)];
+  let hi = 0, reset = 1;
+  const prevVP = new THREE.Matrix4(), vp = new THREE.Matrix4();
+  const resolve = new Pass(RESOLVE, { tCur: { value: rtAir.texture }, tHist: { value: null }, tDepth: { value: null },
+    uInvVP: { value: new THREE.Matrix4() }, uPrevVP: { value: prevVP }, uReset: { value: 1 }, uKeep: { value: .9 } });
   const air = new Pass(AIR, Object.assign({ tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uSeed: { value: 0 }, uCover: AIRU.uCover, uMist: AIRU.uMist, uFall: AIRU.uFall }, G));
-  const comp = new Pass(COMP, Object.assign({ tColor: { value: null }, tDepth: { value: null }, tAir: { value: rtAir.texture }, uInvVP: { value: new THREE.Matrix4() }, uPix: { value: .001 }, uMoon: AIRU.uMoon }, G));
+  const comp = new Pass(COMP, Object.assign({ tColor: { value: null }, tDepth: { value: null }, tAir: { value: null }, tCloud: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uPix: { value: .001 } }, SKYU, G));
   return {
-    render(renderer, solid, out, invVP, pix, seed) {
+    render(renderer, solid, out, invVP, pix, seed, cloudTex) {
+      comp.uniforms.tCloud.value = cloudTex;
       air.uniforms.tDepth.value = solid.depthTexture; air.uniforms.uInvVP.value.copy(invVP); air.uniforms.uSeed.value = seed;
       air.render(renderer, rtAir);
+      const r = resolve.uniforms;
+      r.tHist.value = hist[hi].texture; r.tDepth.value = solid.depthTexture; r.uInvVP.value.copy(invVP); r.uReset.value = reset;
+      resolve.render(renderer, hist[1 - hi]);
+      hi = 1 - hi; reset = 0;
+      prevVP.copy(vp.copy(invVP).invert());
+      comp.uniforms.tAir.value = hist[hi].texture;
       comp.uniforms.tColor.value = solid.texture; comp.uniforms.tDepth.value = solid.depthTexture;
       comp.uniforms.uInvVP.value.copy(invVP); comp.uniforms.uPix.value = pix;
       comp.render(renderer, out);

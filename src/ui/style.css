@@ -5,3 +5,7 @@ canvas { display: block; }
 #loading { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: radial-gradient(#4a6a8a, #1a2030); color: #f4ead2; z-index: 10; }
 #loading h1 { font-size: 64px; margin: 0; letter-spacing: 4px; font-family: Georgia, serif; text-shadow: 0 4px 20px #0006; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
+
+.hint { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); padding: 8px 16px; border-radius: 18px;
+  background: #f4ead2e6; color: var(--ink); font-size: 15px; box-shadow: 0 3px 12px #0004; transition: opacity 1.2s; }
+.hint.gone { opacity: 0; }
