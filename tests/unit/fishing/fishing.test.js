@@ -183,3 +183,23 @@ describe('species', () => {
     }
   });
 });
+
+describe('casting onto a school', () => {
+  const species = CFG.species.find((s) => s.id === 'traira');
+  const over = (found) => new Fishing(CFG, { ...world, schoolAt: () => found }, () => 0.5);
+  const waitFor = (f) => { cast(f); until(f, 'waiting'); const wait = f._t; until(f, 'bite'); return wait; };
+
+  it('bites sooner and is the fish that swims there', () => {
+    const plain = over(null), on = over(species);
+    const slow = waitFor(plain), fast = waitFor(on);
+    expect(fast).toBeCloseTo(slow / CFG.school.speedup, 6);
+    expect(on.fish.species.id).toBe('traira');
+  });
+
+  it('means nothing with a bait that species never takes', () => {
+    const f = over(species);
+    f.bait = { likes: { traira: 0 }, other: 1 };
+    waitFor(f);
+    expect(f.fish.species.id).not.toBe('traira');
+  });
+});

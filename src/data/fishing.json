@@ -1,5 +1,5 @@
 {
-  "_doc": "Fishing tuning (src/game/fishing.js, minigame.js). Metres, seconds, kg, cm. Minigame track is 0..1 bottom to top. difficulty 0..100; behaviour = key of minigame.behaviours; weight is the spawn weight; when: any | night | day; region (src/data/regions.json) limits a species to that region.",
+  "_doc": "Fishing tuning (src/game/fishing.js, minigame.js). Metres, seconds, kg, cm. Minigame track is 0..1 bottom to top. difficulty 0..100; behaviour = key of minigame.behaviours; weight is the spawn weight; school: a float landing within radius of a visible school (schools.json) bites speedup times sooner and is that species with this chance, unless the bait is one it never takes. when: any | night | day; region (src/data/regions.json) limits a species to that region.",
   "cast": { "chargeTime": 1.1, "minDistance": 4, "maxDistance": 14, "distancePerLevel": 0.3, "angle": 0.5, "gravity": 9.81, "minDepth": 0.15 },
   "bite": {
     "wait": [3, 10],
@@ -30,6 +30,7 @@
     {"id": "tucunare", "name": "Tucunaré", "rarity": "Raro", "weight": 12, "kg": [1, 8], "cm": [35, 80], "when": "day", "color": "#b59a28", "belly": "#f0d878", "fin": "#c8461e", "difficulty": 72, "behaviour": "dart", "region": "enseada"},
     {"id": "corvina", "name": "Corvina-dourada", "rarity": "Incomum", "weight": 18, "kg": [0.8, 5], "cm": [32, 65], "when": "any", "color": "#c9a96a", "belly": "#f6ecd0", "fin": "#d68b30", "difficulty": 50, "behaviour": "mixed", "region": "enseada"}
   ],
+  "school": { "radius": 2.5, "speedup": 2, "chance": 0.85 },
   "bubbles": {
     "gap": [10, 24],
     "life": 22,

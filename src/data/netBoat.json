@@ -1,0 +1,9 @@
+{
+  "_doc": "The net fishing boat (stage 5; src/render/fishingBoat.js). Metres, boat space: +z toward the bow, y = 0 at the waterline. dock: beside the pier, across from the rowing boat. deck: floor height, above the waves so the lake never shows inside. helm: where the person stands at the wheel.",
+  "dock": { "x": -803, "z": -245.2, "yaw": 90 },
+  "hull": { "length": 6.8, "beam": 2.6, "draft": 0.5, "deck": 0.42, "rail": 0.88, "bowRise": 0.34 },
+  "cabin": { "z": -1.55, "width": 1.5, "depth": 1.3, "height": 2.15 },
+  "helm": { "x": 0, "z": -1.9 },
+  "mast": { "z": 0.95, "height": 3.1, "boom": 1.7 },
+  "hatch": { "z": 0.05, "width": 1.1, "length": 0.95 }
+}

@@ -3,6 +3,7 @@
 //    hold the left button to cast, click on the bite, hold/release to keep the bar on the fish
 //    Space jumps · M opens the map (&map opens it on load)
 //    Q changes bait · E at the village stall sells and buys
+//    &netboat (with ?cam) shows the net fishing boat at its mooring, someone at the wheel (model preview)
 //    E boards and leaves the rowing boat (bought at the stall); &boat puts you in it at ?at
 //    B chooses a camp spot, E sits at it, Z sleeps, X twice takes it down; &camp builds one in front on load
 //    &quality=low|medium|high (graphics preset for this run)
@@ -67,6 +68,11 @@ import { Boat } from './game/boat.js';
 import { makeBoat } from './render/boat.js';
 import BOAT from './data/boat.json';
 import { deckAt } from './game/pier.js';
+import { makeFishingBoat } from './render/fishingBoat.js';
+import NETBOAT from './data/netBoat.json';
+import { Schools } from './game/schools.js';
+import { makeSchools } from './render/schools.js';
+import SCHOOLS from './data/schools.json';
 
 const qs = new URLSearchParams(location.search);
 const loading = document.getElementById('loading');
@@ -131,10 +137,21 @@ async function boot() {
   }
   const pose = qs.get('pose');
 
+  // the net fishing boat is only a model so far: shown on request, for judging it
+  if (qs.has('netboat')) {
+    const view = makeFishingBoat(P.scene, NETBOAT), { dock, helm, hull } = NETBOAT;
+    view.root.position.set(dock.x, 0, dock.z);
+    view.root.rotation.y = dock.yaw * Math.PI / 180;
+    const skipper = await loadFisherman(qs.get('body') ?? 'm');
+    view.root.add(skipper.root);
+    skipper.root.position.set(helm.x, hull.deck, helm.z);
+    holdPose(skipper, false, false);
+  }
+
   // play mode
   let player = null, follow = null, input = null, move = null, fishing = null, hud = null, menu = null, wallet = null, map = null, discovery = null, camp = null, market = null, progress = null, stallPrompt = null;
   let openBucket = null;
-  let boat = null, boatView = null, rower = null;
+  let boat = null, boatView = null, rower = null, schools = null, schoolsView = null;
   let hands = null, hotbar = null, worldItems = null, handsNow = { action: null, searching: null, event: null };
   const ui = document.getElementById('ui');
   if (!qs.has('cam') && !qs.has('char')) {
@@ -147,7 +164,7 @@ async function boot() {
     wallet = new Wallet(localStorage);
     discovery = new Discovery(localStorage, MAP);
     progress = new Progress(localStorage, SHOP, BAITS, ITEMS);
-    fishing = makeFishingLoop(P, fisher, tod, weather, progress);
+    fishing = makeFishingLoop(P, fisher, tod, weather, progress, (x, z, r) => schools?.at(x, z, r) ?? null);
     hud = makeHud(ui, P.terrain, { ...MENU.minimap, village: WORLD.village });
     const look = (qs.get('look') ?? '').split(',').filter(Boolean).map((v) => Number(v) * Math.PI / 180);
     if (look.length) { follow.yaw = look[0]; if (look.length > 1) follow.pitch = look[1]; }
@@ -168,6 +185,8 @@ async function boot() {
       return Math.abs(px - x) + Math.abs(pz - z) < 1e-4;
     });
     boatView = makeBoat(P.scene, BOAT);
+    schools = new Schools(SCHOOLS, FISHING.species, (x, z) => -P.terrain.heightAt(x, z), (x, z) => regionOf(x, z).id);
+    schoolsView = makeSchools(P.scene, SCHOOLS.max);
     rower = { aboard: false, stand: 0, wake: 0, since: 0, prompt: document.createElement('div') };
     rower.prompt.className = 'stall-prompt'; rower.prompt.hidden = true;
     ui.appendChild(rower.prompt);
@@ -301,7 +320,7 @@ async function boot() {
     else { ui.hidden = true; menu.open(false, tod.hour); }
     if (qs.has('map')) openMap();
     if (qs.has('camp')) { camp.key('KeyB', player, fisher, true); camp.update(0, { player, fisher, camYaw: follow.yaw, button: { pressed: true }, moving: false }); }
-    window.__progress = progress; window.__player = player; window.__input = input; window.__fishing = fishing.state; window.__camp = camp; window.__inv = inv; window.__boat = boat;
+    window.__progress = progress; window.__player = player; window.__input = input; window.__fishing = fishing.state; window.__camp = camp; window.__inv = inv; window.__boat = boat; window.__schools = schools;
   }
 
   const animator = player && new Animator(fisher, ANIMATION);
@@ -383,6 +402,13 @@ async function boot() {
         fisher.root.rotation.y = player.yaw;
       }
       G.uPlayer.value.copy(player.pos);
+      // waders, swimmers and a moving hull frighten the fish
+      const threats = [];
+      if (!rower.aboard && player.pos.y < -0.05) threats.push(player.pos);
+      if (Math.abs(boat.speed) > BOAT.stillSpeed) threats.push(boat);
+      const floating = ['waiting', 'bite'].includes(fishing.state.state);
+      schools.update(dt, { focus: player.pos, night: tod.isNight, threats, lure: floating ? fishing.state.bob : null });
+      schoolsView.update(schools);
       follow.update(dt, player, input.takeLook(), input.takeWheel());
       player.moving = moving;
     }
@@ -478,14 +504,14 @@ function hint() {
 /** the fishing loop wired to the world: rules (game), rod/line/float (render) and HUD (ui) */
 const regionOf = (x, z) => regionAt(REGIONS, WORLD.islands, x, z);
 
-function makeFishingLoop(P, fisher, tod, weather, progress) {
+function makeFishingLoop(P, fisher, tod, weather, progress, schoolAt) {
   const waves = waveSet(WATER);
   // same height the water shader draws: waves grow with the wind and die out in the shallows
   const waterAt = (x, z) => {
     const shore = THREE.MathUtils.smoothstep(-P.terrain.heightAt(x, z), 0.1, WATER.shoreFadeDepth);
     return waveHeight(waves, x, z, G.uT.value, windScale(WATER, G.uWind.value) * shore);
   };
-  const state = new Fishing(FISHING, { groundAt: (x, z) => P.terrain.heightAt(x, z), waterAt, regionAt: (x, z) => regionOf(x, z).id });
+  const state = new Fishing(FISHING, { groundAt: (x, z) => P.terrain.heightAt(x, z), waterAt, regionAt: (x, z) => regionOf(x, z).id, schoolAt });
   const tackle = makeTackle(P.scene);
   Object.assign(state, { xp: progress.fishing.xp, chests: progress.fishing.chests, caughtIds: new Set(progress.fishing.caught) });
   const hud = makeFishingHud(document.getElementById('ui'), FISHING.quality.names);

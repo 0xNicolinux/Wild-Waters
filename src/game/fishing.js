@@ -53,7 +53,8 @@ export function qualityOf(size, perfect, cuts) {
 export class Fishing {
   /**
    * @param {object} cfg src/data/fishing.json
-   * @param {{groundAt:(x:number,z:number)=>number, waterAt:(x:number,z:number)=>number, regionAt?:(x:number,z:number)=>string}} world ground and water surface height, region id
+   * @param {{groundAt:(x:number,z:number)=>number, waterAt:(x:number,z:number)=>number, regionAt?:(x:number,z:number)=>string,
+   *   schoolAt?:(x:number,z:number,r:number)=>(object|null)}} world ground and water surface height, region id, species swimming there
    * @param {() => number} [rand]
    */
   constructor(cfg, world, rand = Math.random) {
@@ -148,6 +149,12 @@ export class Fishing {
     this.state = 'flying';
   }
 
+  /** the species of a school under the float that would take this bait, or null */
+  _school() {
+    const s = this.world.schoolAt?.(this.bob.x, this.bob.z, this.cfg.school.radius) ?? null;
+    return s && speciesWeight(s, this.bait) > 0 ? s : null;
+  }
+
   /** now and then a patch of bubbles shows up in front of the player: fish bite much faster there */
   _bubble(dt, ctx) {
     const B = this.cfg.bubbles;
@@ -171,6 +178,7 @@ export class Fishing {
         const B = this.cfg.bite;
         this._t = Math.max(B.minWait, this._range(B.wait) - B.waitPerLevel * this.level) * (this.bait?.waitScale ?? 1);
         if (this.bubbles && Math.hypot(b.x - this.bubbles.x, b.z - this.bubbles.z) <= this.cfg.bubbles.radius) this._t /= this.cfg.bubbles.speedup;
+        if (this._school()) this._t /= this.cfg.school.speedup;
         this._nibbles = Math.round(this._range(this.cfg.bite.nibbles));
         ev.push('splash');
       }
@@ -192,7 +200,10 @@ export class Fishing {
     } else {
       const Q = this.cfg.quality;
       const bonus = (Q.shoreBonus * this.shoreDistance(this.bob.x, this.bob.z)) / Q.farShore + Q.levelBonus * this.level;
-      this.fish = rollFish(pickSpecies(this.cfg.species, ctx.night, this.rand, this.world.regionAt?.(this.bob.x, this.bob.z), this.bait), this.rand, bonus);
+      const school = this._school();
+      const species = school && this.rand() < this.cfg.school.chance ? school
+        : pickSpecies(this.cfg.species, ctx.night, this.rand, this.world.regionAt?.(this.bob.x, this.bob.z), this.bait);
+      this.fish = rollFish(species, this.rand, bonus);
       this.state = 'bite'; this._t = B.window; ev.push('bite');
     }
   }

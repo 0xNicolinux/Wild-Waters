@@ -8,7 +8,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 /** a strip between two point functions of u (-1 stern .. 1 bow) */
-function strip(a, b, n = 24) {
+export function strip(a, b, n = 24) {
   const pos = [], idx = [];
   for (let i = 0; i <= n; i++) {
     const u = (i / n) * 2 - 1;
@@ -25,7 +25,7 @@ function strip(a, b, n = 24) {
   return g;
 }
 
-function mesh(parent, geo, mat) {
+export function mesh(parent, geo, mat) {
   const m = new THREE.Mesh(geo, mat);
   m.userData.shadow = depth;
   m.frustumCulled = false;
@@ -34,7 +34,7 @@ function mesh(parent, geo, mat) {
 }
 
 /** a cylinder from a to b */
-function bar(a, b, r, sides = 8, rEnd = r) {
+export function bar(a, b, r, sides = 8, rEnd = r) {
   const d = V().subVectors(b, a);
   const g = new THREE.CylinderGeometry(rEnd, r, d.length(), sides);
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.clone().normalize()));
