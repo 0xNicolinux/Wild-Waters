@@ -1,6 +1,6 @@
 // Implements design/game-brief.md "Controls" (WASD, mouse orbit camera) for the first milestone.
-// The player on foot: walks over the terrain relative to the camera, wades into the shallows, and a
-// third-person orbit camera that follows them and stays above the ground and the water.
+// The player on foot: walks over the terrain relative to the camera, wades into the shallows, swims on the
+// surface where it is deep, jumps and falls; and a third-person orbit camera that follows them and stays above the ground and the water.
 // Neither goes through solid things (game/collision.js).
 import * as THREE from 'three';
 
@@ -21,6 +21,7 @@ export class Player {
     this.speed = 0;
     this._step = 0;
     this.vy = 0; this.air = false;      // jumping: vertical speed, and whether the feet are off the ground
+    this.swim = false; this.impact = 0; // swimming; downward speed of the last landing
     this.solids = null;         // game/collision.js, set by the game
   }
 
@@ -33,7 +34,7 @@ export class Player {
    * @param {boolean} run
    * @param {number} camYaw camera heading
    * @param {boolean} [jump] jump wanted (taken only with the feet on the ground)
-   * @returns {boolean} true on a footstep or a landing in water (for a ripple)
+   * @returns {boolean} true on a footstep, a stroke or a landing in water (for a ripple)
    */
   update(dt, move, run, camYaw, jump = false) {
     const c = this.cfg;
@@ -42,30 +43,35 @@ export class Player {
     let wx = move.z * s - move.x * co, wz = move.z * co + move.x * s;
     const len = Math.hypot(wx, wz);
     if (len > 1) { wx /= len; wz /= len; }
-    const top = run ? c.runSpeed : c.walkSpeed;
+    const top = this.swim ? (run ? c.swimFast : c.swimSpeed) : run ? c.runSpeed : c.walkSpeed;
     // deeper water slows you down
     const d = this.depthAt(this.pos.x, this.pos.z);
-    const drag = d > 0 ? 1 - c.wadeDrag * Math.min(d / c.maxWadeDepth, 1) : 1;
+    const drag = d > 0 && !this.swim && !this.air ? 1 - c.wadeDrag * Math.min(d / c.maxWadeDepth, 1) : 1;
     const k = 1 - Math.exp(-c.accel * dt);
     this.vel.x += (wx * top * drag - this.vel.x) * k;
     this.vel.y += (wz * top * drag - this.vel.y) * k;
     let nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.y * dt;
     if (this.solids && this.vel.lengthSq() > 1e-4) [nx, nz] = this.solids.move(this.pos.x, this.pos.z, nx, nz, c.radius);
-    // no swimming: slide along the line where the water gets too deep
-    const ok = (x, z) => this.depthAt(x, z) <= c.maxWadeDepth;
-    if (!ok(nx, nz)) {
-      if (ok(nx, this.pos.z)) nz = this.pos.z;
-      else if (ok(this.pos.x, nz)) nx = this.pos.x;
-      else { nx = this.pos.x; nz = this.pos.z; this.vel.set(0, 0); }
+    // from the water or mid-air a wall (the side of the pier) is only passed from above
+    if ((this.swim || this.air) && this.terrain.heightAt(nx, nz) > this.pos.y + c.stepUp) {
+      nx = this.pos.x; nz = this.pos.z; this.vel.set(0, 0);
     }
-    const ground = this.terrain.heightAt(nx, nz);
-    let y = ground, landed = false;
-    if (jump && !this.air) { this.air = true; this.vy = c.jumpSpeed; }
+    const ground = this.terrain.heightAt(nx, nz), deep = -ground > c.swimDepth;
+    // how low the body floats: upright while treading water, flat and higher while swimming
+    const sink = c.sinkStill + (c.sinkSwim - c.sinkStill) * Math.min(1, this.vel.length() / c.swimSpeed);
+    const floor = deep ? -sink : ground;
+    let y = this.pos.y, landed = false;
+    if (jump && !this.air) { this.air = true; this.vy = this.swim ? c.climbSpeed : c.jumpSpeed; this.swim = false; }
+    // walked off an edge
+    else if (!this.air && !this.swim && y - floor > c.stepDown) { this.air = true; this.vy = 0; }
     if (this.air) {
       this.vy -= c.gravity * dt;
-      y = this.pos.y + this.vy * dt;
-      if (y <= ground && this.vy <= 0) { y = ground; this.vy = 0; this.air = false; landed = true; }
+      y += this.vy * dt;
+      if (y <= floor && this.vy <= 0) { landed = true; this.impact = -this.vy; y = floor; this.vy = 0; this.air = false; this.swim = deep; }
       y = Math.max(y, ground);
+    } else {
+      this.swim = deep;
+      y = deep ? y + (floor - y) * (1 - Math.exp(-6 * dt)) : ground;
     }
     this.pos.set(nx, y, nz);
     this.speed = this.vel.length();
@@ -75,6 +81,11 @@ export class Player {
     }
     if (this.air) return false;
     if (landed) return this.depthAt(nx, nz) > 0.02;
+    if (this.swim) {
+      this._step += dt * (0.3 + this.speed);
+      if (this._step > c.rippleEvery * 1.5) { this._step = 0; return true; }
+      return false;
+    }
     this._step += this.speed * dt;
     if (this._step > c.rippleEvery * (run ? c.runRippleScale : 1)) { this._step = 0; return this.depthAt(nx, nz) > 0.02; }
     return false;

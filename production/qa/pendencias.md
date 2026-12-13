@@ -78,3 +78,10 @@ Anotado em 2026-12-13. Para corrigir depois que o jogo estiver jogável.
 - [ ] Conferir: catar minhoca perto de árvore (só grilo foi testado no navegador), encher o inventário e soltar peixe (só em teste unitário), vender na banca com o inventário novo (só em teste unitário), balde no chão visto de lado.
 - Balde no chão não bloqueia a passagem.
 - Peixes e balde largados no chão ficam salvos; o balde distante não conta para iscas nem venda.
+
+## Correções do modelo, nado e queda (2026-12-13, pedidos do usuário)
+- Rasgos na jaqueta: a camisa (com mangas escondidas) atravessava quando os braços desciam. Mangas removidas e pesos do tronco suavizados (tools/character/fisherman.py; reconstruir com tools/character/build.py).
+- Pegada: dedos e polegar calculados em volta do cabo (src/character/grip.js); torção do pulso dividida com o antebraço.
+- Nado na superfície, queda de beiradas, pouso forte e subir no píer com Espaço. Sem fôlego/cansaço.
+- [ ] O usuário disse que as animações "estão estranhas": falta dizer quais, depois de ver estas correções.
+- [ ] Nado e queda conferidos só no píer; falta nas ilhas e margens íngremes.

@@ -6,7 +6,8 @@ import MOCAP from '../data/mocap.json';
 import { sample } from './mocap.js';
 import { pose, JOINTS } from './poses.js';
 import { rodPose } from './rodPose.js';
-import { holdAt } from './ik.js';
+import { holdAt, wrap } from './ik.js';
+import { fist } from './grip.js';
 import ROD from '../data/rodPose.json';
 
 const CARRY_ARM = ['RightShoulder', 'RightArm', 'RightForeArm'];
@@ -20,7 +21,7 @@ export class Animator {
   constructor(fisher, cfg) {
     this.fisher = fisher; this.cfg = cfg;
     this.t = 0; this.phase = 0; this.state = 'idle'; this.since = 0;
-    this.airTime = 0; this.landLeft = 0;
+    this.airTime = 0; this.landLeft = 0; this.landTime = 0; this.hard = 0;
     const hips = fisher.bone.mixamorigHips;
     this.rest = hips.position.clone(); this.offset = [0, 0];
     this.now = {};
@@ -30,6 +31,7 @@ export class Animator {
     const carry = [0, Math.sin(ROD.carryElevation), Math.cos(ROD.carryElevation)];
     this.spring = { grip: V().set(...ROD.ready.grip), dir: V().set(...carry), left: V().set(...ROD.ready.grip), vg: V(), vd: V(), vl: V() };
     this.carry = V().set(...carry);
+    this.fists = SIDES.map(([name, side]) => fist(fisher.bone[`mixamorig${name}Hand`], fisher.socket(side < 0 ? 'hand_R' : 'hand_L').position, side));
   }
 
   /** where the rod points, world space */
@@ -40,10 +42,11 @@ export class Animator {
 
   /**
    * @param {number} dt
-   * @param {{speed:number, walkSpeed:number, runSpeed:number, state:string, charge:number, reeling:boolean, camp:string, air:boolean, rod:boolean, fishing:boolean, yaw:number}} s
+   * @param {{speed:number, walkSpeed:number, runSpeed:number, state:string, charge:number, reeling:boolean, camp:string, air:boolean, vy:number, impact:number, swim:boolean, rod:boolean, fishing:boolean, yaw:number}} s
    *   rod: something is carried in the right hand; fishing: that something is the rod
    */
   update(dt, s) {
+    this.gripping = s.fishing;
     this.t += dt;
     this.cast = s.state === 'flying' && this.state !== 'flying' ? 0 : this.cast + dt;
     this.since = s.state === this.state ? this.since + dt : 0;
@@ -70,6 +73,27 @@ export class Animator {
     for (let c = 0; c < 2; c++) this.offset[c] += (want.hips[c] - this.offset[c]) * k;
     this.fisher.bone.mixamorigHips.position.set(this.rest.x + this.offset[0], this.rest.y + this.offset[1], this.rest.z);
     this._rod(dt, s, fishing);
+    this._grip(s, fishing);
+  }
+
+  _limb(name, side) {
+    const bone = this.fisher.bone;
+    return { arm: bone[`mixamorig${name}Arm`], fore: bone[`mixamorig${name}ForeArm`], hand: bone[`mixamorig${name}Hand`], socket: this.fisher.socket(side < 0 ? 'hand_R' : 'hand_L') };
+  }
+
+  /** while the rod is in hand: the fists close on the handle, and a carried rod turns the hand along with it */
+  _grip(s, fishing) {
+    if (!s.fishing || s.camp === 'sitting' || s.camp === 'building') return;
+    SIDES.forEach(([name, side], i) => {
+      const w = side < 0 ? 1 : this.hold * this.free;
+      if (w < 0.5) return;
+      for (const [bone, q] of this.fists[i]) bone.quaternion.copy(q);
+    });
+    if (fishing || this.hold > 0.01) return;               // _rod turns the wrists while the arms reach
+    const root = this.fisher.root;
+    root.updateMatrixWorld(true);
+    const spin = root.getWorldQuaternion(new THREE.Quaternion());
+    wrap(this._limb('Right', -1), this.rodDir(s.yaw), V().set(1, 0, 0).applyQuaternion(spin), -1);
   }
 
   /** the rod follows its pose on a spring and both arms reach for it */
@@ -92,18 +116,30 @@ export class Animator {
     this.free += ((p.left ? 1 : 0) - this.free) * k;
     if (p.left) follow(sp.left, sp.vl, p.left, p.stiff * 2.5);
 
-    const root = this.fisher.root, bone = this.fisher.bone;
+    const root = this.fisher.root;
     root.updateMatrixWorld(true);
     const spin = root.getWorldQuaternion(new THREE.Quaternion()), dir = V().copy(sp.dir).normalize().applyQuaternion(spin);
     for (const [name, side] of SIDES) {
-      const limb = { arm: bone[`mixamorig${name}Arm`], fore: bone[`mixamorig${name}ForeArm`], hand: bone[`mixamorig${name}Hand`], socket: this.fisher.socket(side < 0 ? 'hand_R' : 'hand_L') };
+      const limb = this._limb(name, side);
       const w = this.hold * (side < 0 ? 1 : this.free);
       const before = [limb.arm, limb.fore, limb.hand].map((b) => b.quaternion.clone());
       const at = root.localToWorld(V().copy(side < 0 ? sp.grip : sp.left));
-      holdAt(limb, at, dir, V().set(side * 0.75, -0.6, -0.25).applyQuaternion(spin), side);
+      holdAt(limb, at, dir, V().set(side * 0.75, -0.6, -0.25).applyQuaternion(spin), V().set(-side, 0, 0).applyQuaternion(spin), side);
       [limb.arm, limb.fore, limb.hand].forEach((b, i) => b.quaternion.slerpQuaternions(before[i], b.quaternion.clone(), w));
       limb.arm.updateWorldMatrix(false, true);
     }
+  }
+
+  /** a long drop: arms up and waving, legs pedalling */
+  _fall(out, k) {
+    if (k <= 0) return;
+    const w = Math.sin(this.t * 13), v = Math.cos(this.t * 13);
+    const toward = (n, x, y, z) => out.rot[n]?.slerp(_q.setFromEuler(_e.set(x, y, z)), k);
+    toward('LeftArm', 0.5 * w, 0, 0.55 + 0.3 * v); toward('RightArm', -0.5 * w, 0, -0.55 - 0.3 * v);
+    toward('LeftForeArm', 0, -0.5, 0); toward('RightForeArm', 0, 0.5, 0);
+    toward('LeftUpLeg', -0.45 + 0.45 * w, 0, 0.1); toward('RightUpLeg', -0.45 - 0.45 * w, 0, -0.1);
+    toward('LeftLeg', 0.8 + 0.4 * v, 0, 0); toward('RightLeg', 0.8 - 0.4 * v, 0, 0);
+    toward('Spine', 0.1, 0, 0);
   }
 
   /** the chest, legs and hips of the fishing pose */
@@ -138,6 +174,17 @@ export class Animator {
     const out = { rot: {}, hips: [0, 0] };
     const move = clamp01(s.speed / s.walkSpeed), run = clamp01((s.speed - s.walkSpeed) / (s.runSpeed - s.walkSpeed));
     const clips = MOCAP.clips;
+    if (s.swim) {
+      const go = clamp01(s.speed / this.cfg.swimSpeed);
+      this.phase += dt / clips.swim.duration * (0.7 + 0.3 * s.speed / this.cfg.swimSpeed);
+      sample(MOCAP, 'swimIdle', this.t / clips.swimIdle.duration, 1, out);
+      sample(MOCAP, 'swim', this.phase, go, out);
+      // the body's height in the water is the player's (game/player.js)
+      out.hips = [0, 0];
+      this.airTime = 0; this.landLeft = 0;
+      delete out.rot.LeftHand; delete out.rot.RightHand;
+      return out;
+    }
     if (s.camp === 'building') sample(MOCAP, 'kneel', this.t / clips.kneel.duration, 1, out);
     else {
       sample(MOCAP, 'idle', this.t / clips.idle.duration, 1, out);
@@ -150,13 +197,18 @@ export class Animator {
     if (s.air) {
       this.airTime += dt;
       sample(MOCAP, 'jump', this.t / clips.jump.duration, clamp01(this.airTime / 0.08), out);
+      this._fall(out, clamp01((-s.vy - this.cfg.fallSpeed) / 3));
     } else {
-      if (this.airTime > 0) this.landLeft = this.cfg.landTime;
+      if (this.airTime > 0) {
+        // the harder the fall, the deeper and longer the knees give
+        this.hard = clamp01((s.impact - this.cfg.fallSpeed) / 4);
+        this.landTime = this.landLeft = this.cfg.landTime * (1 + this.hard);
+      }
       this.airTime = 0;
       this.landLeft = Math.max(0, this.landLeft - dt);
+      const k = this.landLeft ? this.landLeft / this.landTime : 0;
       // standing still the landing is felt in the knees; on the run the stride takes it
-      const k = this.landLeft / this.cfg.landTime;
-      sample(MOCAP, 'land', (1 - k) * 0.4, k * (1 - 0.75 * move), out, false);
+      sample(MOCAP, 'land', (1 - k) * 0.4, k * (1 - (1 - this.hard) * 0.75 * move), out, false);
     }
     if (s.air) out.hips[1] = 0;
     // a wide coat: the arms are held a little further out than the captured body's

@@ -312,14 +312,13 @@ collar = Cut(Union(Ring((0, 1.215, -0.02), 'y', 0.150, 0.140, 0.048, 0.050, 0.04
 
 # shirt: striped sweater, tucked in, crew neck
 shirt = Clip(Union(
-    Ellipsoid((0, 1.08, 0.0), (0.24, 0.17, 0.165)),
+    Ellipsoid((0, 1.08, 0.0), (0.215, 0.17, 0.16)),
     (Ellipsoid((0, 0.90, 0.01), (0.21, 0.16, 0.152)), 0.06),
     (Ellipsoid((0, 0.79, 0.0), (0.175, 0.07, 0.135)), 0.04),
     (RoundCone((0, 1.19, 0.0), (0, 1.25, 0.0), 0.075, 0.068), 0.04),
-    (Ellipsoid((0.14, 1.172, 0.0), (0.105, 0.080, 0.090)), 0.04),
-    (Ellipsoid((-0.14, 1.172, 0.0), (0.105, 0.080, 0.090)), 0.04),
-    (RoundCone((0.18, 1.17, 0), (0.42, 1.18, 0), 0.07, 0.058), 0.04),
-    (RoundCone((-0.18, 1.17, 0), (-0.42, 1.18, 0), 0.07, 0.058), 0.04),
+    # no sleeves: they are never seen under the jacket and poked through it when the arms came down
+    (Ellipsoid((0.10, 1.165, 0.0), (0.085, 0.065, 0.085)), 0.04),
+    (Ellipsoid((-0.10, 1.165, 0.0), (0.085, 0.065, 0.085)), 0.04),
     k=0.0), Half((0, 0.765, 0), (0, -1, 0)), 0.004)
 
 # pants and belt
@@ -413,6 +412,7 @@ def beanie_weights(Pt):
 
 
 V = 0.006   # default voxel
+CLOTH_SIGMA = 0.035    # wider skin-weight falloff: the thick torso clothes bend without folding into themselves
 PIECES = [
     piece('body', 'body', 'skin', BODY, 0.0045, 7000, 'own', tint=body_tint),
     piece('hands', 'body', 'skin', hands, 0.0026, 6000, hand_weights, tint=body_tint),
@@ -423,10 +423,10 @@ PIECES = [
     piece('moustache', 'beard', 'hair', moustache, 0.003, 700, [B('Head')], remesh=False),
     piece('hair', 'hair', 'hair', hair, 0.005, 1600, [B('Head'), B('Neck')]),
     piece('beanie', 'hat', 'beanie', beanie, 0.005, 2600, beanie_weights),
-    piece('jacket', 'torso', 'jacket', jacket, 0.005, 7000, JACKET_BONES, aux=jacket_lining, remesh=False),
+    piece('jacket', 'torso', 'jacket', jacket, 0.005, 7000, JACKET_BONES, aux=jacket_lining, remesh=False, sigma=CLOTH_SIGMA),
     piece('cuffs', 'torso', 'cuff', cuffs, 0.004, 1200, [s(n) for s in (L, R) for n in ('Arm', 'ForeArm')], remesh=False),
     piece('collar', 'torso', 'collar', collar, 0.006, 1500, [B('Spine2'), B('Neck')] + [s('Shoulder') for s in (L, R)]),
-    piece('shirt', 'torso', 'shirt', shirt, 0.006, 2600, TORSO_BONES),
+    piece('shirt', 'torso', 'shirt', shirt, 0.006, 2600, JACKET_BONES, sigma=CLOTH_SIGMA),     # the same weights as the jacket over it
     piece('pants', 'legs', 'pants', pants, 0.006, 2600, LEG_BONES),
     piece('belt', 'legs', 'belt', belt, 0.004, 900, [B('Hips'), B('Spine')]),
     piece('buckle', 'legs', 'buckle', buckle, 0.002, 300, [B('Hips')], remesh=False),

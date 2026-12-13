@@ -9,7 +9,8 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FPS = 30
 CLIPS = {'idle': 'Idle_Loop', 'walk': 'Walk_Loop', 'run': 'Jog_Fwd_Loop', 'jumpStart': 'Jump_Start',
-         'jump': 'Jump_Loop', 'land': 'Jump_Land', 'kneel': 'Fixing_Kneeling'}
+         'jump': 'Jump_Loop', 'land': 'Jump_Land', 'kneel': 'Fixing_Kneeling',
+         'swimIdle': 'Swim_Idle_Loop', 'swim': 'Swim_Fwd_Loop'}
 # our bone: (source bone, our child that gives its direction, the source's child)
 MAP = {'Hips': ('DEF-hips', None, None), 'Spine': ('DEF-spine.001', None, None), 'Spine1': ('DEF-spine.002', None, None),
        'Spine2': ('DEF-spine.003', None, None), 'Neck': ('DEF-neck', None, None), 'Head': ('DEF-head', None, None)}

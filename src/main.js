@@ -251,7 +251,7 @@ async function boot() {
         e.stopImmediatePropagation();
       } else if (e.code === 'KeyM' && !e.repeat) openMap();
       else if (e.code === BAITS.key && !e.repeat && !menu.isOpen) { if (!fishing.state.busy) { progress.bag.next(); progress.save(); } }
-      else if (!menu.isOpen && !e.repeat) camp.key(e.code, player, fisher, !fishing.state.busy);
+      else if (!menu.isOpen && !e.repeat && !player.swim && !player.air) camp.key(e.code, player, fisher, !fishing.state.busy);
     });
     addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.repeat && !menu.isOpen && !input.locked) { e.stopImmediatePropagation(); pause(); } });
     menu.pause = pause;
@@ -286,7 +286,11 @@ async function boot() {
       const moving = !!(wish.x || wish.z);
       if (fishing.state.busy || camp.busy) { wish.x = 0; wish.z = 0; player.vel.set(0, 0); }
       const jump = input.down('Space') && !fishing.state.busy && !camp.busy;
-      if (player.update(dt, wish, input.down('ShiftLeft', 'ShiftRight'), follow.yaw, jump)) P.water.ripple(player.pos.x, player.pos.z, 0.6);
+      const falling = player.air;
+      if (player.update(dt, wish, input.down('ShiftLeft', 'ShiftRight'), follow.yaw, jump)) {
+        if (falling && player.swim) P.water.splash(player.pos.x, player.pos.z, 0.25, 0.35);
+        else P.water.ripple(player.pos.x, player.pos.z, player.swim ? 0.2 : 0.6);
+      }
       if (fishing.state.state === 'charging') player.yaw = follow.yaw;
       fisher.root.position.copy(player.pos);
       fisher.root.rotation.y = player.yaw;
@@ -297,11 +301,11 @@ async function boot() {
     if (fisher) {
       if (pose === 'test') testPose(fisher, G.uT.value);
       if (player) {
-        const holding = progress.inv.holding;
+        const holding = player.swim ? 'hands' : progress.inv.holding;      // things are put away to swim
         holdPose(fisher, holding !== 'hands' && !camp.busy, holding === 'rod' && fishing.state.busy && fishing.state.state !== 'caught');
         const f = fishing.state;
         animator.update(dt, { speed: player.speed, walkSpeed: PLAYER.walkSpeed, runSpeed: PLAYER.runSpeed, state: f.state, charge: f.charge, reeling: f.reeling,
-          camp: handsNow.searching !== null ? 'building' : camp.mode, air: player.air, rod: holding === 'rod' || holding === 'fish', fishing: holding === 'rod', yaw: player.yaw });
+          camp: handsNow.searching !== null ? 'building' : camp.mode, air: player.air, vy: player.vy, impact: player.impact, swim: player.swim, rod: holding === 'rod' || holding === 'fish', fishing: holding === 'rod', yaw: player.yaw });
       }
       fisher.update(dt);
     }
@@ -312,10 +316,10 @@ async function boot() {
       camp.update(dt, { player, fisher, camYaw: follow.yaw, button, moving: player.moving });
       const inv = progress.inv;
       inv.see(player.pos.x, player.pos.z);
-      const rod = inv.holding === 'rod';
+      const rod = inv.holding === 'rod' && !player.swim;
       fishing.update(dt, camping || !rod ? none : button, player, camping || camp.sitting || !rod, animator.rodDir(player.yaw));
       const height = player.terrain.heightAt(player.pos.x, player.pos.z);
-      handsNow = camping ? { action: null, searching: null, event: null } : hands.update(dt, {
+      handsNow = camping || player.swim ? { action: null, searching: null, event: null } : hands.update(dt, {
         pressed: button.pressed && !rod, moving: player.moving || player.air, x: player.pos.x, z: player.pos.z, yaw: player.yaw,
         ground: { height, soil: height === P.terrain.heightAt(player.pos.x, player.pos.z) },
       });
@@ -330,7 +334,7 @@ async function boot() {
       }
       if (fishing.state.state === 'caught' && fishing.state.fish.released && !fishing.state.fish.told) { fishing.state.fish.told = true; hotbar.say(STR.items.released); }
       fisher.root.updateMatrixWorld(true);
-      worldItems.update(inv, fisher, player.yaw, !camp.busy);
+      worldItems.update(inv, fisher, player.yaw, !camp.busy && !player.swim);
       hotbar.update(dt, handsNow);
       const region = regionOf(player.pos.x, player.pos.z);
       if (discovery.enter(region.id)) hud.discovered(region.name, MAP.noticeSeconds);

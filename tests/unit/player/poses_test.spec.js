@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { pose, JOINTS } from '../../../src/character/poses.js';
 import { rodPose } from '../../../src/character/rodPose.js';
 import { holdAt } from '../../../src/character/ik.js';
+import { fist } from '../../../src/character/grip.js';
 import { sample } from '../../../src/character/mocap.js';
 import CFG from '../../../src/data/animation.json';
 import ROD from '../../../src/data/rodPose.json';
@@ -36,7 +37,7 @@ describe('fishing motion', () => {
     arm.position.set(-0.21, 1.18, 0); fore.position.set(-0.25, 0, 0); hand.position.set(-0.23, 0, 0); socket.position.set(-0.1, -0.046, 0);
     root.updateMatrixWorld(true);
     const at = new THREE.Vector3(-0.1, 0.95, 0.36);
-    holdAt({ arm, fore, hand, socket }, at, new THREE.Vector3(0, 0.6, 0.8), new THREE.Vector3(-0.75, -0.6, -0.25), -1);
+    holdAt({ arm, fore, hand, socket }, at, new THREE.Vector3(0, 0.6, 0.8), new THREE.Vector3(-0.75, -0.6, -0.25), new THREE.Vector3(1, 0, 0), -1);
     expect(socket.getWorldPosition(new THREE.Vector3()).distanceTo(at)).toBeLessThan(0.03);
   });
 });
@@ -58,5 +59,31 @@ describe('captured motion', () => {
   });
   it('covers more ground per stride running than walking', () => {
     expect(MOCAP.clips.run.stride).toBeGreaterThan(MOCAP.clips.walk.stride);
+  });
+});
+
+describe('fist', () => {
+  it('lays the finger joints on the handle, thumb opposite', () => {
+    const hand = new THREE.Bone();
+    const chain = (name, joints) => joints.reduce((parent, p, i) => {
+      const b = new THREE.Bone();
+      b.name = `${name}${i + 1}`;
+      b.position.set(...p).sub(new THREE.Vector3(...(joints[i - 1] ?? [0, 0, 0])));
+      parent.add(b);
+      return b;
+    }, hand);
+    chain('RightHandIndex', [[-0.106, 0, 0.048], [-0.142, 0, 0.05], [-0.17, 0, 0.052], [-0.194, 0, 0.054]]);
+    chain('RightHandThumb', [[-0.028, -0.008, 0.04], [-0.06, -0.013, 0.078], [-0.084, -0.017, 0.097], [-0.106, -0.02, 0.111]]);
+    const grip = new THREE.Vector3(-0.1, -0.046, 0);
+    for (const [bone, q] of fist(hand, grip, -1)) bone.quaternion.copy(q);
+    hand.updateMatrixWorld(true);
+    const tips = [];
+    hand.traverse((b) => { if (b.isBone && !b.children.length) tips.push(b.getWorldPosition(new THREE.Vector3())); });
+    for (const t of tips) {
+      const off = Math.hypot(t.x - grip.x, t.y - grip.y);           // distance from the handle's axis
+      expect(off).toBeGreaterThan(0.025);                           // not through it
+      expect(off).toBeLessThan(0.065);                              // not left open
+      expect(t.y).toBeLessThan(grip.y);                             // both end underneath
+    }
   });
 });

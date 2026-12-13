@@ -30,11 +30,26 @@ describe('Player', () => {
     expect(p.yaw).toBeCloseTo(Math.PI / 2, 1);
   });
 
-  it('wades into the shallows but never deeper than maxWadeDepth', () => {
+  it('wades into the shallows and swims on the surface where it is deep', () => {
     const p = new Player(shore, CFG, 9, 0);
-    run(p, 20, { x: 0, z: 1 }, Math.PI / 2, true);
-    expect(p.depthAt(p.pos.x, p.pos.z)).toBeLessThanOrEqual(CFG.maxWadeDepth);
-    expect(p.pos.x).toBeGreaterThan(11);
+    run(p, 20, { x: 0, z: 1 }, Math.PI / 2);
+    expect(p.swim).toBe(true);
+    expect(p.pos.y).toBeGreaterThan(-1.1);
+    expect(p.speed).toBeCloseTo(CFG.swimSpeed, 1);
+    run(p, 25, { x: 0, z: 1 }, -Math.PI / 2);        // back to the shore
+    expect(p.swim).toBe(false);
+  });
+
+  it('falls off an edge, lands hard, and cannot walk back up a wall from the water', () => {
+    const deck = { heightAt: (x) => (x < 1 ? 3 : -4) };
+    const p = new Player(deck, CFG, 0, 0);
+    run(p, 0.8, { x: 0, z: 1 }, Math.PI / 2);
+    expect(p.air).toBe(true);
+    run(p, 2, { x: 0, z: 0 });
+    expect([p.air, p.swim]).toEqual([false, true]);
+    expect(p.impact).toBeGreaterThan(6);
+    run(p, 5, { x: 0, z: 1 }, -Math.PI / 2);
+    expect(p.pos.x).toBeGreaterThanOrEqual(1);
   });
 
   it('jumps once from the ground and lands back on it', () => {

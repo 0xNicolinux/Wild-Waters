@@ -82,7 +82,7 @@ export function makeTackle(scene) {
   const cork = material('#a9794a', 0.05), blank = material('#3a2618', 0.5), metal = material('#c9b06a', 0.9);
   mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.34, 10).translate(0, 0.03, 0), cork, rod);
   mesh(new THREE.CylinderGeometry(0.006, 0.017, ROD_LENGTH - 0.2, 8).translate(0, 0.2 + (ROD_LENGTH - 0.2) / 2, 0), blank, rod);
-  mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.035, 14).rotateZ(Math.PI / 2).translate(0, 0.14, 0.055), metal, rod);
+  mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.03, 14).rotateZ(Math.PI / 2).translate(0, 0.22, 0.042), metal, rod);   // clear of the fist
   for (const y of [0.6, 1.0, 1.4, ROD_LENGTH]) mesh(new THREE.TorusGeometry(0.016, 0.004, 6, 12).translate(0, y, 0.016), metal, rod);
   scene.add(rod);
 

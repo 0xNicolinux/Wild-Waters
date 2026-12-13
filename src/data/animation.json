@@ -3,6 +3,8 @@
   "blend": 16,
   "castTime": 0.6,
   "landTime": 0.3,
+  "swimSpeed": 1.3,
+  "fallSpeed": 4.5,
   "armSpread": 0.16,
   "rodSway": 0.12
 }

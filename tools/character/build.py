@@ -142,7 +142,7 @@ def ambient(P, n, pieces):
     return np.clip(1.0 - occ, 0.0, 1.0)
 
 
-def skin(Ps, spec, bones, body):
+def skin(Ps, spec, bones, body, sigma=SIGMA):
     """(N,4) joint indices and weights, from source-space points."""
     idx = {b: i for i, b in enumerate(bones)}
     if callable(spec):
@@ -156,7 +156,7 @@ def skin(Ps, spec, bones, body):
         for p in prims:
             j = names.index(p.bone)
             D[:, j] = np.minimum(D[:, j], p.eval(Ps))
-        W = np.exp(-(D - D.min(1, keepdims=True)) / SIGMA)
+        W = np.exp(-(D - D.min(1, keepdims=True)) / sigma)
     order = np.argsort(-W, axis=1)[:, :4]
     w4 = np.take_along_axis(W, order, 1)
     w4[w4 < 0.02 * w4[:, :1]] = 0
@@ -282,7 +282,7 @@ def build(kind):
         col = np.concatenate([tint, ao[:, None]], 1).astype(np.float32)
         aux = np.stack([np.full(len(v), pc['slot'], np.float32),
                         pc['aux'](Ps) if pc.get('aux') else np.zeros(len(v), np.float32)], 1)
-        j4, w4 = skin(Ps, pc['weights'], bones, V['body'])
+        j4, w4 = skin(Ps, pc['weights'], bones, V['body'], pc.get('sigma', SIGMA))
         attrs = dict(POSITION=g.add(v, 'VEC3', 34962, True), NORMAL=g.add(n.astype(np.float32), 'VEC3', 34962),
                      COLOR_0=g.add(col, 'VEC4', 34962), JOINTS_0=g.add(j4, 'VEC4', 34962),
                      WEIGHTS_0=g.add(w4, 'VEC4', 34962), _AUX=g.add(aux.astype(np.float32), 'VEC2', 34962),

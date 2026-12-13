@@ -8,6 +8,6 @@
   "bite":    { "grip": [-0.1, 1.0, 0.33], "dir": [0, 0.75, 0.66], "left": -0.13, "twist": -0.05, "lean": -0.1, "stance": 0.24, "crouch": 0.34 },
   "fight":   { "grip": [-0.13, 0.98, 0.31], "dir": [0, 0.82, 0.57], "left": 0.2, "twist": -0.14, "lean": -0.2, "stance": 0.3, "crouch": 0.42 },
   "caught":  { "grip": [-0.24, 1.08, 0.3], "dir": [0.05, 0.96, 0.27], "left": null, "twist": 0.08, "lean": -0.1, "stance": 0.08, "crouch": 0 },
-  "reel": { "along": 0.15, "out": [0.08, 0, 0.02], "radius": 0.045, "speed": 13 },
+  "reel": { "along": 0.22, "out": [0.07, 0, 0.02], "radius": 0.045, "speed": 13 },
   "carryElevation": 0.9
 }
