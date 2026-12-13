@@ -50,7 +50,7 @@ export function makeFishingHud(root, qualities) {
   let shown = null, last = '', said = null, baitSaid = null;
 
   return {
-    update(f, show, bag) {
+    update(f, show, bag, basket = 0) {
       box.hidden = !show;
       const text = f.message ? '' : STR.prompts[f.state];
       msg.textContent = f.message;
@@ -58,7 +58,7 @@ export function makeFishingHud(root, qualities) {
       if (f.state !== last) { box.dataset.state = f.state; last = f.state; }
       bar.hidden = f.state !== 'charging';
       if (!bar.hidden) fill.style.width = pct(f.charge);
-      info.textContent = f.state === 'idle' ? `Pesca nível ${f.level}${f.chests ? ` · baús guardados: ${f.chests}` : ''}` : '';
+      info.textContent = f.state === 'idle' ? `Pesca nível ${f.level}${basket ? ` · cesto: ${basket}` : ''}${f.chests ? ` · baús guardados: ${f.chests}` : ''}` : '';
 
       const bait = bag && f.state === 'idle' ? `Isca: <b>${bag.current.name}</b>${bag.left < 0 ? '' : ` ×${bag.left}`} <kbd>Q</kbd>` : '';
       if (bait !== baitSaid) { baitSaid = bait; baitLine.innerHTML = bait; baitLine.hidden = !bait; }
@@ -85,7 +85,7 @@ export function makeFishingHud(root, qualities) {
         card.innerHTML = `<small>${s.rarity}</small><h2>${s.name}</h2>${fishSvg(s)}
           <p><b>${kg(fish.kg)}</b> · <b>${Math.round(fish.cm)} cm</b></p>
           <p class="quality" style="color:${QUALITY_COLOR[fish.quality]}">★ ${qualities[fish.quality]}</p>
-          ${fish.value ? `<p class="value">+ ${coinSvg()} ${fish.value.toLocaleString('pt-BR')}</p>` : ''}
+          ${fish.value ? `<p class="value">${coinSvg()} ${fish.value.toLocaleString('pt-BR')} <small>no cesto</small></p>` : ''}
           ${notes.map((n) => `<em>${n}</em>`).join('')}<span>Clique para continuar</span>`;
       }
     },

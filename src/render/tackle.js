@@ -97,6 +97,8 @@ export function makeTackle(scene) {
   const tip = new THREE.Vector3(), dir = new THREE.Vector3(), end = new THREE.Vector3();
 
   return {
+    /** paints the rod like the one in hand (src/data/shop.json) */
+    setRod(color) { blank.uniforms.uColor.value.set(color); blank.uniforms.uBelly.value.set(color); },
     /** rod, line and float are put away while camping */
     setVisible(on) { rod.visible = line.visible = on; if (!on) bobber.visible = fish.visible = false; else if (!fish.visible) bobber.visible = true; },
     /**

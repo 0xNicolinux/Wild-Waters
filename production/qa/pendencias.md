@@ -52,3 +52,11 @@ Anotado em 2026-12-13. Para corrigir depois que o jogo estiver jogável.
 - Cinco iscas em src/data/baits.json; preferências e quantidades são chute inicial, falta o ajuste jogando.
 - A isca não aparece no anzol nem tem desenho próprio; só o nome no HUD.
 - Testado no navegador: trocar (Q), fisgar e gastar uma. Efeito nas espécies só por teste de lógica.
+
+## Banca, varas e jogo salvo (2026-12-13)
+- Preços e bônus das varas são chute inicial (src/data/shop.json); falta o ajuste jogando.
+- A banca não tem vendedor. O cesto não tem limite.
+- O jogo não salva posição nem horário: sempre começa na vila às 5h.
+- Não há "apagar jogo salvo" no menu; para zerar, limpar o armazenamento do navegador.
+- Arremesso mais longe e barra maior das varas pagas: cobertos por código, não testados jogando.
+- A banca fica logo atrás de onde o pescador começa? Conferir se o caminho até ela é óbvio (não há ícone no mapa).

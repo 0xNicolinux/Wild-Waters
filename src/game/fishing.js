@@ -60,7 +60,8 @@ export class Fishing {
     this.cfg = cfg; this.world = world; this.rand = rand;
     this.state = 'idle';
     this.charge = 0; this.distance = 0; this.sink = 0; this.reeling = false; this.game = null;
-    this.xp = 0; this.chests = 0; this.caughtIds = new Set();     // kept until the page reloads (saving comes later)
+    this.xp = 0; this.chests = 0; this.caughtIds = new Set();     // the game restores these from the save
+    this.rod = null;                  // src/data/shop.json rod in hand
     this.bait = null;                 // set by the game before a cast (src/data/baits.json entry)
     this.bubbles = null; this._bubbleT = cfg.bubbles.gap[0];
     this.bob = { x: 0, y: 0, z: 0 };
@@ -136,7 +137,7 @@ export class Fishing {
 
   _cast(ctx) {
     // the charge picks where the float lands (metres from the player); solve the arc's speed to get there
-    const c = this.cfg.cast, d = lerp(c.minDistance, c.maxDistance + c.distancePerLevel * this.level, this.charge);
+    const c = this.cfg.cast, d = lerp(c.minDistance, c.maxDistance + c.distancePerLevel * this.level + (this.rod?.castBonus ?? 0), this.charge);
     const along = (ctx.tip.x - ctx.player.x) * Math.sin(ctx.yaw) + (ctx.tip.z - ctx.player.z) * Math.cos(ctx.yaw);
     const r = Math.max(1, d - along);                 // the rod tip may be ahead of or behind the player
     const height = Math.max(0, ctx.tip.y - this.world.waterAt(ctx.player.x, ctx.player.z));
@@ -200,7 +201,8 @@ export class Fishing {
     const dx = this.bob.x - ctx.player.x, dz = this.bob.z - ctx.player.z;
     this.state = 'minigame';
     this.distance = Math.hypot(dx, dz); this._angle = Math.atan2(dx, dz); this._from = this.distance;
-    this.game = new Minigame(this.cfg.minigame, this.fish.species, this.level, this.rand);
+    const mg = this.cfg.minigame;
+    this.game = new Minigame({ ...mg, barSize: mg.barSize + (this.rod?.barBonus ?? 0) }, this.fish.species, this.level, this.rand);
   }
 
   _play(dt, input, ctx, ev) {

@@ -2,6 +2,7 @@
 //  play (default): walk the fisher around the lake — WASD, Shift to run, mouse to look (click to capture).
 //    hold the left button to cast, click on the bite, hold/release to keep the bar on the fish
 //    M opens the map (&map opens it on load)
+//    Q changes bait · E at the village stall sells and buys
 //    B chooses a camp spot, E sits at it, Z sleeps, X twice takes it down; &camp builds one in front on load
 //    &quality=low|medium|high (graphics preset for this run)
 //    opens on the title menu; ?nomenu skips it (so do ?at, ?move and ?look, for screenshots)
@@ -25,7 +26,9 @@ import { Weather } from './game/weather.js';
 import { WeatherAudio } from './game/weatherAudio.js';
 import { Fishing } from './game/fishing.js';
 import FISHING from './data/fishing.json';
-import { BaitBox } from './game/bait.js';
+import { Progress } from './game/progress.js';
+import SHOP from './data/shop.json';
+import { makeMarket } from './ui/market.js';
 import BAITS from './data/baits.json';
 import { waveSet, windScale, heightAt as waveHeight } from './game/waves.js';
 import WATER from './data/water.json';
@@ -84,7 +87,7 @@ async function boot() {
   camera.position.set(cam[0], cam[1], cam[2]);
   camera.lookAt(cam[3], cam[4], cam[5]);
 
-  const marks = makeLandmarks(P.terrain, WORLD, LANDMARKS);
+  const marks = makeLandmarks(P.terrain, WORLD, LANDMARKS, SHOP.stall);
   P.scene.add(marks.group);
 
   // ?char[=yaw]&body=f&hide=hat,beard&show=beard&pose=test&face=smile,jawOpen : the fisherman at the spawn, framed by the camera (debug view)
@@ -117,7 +120,7 @@ async function boot() {
   const pose = qs.get('pose');
 
   // play mode
-  let player = null, follow = null, input = null, move = null, fishing = null, hud = null, menu = null, wallet = null, map = null, discovery = null, camp = null;
+  let player = null, follow = null, input = null, move = null, fishing = null, hud = null, menu = null, wallet = null, map = null, discovery = null, camp = null, market = null, progress = null, stallPrompt = null;
   const ui = document.getElementById('ui');
   if (!qs.has('cam') && !qs.has('char')) {
     fisher = await loadFisherman(qs.get('body') ?? 'm');
@@ -128,7 +131,8 @@ async function boot() {
     follow.yaw = PLAYER.start.yaw * Math.PI / 180;
     wallet = new Wallet(localStorage);
     discovery = new Discovery(localStorage, MAP);
-    fishing = makeFishingLoop(P, fisher, tod, weather, wallet);
+    progress = new Progress(localStorage, SHOP, BAITS);
+    fishing = makeFishingLoop(P, fisher, tod, weather, progress);
     hud = makeHud(ui, P.terrain, { ...MENU.minimap, village: WORLD.village });
     const look = (qs.get('look') ?? '').split(',').filter(Boolean).map((v) => Number(v) * Math.PI / 180);
     if (look.length) { follow.yaw = look[0]; if (look.length > 1) follow.pitch = look[1]; }
@@ -168,6 +172,21 @@ async function boot() {
       onSetting: (id, v) => { settings[id] = v; apply(id, v); saveSettings(localStorage, settings); },
     });
     camp = makeCampLoop({ scene: P.scene, terrain: P.terrain, veg: { clear: P.veg.clear, blocked: (x, z, r) => P.veg.blocked(x, z, r) || marks.blocked(x, z, r) }, cfg: CAMP, storage: localStorage, regionOf, hud: makeCampHud(ui, CAMP.roast), follow, tod });
+    stallPrompt = document.createElement('div');
+    stallPrompt.className = 'stall-prompt'; stallPrompt.textContent = STR.market.open; stallPrompt.hidden = true;
+    ui.appendChild(stallPrompt);
+    market = makeMarket(document.body, { progress, wallet, species: FISHING.species, qualities: FISHING.quality.names, onClose: () => {
+      ui.hidden = false;
+      input.reset();
+      Promise.resolve(canvas.requestPointerLock?.()).catch(() => {});
+    } });
+    const nearStall = () => Math.hypot(player.pos.x - SHOP.stall.x, player.pos.z - SHOP.stall.z) <= SHOP.stall.reach;
+    const openMarket = () => {
+      ui.hidden = true;
+      input.reset();
+      market.open();
+      document.exitPointerLock?.();
+    };
     const openMap = () => {
       // not mid-cast: the button release would be lost
       if (menu.isOpen || camp.asleep || fishing.state.state === 'charging') return;
@@ -176,16 +195,21 @@ async function boot() {
       map.open({ pos: player.pos, yaw: player.yaw, spot: fishing.state.bubbles, camps: camp.camps.list });
       document.exitPointerLock?.();
     };
-    const pause = () => { if (map.isOpen) map.close(); ui.hidden = true; menu.open(true, tod.hour); };
+    const pause = () => { if (map.isOpen) map.close(); if (market.isOpen) market.close(); ui.hidden = true; menu.open(true, tod.hour); };
     // Esc releases the mouse (the browser swallows the key), and that opens the menu
-    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !menu.isOpen && !map.isOpen) pause(); });
+    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !menu.isOpen && !map.isOpen && !market.isOpen) pause(); });
     addEventListener('keydown', (e) => {
-      if (map.isOpen) {
+      if (market.isOpen) {
+        if (!e.repeat && (e.code === SHOP.key || e.code === 'Escape')) market.close();
+        e.stopImmediatePropagation();
+      } else if (e.code === SHOP.key && !e.repeat && !menu.isOpen && !map.isOpen && !fishing.state.busy && !camp.busy && nearStall()) {
+        openMarket();
+      } else if (map.isOpen) {
         if (e.repeat) return;
         if (e.code === 'KeyM' || e.code === 'Escape') map.close();
         e.stopImmediatePropagation();
       } else if (e.code === 'KeyM' && !e.repeat) openMap();
-      else if (e.code === BAITS.key && !e.repeat && !menu.isOpen) { if (!fishing.state.busy) fishing.bag.next(); }
+      else if (e.code === BAITS.key && !e.repeat && !menu.isOpen) { if (!fishing.state.busy) { progress.bag.next(); progress.save(); } }
       else if (!menu.isOpen && !e.repeat) camp.key(e.code, player, fisher, !fishing.state.busy);
     });
     addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.repeat && !menu.isOpen && !input.locked) { e.stopImmediatePropagation(); pause(); } });
@@ -194,7 +218,7 @@ async function boot() {
     else { ui.hidden = true; menu.open(false, tod.hour); }
     if (qs.has('map')) openMap();
     if (qs.has('camp')) { camp.key('KeyB', player, fisher, true); camp.update(0, { player, fisher, camYaw: follow.yaw, button: { pressed: true }, moving: false }); }
-    window.__player = player; window.__input = input; window.__fishing = fishing.state; window.__camp = camp;
+    window.__progress = progress; window.__player = player; window.__input = input; window.__fishing = fishing.state; window.__camp = camp;
   }
 
   const timer = new THREE.Timer(); timer.connect(document);
@@ -204,7 +228,7 @@ async function boot() {
     const dt = Math.min(timer.getDelta(), 0.1);
     menu?.pollGamepad(menu.pause);
     // behind the menu the world stands still (a few first frames warm up the renderer)
-    if ((menu?.isOpen || map?.isOpen) && frames > 5) { frames++; requestAnimationFrame(frame); return; }
+    if ((menu?.isOpen || map?.isOpen || market?.isOpen) && frames > 5) { frames++; requestAnimationFrame(frame); return; }
     G.uT.value += dt;
     weather.update(dt, tod.isNight);
     const lower = auto?.sample(dt);
@@ -235,6 +259,7 @@ async function boot() {
       fishing.update(dt, camping ? { pressed: false, held: false, released: false } : button, player, camping || camp.sitting);
       const region = regionOf(player.pos.x, player.pos.z);
       if (discovery.enter(region.id)) hud.discovered(region.name, MAP.noticeSeconds);
+      stallPrompt.hidden = fishing.state.busy || camp.busy || Math.hypot(player.pos.x - SHOP.stall.x, player.pos.z - SHOP.stall.z) > SHOP.stall.reach;
       hud.update({ pos: player.pos, yaw: player.yaw, cameraYaw: follow.yaw, coins: wallet.coins, region: region.name, spot: fishing.state.bubbles, camps: camp.camps.list });
     }
     marks.update(dt, camera, (...a) => P.water.splash(...a));
@@ -278,7 +303,7 @@ function hint() {
 /** the fishing loop wired to the world: rules (game), rod/line/float (render) and HUD (ui) */
 const regionOf = (x, z) => regionAt(REGIONS, WORLD.islands, x, z);
 
-function makeFishingLoop(P, fisher, tod, weather, wallet) {
+function makeFishingLoop(P, fisher, tod, weather, progress) {
   const waves = waveSet(WATER);
   // same height the water shader draws: waves grow with the wind and die out in the shallows
   const waterAt = (x, z) => {
@@ -287,7 +312,7 @@ function makeFishingLoop(P, fisher, tod, weather, wallet) {
   };
   const state = new Fishing(FISHING, { groundAt: (x, z) => P.terrain.heightAt(x, z), waterAt, regionAt: (x, z) => regionOf(x, z).id });
   const tackle = makeTackle(P.scene);
-  const bag = new BaitBox(BAITS);
+  Object.assign(state, { xp: progress.fishing.xp, chests: progress.fishing.chests, caughtIds: new Set(progress.fishing.caught) });
   const hud = makeFishingHud(document.getElementById('ui'), FISHING.quality.names);
   const hand = new THREE.Vector3();
   let elevation = 0.8;
@@ -296,18 +321,23 @@ function makeFishingLoop(P, fisher, tod, weather, wallet) {
 
   return {
     state,
-    bag,
     update(dt, button, player, camping) {
       fisher.root.updateMatrixWorld(true);
       fisher.socket('hand_R').getWorldPosition(hand);
       const goal = { charging: 0.8 + state.charge * 1.5, minigame: state.reeling ? 1.2 : 0.8, caught: 1.15, idle: 0.9 }[state.state] ?? 0.55;
       elevation += (goal - elevation) * (1 - Math.exp(-12 * dt));
       const tip = tackle.holdRod(hand, player.yaw, elevation);
-      state.bait = bag.current;
+      state.bait = progress.bag.current;
+      state.rod = progress.rod;
+      tackle.setRod(progress.rod.color);
       const events = state.update(dt, button, { tip, player: player.pos, yaw: player.yaw, night: tod.isNight, rain: weather.rain });
-      if (events.includes('bite')) bag.use();
+      if (events.includes('bite')) { progress.bag.use(); progress.save(); }
       for (const e of events) if (SPLASH[e]) P.water.splash(state.bob.x, state.bob.z, ...SPLASH[e]);
-      if (events.includes('caught')) { state.fish.value = fishValue(ECONOMY, state.fish); wallet.add(state.fish.value); }
+      if (events.includes('caught')) {
+        state.fish.value = fishValue(ECONOMY, state.fish);
+        progress.fishing = { xp: state.xp, chests: state.chests, caught: [...state.caughtIds] };
+        progress.keep(state.fish);
+      }
       const out = ['flying', 'waiting', 'bite', 'minigame'].includes(state.state);
       const slack = state.state === 'minigame' ? (state.reeling ? 0.02 : 0.25) : state.state === 'waiting' ? 0.4 : 0.05;
       tackle.setLine(out ? state.bob : null, out ? slack : 0);
@@ -316,7 +346,7 @@ function makeFishingLoop(P, fisher, tod, weather, wallet) {
       tackle.showBubbles(b, G.uT.value);
       if (b && (bubbleRing += dt) > 0.6) { bubbleRing = 0; P.water.splash(b.x, b.z, 0.03, 0.2); }
       tackle.setVisible(!camping);
-      hud.update(state, !camping, bag);
+      hud.update(state, !camping, progress.bag, progress.basket.length);
     },
   };
 }

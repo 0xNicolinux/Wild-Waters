@@ -20,4 +20,12 @@ export class Wallet {
     this.coins += Math.floor(amount);
     this.storage?.setItem(this.key, String(this.coins));
   }
+
+  /** @returns {boolean} true if there was enough and it was paid */
+  spend(amount) {
+    if (!(amount >= 0) || amount > this.coins) return false;
+    this.coins -= Math.floor(amount);
+    this.storage?.setItem(this.key, String(this.coins));
+    return true;
+  }
 }

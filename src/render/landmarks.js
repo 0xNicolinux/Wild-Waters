@@ -186,6 +186,33 @@ function heron(c, T, at) {
   c.rod(v(0, 1.52, 0.3), v(0, 1.5, 0.02), 0.02, '#2f2a26', 4, 0.004);
 }
 
+/** the village stall: a counter under a striped awning, with a fish sign */
+function stall(c, T, s) {
+  const yaw = s.yaw * Math.PI / 180, y = T.heightAt(s.x, s.z), at = frame(s.x, y, s.z, yaw);
+  const put = (side, up, front, w, h, d, color, grain = 0.4) => { const p = at(side, up, front); c.box(p.x, p.y, p.z, w, h, d, color, yaw, grain); };
+  put(0, 0.5, 0, 3, 1.0, 0.8, '#8a6a45');
+  put(0, 1.05, 0, 3.3, 0.12, 1.1, '#c29459');
+  for (const i of [-1.55, 1.55]) for (const j of [-0.7, 0.55]) c.rod(at(i, -0.3, j), at(i, j > 0 ? 2.5 : 2.9, j), 0.08, '#5a3f2a');
+  for (let k = 0; k < 8; k++) {
+    const side = -1.53 + k * 0.437, color = k % 2 ? '#eee8da' : '#c2453a';
+    const tri = (a, b, d) => { const g = new THREE.BufferGeometry().setFromPoints([a, b, d]); g.computeVertexNormals(); c.add(g, color, 0.15); };
+    const a = at(side - 0.22, 2.95, -0.85), b = at(side + 0.22, 2.95, -0.85), d = at(side + 0.22, 2.45, 0.95), e = at(side - 0.22, 2.45, 0.95);
+    tri(a, b, d); tri(a, d, e);
+  }
+  put(0, 2.28, 0.85, 1.2, 0.34, 0.08, '#c29459');
+  put(-0.1, 2.28, 0.9, 0.55, 0.16, 0.03, '#4f7f95', 0.2);
+  put(0.28, 2.28, 0.9, 0.14, 0.22, 0.03, '#4f7f95', 0.2);
+  // wares on the counter
+  for (let k = 0; k < 4; k++) {
+    const p = at(-1.1 + k * 0.33, 1.2, 0.05);
+    c.add(new THREE.SphereGeometry(0.13, 8, 6).scale(0.55, 0.4, 1.5).rotateY(yaw).translate(p.x, p.y, p.z), k % 2 ? '#9fb4bd' : '#8a9a6a', 0.25);
+  }
+  for (const [side, color] of [[0.6, '#6c7040'], [1.1, '#b4493a']]) {
+    const p = at(side, 1.26, 0);
+    c.add(new THREE.CylinderGeometry(0.16, 0.14, 0.3, 10).translate(p.x, p.y, p.z), color, 0.3);
+  }
+}
+
 // ---------------------------------------------------------------- the falls
 const FALL_VS = `
 out vec3 vW; out vec2 vUv;
@@ -249,7 +276,7 @@ function waterfall(group, T, world, cfg) {
  * @param {{heightAt:(x:number,z:number)=>number}} T terrain
  * @param {object} world src/data/world.json  @param {object} cfg src/data/landmarks.json
  */
-export function makeLandmarks(T, world, cfg) {
+export function makeLandmarks(T, world, cfg, stallAt) {
   const group = new THREE.Group(), R = rng(31);
   const spot = (fn) => { const c = cluster(); fn(c); c.build(group); };
   spot((c) => {
@@ -258,6 +285,7 @@ export function makeLandmarks(T, world, cfg) {
     for (const [x, z] of cfg.flowerBeds) flowerBed(c, T, x, z, R);
   });
   spot((c) => pier(c, T, cfg.pier));
+  spot((c) => stall(c, T, stallAt));
   spot((c) => lighthouse(c, T, cfg.lighthouse));
   {
     // grown larger about its own foot, to stand out over the pines
@@ -273,6 +301,7 @@ export function makeLandmarks(T, world, cfg) {
   const base = waterfall(group, T, world, cfg.waterfall);
 
   const solids = [
+    { x: stallAt.x, z: stallAt.z, r: 1.8 },
     ...cfg.houses.map((h) => ({ x: h.x, z: h.z, r: Math.max(h.w, h.d) * 0.7 })),
     { ...cfg.cabin, r: 4 }, { ...cfg.lighthouse, r: 4.5 }, { ...cfg.willow, r: 2 }, { ...cfg.stones, r: 6 },
   ];

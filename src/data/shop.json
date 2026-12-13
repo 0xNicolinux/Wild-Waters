@@ -1,0 +1,16 @@
+{
+  "_doc": "The village stall (src/game/progress.js, src/ui/market.js). stall: where it stands; reach: metres to open it with key. baits: how many come in a pack and its price (baits.json ids). rods: barBonus widens the minigame bar (track is 0..1), castBonus adds metres to the longest cast; the first rod is the one a new game has.",
+  "key": "KeyE",
+  "stall": { "x": -856, "z": -250, "yaw": 90, "reach": 4 },
+  "baits": [
+    { "id": "minhoca", "pack": 10, "price": 40 },
+    { "id": "grilo", "pack": 10, "price": 70 },
+    { "id": "peixinho", "pack": 5, "price": 100 },
+    { "id": "colher", "pack": 1, "price": 600, "once": true }
+  ],
+  "rods": [
+    { "id": "bambu", "name": "Vara de bambu", "price": 0, "barBonus": 0, "castBonus": 0, "color": "#3a2618", "note": "A de sempre." },
+    { "id": "fibra", "name": "Vara de fibra", "price": 800, "barBonus": 0.035, "castBonus": 2, "color": "#2f6f5e", "note": "Barra maior e arremesso 2 m mais longe." },
+    { "id": "carbono", "name": "Vara de carbono", "price": 2800, "barBonus": 0.075, "castBonus": 5, "color": "#23304a", "note": "Barra bem maior e arremesso 5 m mais longe." }
+  ]
+}

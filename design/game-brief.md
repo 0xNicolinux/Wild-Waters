@@ -41,3 +41,7 @@ Art style: replicate crossps/world-turtle-3js (MIT; author authorized) — its P
 - Acampamentos no lugar de cabanas (decidido pelo usuário em 2026-12-13): barraca, fogueira e objetos simples, feitos em código, sem baixar modelos, para o visual ficar fiel ao jogo. Bem afastados uns dos outros.
 - Os acampamentos são montados pelo próprio pescador, não existem prontos no mundo (2026-12-13): barraca, fogueira, tronco para sentar em volta e marshmallows para assar.
 - Na barraca dá para dormir e acordar ao amanhecer, meio-dia, entardecer ou noite (2026-12-13).
+
+## Trabalho autônomo (2026-12-13, aprovado)
+- Feitos sem o usuário: paisagem por região (casinhas na vila só por fora, píer), 5 iscas (Q), banca na vila com venda, iscas, 3 varas e jogo salvo. Um commit local por bloco; falta o usuário jogar e aprovar.
+- Ficaram para depois do teste dele: bote, barco com rede, roupas e acessórios.

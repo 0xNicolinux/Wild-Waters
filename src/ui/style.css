@@ -133,3 +133,24 @@ canvas { display: block; }
 .discovered { position: absolute; left: 50%; top: calc(var(--u) * 110); transform: translateX(-50%); padding: .5em 1.6em; border-radius: 14px; text-align: center; white-space: nowrap;
   background: #1b1d23d9; border: 2px solid #e3c98c; font-size: calc(var(--u) * 22); animation: fade .5s; }
 .discovered small { display: block; font-size: .6em; color: #e3c98c; text-transform: uppercase; letter-spacing: 2px; }
+
+/* village stall */
+.market { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; background: #0b141db0; font-family: Fredoka, sans-serif; color: var(--ink); user-select: none; }
+.market[hidden], .stall-prompt[hidden] { display: none; }
+.market-box { width: min(1100px, 94vw); max-height: 88vh; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 14px; padding: 18px;
+  border-radius: 18px; background: #f3e6cbf8; border: 4px solid #8a6a40; box-shadow: 0 18px 60px #000a; }
+.market header { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; }
+.market header h2 { margin: 0 auto 0 0; font-family: Rye, serif; }
+.market header p { margin: 0; font-size: 20px; font-weight: 600; }
+.market section { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.market h3 { margin: 0; color: var(--accent); }
+.market ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; max-height: 56vh; }
+.market li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--paper); }
+.market li span { display: flex; flex-direction: column; }
+.market li.empty { justify-content: center; opacity: .7; }
+.market button { font: inherit; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: .35em; white-space: nowrap; cursor: pointer;
+  padding: 6px 12px; border: 0; border-radius: 9px; background: var(--leaf); color: #fff; }
+.market button:disabled { background: #9a8d72; cursor: default; }
+.market button svg, .market header p svg { width: 1.1em; height: 1.1em; }
+.stall-prompt { position: absolute; left: 50%; bottom: calc(var(--u) * 170); transform: translateX(-50%); padding: .42em .9em; border-radius: .55em; background: #1b1d23d9; color: #f4ead2;
+  font-family: Fredoka, sans-serif; font-size: calc(var(--u) * 15); white-space: nowrap; }

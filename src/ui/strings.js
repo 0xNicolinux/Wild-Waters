@@ -25,6 +25,10 @@ export const STR = {
     raw: 'Ainda está cru', golden: 'Douradinho no ponto!', burnt: 'Queimou!',
     confirmRemove: 'Aperte X de novo para desmontar', removed: 'Acampamento desmontado',
   },
+  market: {
+    title: 'Banca da Vila', close: 'Fechar', sell: 'Vender peixes', sellAll: 'Vender tudo', empty: 'O cesto está vazio',
+    baits: 'Iscas', rods: 'Varas', owned: 'Já tem', inHand: 'Em uso', use: 'Usar', open: 'E abre a banca',
+  },
   map: {
     title: 'Mapa do lago', close: 'Fechar',
     unknown: '?', locked: 'Ilhas: liberadas com o bote', found: 'Nova região descoberta',
