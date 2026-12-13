@@ -1,6 +1,7 @@
 // Wild Waters entry.
 //  play (default): walk the fisher around the lake — WASD, Shift to run, mouse to look (click to capture).
-//    ?body=f  ?move=x,z (scripted move wish, for screenshots)  ?look=yaw,pitch (initial camera, degrees)
+//    hold the left button to cast, click on the bite, hold/wheel to reel
+//    ?at=x,z (start there)  ?body=f  ?move=x,z (scripted move wish, for screenshots)  ?look=yaw,pitch (initial camera, degrees)
 //  ?cam=x,y,z,tx,ty,tz : fixed debug camera.   ?char... : character viewer (see below).   &hour=16.5&pause
 //  sky/weather: &weather=clear|cloudy|rain|storm (held)  &aurora=0..1  &meteors=0..1  &moon=phase(rad, PI full)
 //    &bolt=dist,azimuthDeg (a frozen lightning bolt, for screenshots)  &splash=x,z (a splash there every 0.7 s)
@@ -18,6 +19,12 @@ import { AIRU } from './render/air.js';
 import { SKYU } from './render/sky.js';
 import { Weather } from './game/weather.js';
 import { WeatherAudio } from './game/weatherAudio.js';
+import { Fishing } from './game/fishing.js';
+import FISHING from './data/fishing.json';
+import { waveSet, windScale, heightAt as waveHeight } from './game/waves.js';
+import WATER from './data/water.json';
+import { makeTackle } from './render/tackle.js';
+import { makeFishingHud } from './ui/fishingHud.js';
 
 const qs = new URLSearchParams(location.search);
 const loading = document.getElementById('loading');
@@ -72,19 +79,22 @@ async function boot() {
   const pose = qs.get('pose');
 
   // play mode
-  let player = null, follow = null, input = null, move = null;
+  let player = null, follow = null, input = null, move = null, fishing = null;
   if (!qs.has('cam') && !qs.has('char')) {
     fisher = await loadFisherman(qs.get('body') ?? 'm');
     P.scene.add(fisher.root);
-    player = new Player(P.terrain, PLAYER, s.x, s.z);
+    const at = (qs.get('at')?.split(',').map(Number)) ?? [PLAYER.start.x, PLAYER.start.z];
+    player = new Player(P.terrain, PLAYER, at[0], at[1]);
     follow = new FollowCamera(camera, P.terrain, PLAYER.camera);
+    follow.yaw = PLAYER.start.yaw * Math.PI / 180;
+    fishing = makeFishingLoop(P, fisher, tod, weather);
     const look = (qs.get('look') ?? '').split(',').filter(Boolean).map((v) => Number(v) * Math.PI / 180);
     if (look.length) { follow.yaw = look[0]; if (look.length > 1) follow.pitch = look[1]; }
     player.yaw = follow.yaw;
     input = new Input(canvas);
     move = qs.get('move')?.split(',').map(Number);
     hint();
-    window.__player = player;
+    window.__player = player; window.__input = input; window.__fishing = fishing.state;
   }
 
   const timer = new THREE.Timer(); timer.connect(document);
@@ -98,16 +108,22 @@ async function boot() {
     tod.update(dt);
     for (const th of weather.thunder.splice(0)) audio.thunder(th.delay, th.dist);
     audio.setRain(weather.rain);
+    let wheel = 0, reelWheel = false;
     if (player) {
       const k = (a, b) => (input.down(...a) ? 1 : 0) - (input.down(...b) ? 1 : 0);
       const wish = move ? { x: move[0], z: move[1] } : { x: k(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']), z: k(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']) };
+      // the line out keeps the fisher standing still, facing the cast
+      if (fishing.state.busy) { wish.x = 0; wish.z = 0; player.vel.set(0, 0); }
       if (player.update(dt, wish, input.down('ShiftLeft', 'ShiftRight'), follow.yaw)) P.water.ripple(player.pos.x, player.pos.z, 0.6);
+      if (fishing.state.state === 'charging') player.yaw = follow.yaw;
       fisher.root.position.copy(player.pos);
       fisher.root.rotation.y = player.yaw;
       G.uPlayer.value.copy(player.pos);
-      follow.update(dt, player, input.takeLook(), input.takeWheel());
+      wheel = input.takeWheel(); reelWheel = fishing.state.state === 'fighting';
+      follow.update(dt, player, input.takeLook(), reelWheel ? 0 : wheel);
     }
-    if (fisher) { if (pose === 'test') testPose(fisher, G.uT.value); fisher.update(dt); }
+    if (fisher) { if (pose === 'test') testPose(fisher, G.uT.value); if (player) holdPose(fisher); fisher.update(dt); }
+    if (player) fishing.update(dt, input.takeButton(), reelWheel ? wheel : 0, player);
     if (splashAt && (splashT += dt) > 0.7) { splashT = 0; P.water.splash(splashAt[0], splashAt[1], 0.16, 0.35); }
     P.render(camera, { expo: tod.expo * (1 + 0.45 * G.uFlash.value) });
     frames++;
@@ -140,9 +156,51 @@ function applyWeather(w, tod, frozenBolt) {
 function hint() {
   const el = document.createElement('div');
   el.className = 'hint';
-  el.textContent = 'Clique para olhar com o mouse · WASD anda · Shift corre · roda aproxima · Esc solta o mouse';
+  el.textContent = 'Clique para capturar o mouse · WASD anda · Shift corre · roda aproxima · Esc solta o mouse';
   document.getElementById('ui').appendChild(el);
   setTimeout(() => el.classList.add('gone'), 9000);
+}
+
+/** the fishing loop wired to the world: rules (game), rod/line/float (render) and HUD (ui) */
+function makeFishingLoop(P, fisher, tod, weather) {
+  const waves = waveSet(WATER);
+  // same height the water shader draws: waves grow with the wind and die out in the shallows
+  const waterAt = (x, z) => {
+    const shore = THREE.MathUtils.smoothstep(-P.terrain.heightAt(x, z), 0.1, WATER.shoreFadeDepth);
+    return waveHeight(waves, x, z, G.uT.value, windScale(WATER, G.uWind.value) * shore);
+  };
+  const state = new Fishing(FISHING, { groundAt: (x, z) => P.terrain.heightAt(x, z), waterAt });
+  const tackle = makeTackle(P.scene);
+  const hud = makeFishingHud(document.getElementById('ui'));
+  const hand = new THREE.Vector3();
+  let elevation = 0.8;
+  const SPLASH = { splash: [0.16, 0.3], nibble: [0.05, 0.2], bite: [0.2, 0.35], run: [0.14, 0.4], caught: [0.2, 0.45], snapped: [0.1, 0.3] };
+
+  return {
+    state,
+    update(dt, button, wheel, player) {
+      fisher.root.updateMatrixWorld(true);
+      fisher.socket('hand_R').getWorldPosition(hand);
+      const goal = { charging: 0.8 + state.charge * 1.5, fighting: 0.75 + state.tension * 0.55, caught: 1.15, idle: 0.9 }[state.state] ?? 0.55;
+      elevation += (goal - elevation) * (1 - Math.exp(-12 * dt));
+      const tip = tackle.holdRod(hand, player.yaw, elevation);
+      const events = state.update(dt, { ...button, wheel }, { tip, player: player.pos, yaw: player.yaw, night: tod.isNight, rain: weather.rain });
+      for (const e of events) if (SPLASH[e]) P.water.splash(state.bob.x, state.bob.z, ...SPLASH[e]);
+      const out = ['flying', 'waiting', 'bite', 'fighting'].includes(state.state);
+      const slack = state.state === 'fighting' ? Math.max(0, 0.6 - state.tension) : state.state === 'waiting' ? 0.4 : 0.05;
+      tackle.setLine(out ? state.bob : null, out ? slack : 0);
+      tackle.showFish(state.state === 'caught' ? state.fish : null, player.yaw, G.uT.value);
+      hud.update(state, true);
+    },
+  };
+}
+
+/** arms down, the right forearm forward with the rod (until there are Mixamo clips) */
+function holdPose(f) {
+  const r = (n, x, y, z) => f.bone['mixamorig' + n]?.rotation.set(x, y, z);
+  r('LeftArm', 0, 0, -1.2); r('LeftForeArm', 0, -0.25, 0);
+  r('RightArm', 0, 0.15, 1.15); r('RightForeArm', 0, 1.35, 0);
+  for (const fi of ['Index', 'Middle', 'Ring', 'Pinky']) for (let i = 1; i <= 3; i++) r(`RightHand${fi}${i}`, 0, 0, 0.9);
 }
 
 /** debug: arms down, a knee bent, head turning — to see the skinning without Mixamo clips */

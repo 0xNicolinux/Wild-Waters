@@ -9,7 +9,18 @@ Art style: replicate crossps/world-turtle-3js (MIT; author authorized) — its P
 - **Target:** desktop, dedicated GPU, 60 fps @ 1080p.
 - **Language:** pt-BR in game.
 - **Controls:** keyboard + mouse (WASD, mouse orbit camera, hold LMB cast, LMB/wheel reel, E interact/boat).
-- **Process:** lean; studio skills only when useful. Git: local commits per working step; push only on request.
+- **Process:** lean; studio skills only when useful. Git: one local commit per approved stage; push only on request.
+
+## Acordo de trabalho (2026-12-13, aprovado)
+**Objetivo:** ciclo pescar → vender → melhorar → ir mais longe. Primeiro funcionando, depois bonito.
+
+**Etapas:** 1. Minigame estilo Stardew · 2. Iscas estilo RDR2 · 3. Mercado, dinheiro, varas e jogo salvo · 4. Bote · 5. Barco de pesca com rede · 6. Roupas e acessórios.
+
+**Fazer:** uma etapa por vez, só avançando depois de o usuário jogar e aprovar; antes de cada etapa, resumo do que entra e dos arquivos, e esperar o ok; testar, rodar e olhar a tela antes de dizer que está pronto, avisando o que não foi testado; anotar problemas em `production/qa/pendencias.md`; valores ajustáveis em arquivos de dados.
+
+**Não fazer:** função não pedida (só sugerir); copiar desenhos, textos, nomes, música ou sons de Stardew/RDR2 (só a ideia da mecânica); usar algo pago; mudar o que já foi aprovado (visual do pescador, mundo pintado, céu e água realistas) sem perguntar; commit ou push sem pedido (exceto o commit por etapa abaixo); polir detalhes no meio de uma etapa.
+
+**Decisões:** o minigame substitui a barra de tensão; um commit local por etapa aprovada; sons todos juntos, depois; sem energia, fome ou tempo limite.
 
 ## Later (from the prompt, after the first milestone)
 40–60 species with AI (schools, predators, depth, weather/season), boat, weather (rain, storms, lightning, fireflies), illustrated collection & records, equipment progression, village, cabins, underwater caves, waterfalls, wildlife.

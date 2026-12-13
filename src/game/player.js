@@ -85,7 +85,8 @@ export class FollowCamera {
     this.yaw -= look[0] * c.sensitivity;
     this.pitch = THREE.MathUtils.clamp(this.pitch + look[1] * c.sensitivity, c.minPitch, c.maxPitch);
     this.dist = THREE.MathUtils.clamp(this.dist * Math.pow(1.12, wheel), c.minDistance, c.maxDistance);
-    const goal = _v.set(player.pos.x, player.pos.y + c.targetHeight, player.pos.z);
+    const side = c.shoulder ?? 0;
+    const goal = _v.set(player.pos.x - Math.cos(this.yaw) * side, player.pos.y + c.targetHeight, player.pos.z + Math.sin(this.yaw) * side);
     if (this._first) { this.target.copy(goal); this._first = false; }
     else this.target.lerp(goal, 1 - Math.exp(-c.follow * dt));
     // camera sits behind the heading yaw (looking along +yaw)

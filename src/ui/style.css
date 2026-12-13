@@ -9,3 +9,19 @@ canvas { display: block; }
 .hint { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); padding: 8px 16px; border-radius: 18px;
   background: #f4ead2e6; color: var(--ink); font-size: 15px; box-shadow: 0 3px 12px #0004; transition: opacity 1.2s; }
 .hint.gone { opacity: 0; }
+
+[hidden] { display: none !important; }
+.fishing { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.fishing-prompt, .fishing-msg, .fishing-info { padding: 6px 16px; border-radius: 16px; background: #f4ead2e6; font-size: 16px; box-shadow: 0 3px 12px #0004; white-space: nowrap; }
+.fishing-prompt:empty, .fishing-msg:empty, .fishing-info:empty { display: none; }
+.fishing[data-state="bite"] .fishing-prompt { background: var(--accent); color: #fff; font-size: 30px; font-weight: bold; animation: pulse .3s infinite alternate; }
+.bar { width: 320px; height: 18px; border-radius: 10px; background: #2b2418aa; border: 3px solid var(--paper); overflow: hidden; box-shadow: 0 3px 12px #0004; }
+.fill { height: 100%; }
+@keyframes pulse { to { transform: scale(1.12); } }
+.catch { position: absolute; top: 50%; right: 8%; transform: translateY(-50%) scale(.9); width: 320px; padding: 22px; text-align: center; border-radius: 18px;
+  background: var(--paper); border: 6px solid var(--paper2); box-shadow: 0 12px 40px #0007; opacity: 0; visibility: hidden; transition: opacity .25s, transform .25s; }
+.catch.open { opacity: 1; visibility: visible; transform: translateY(-50%) scale(1); }
+.catch small { text-transform: uppercase; letter-spacing: 3px; color: var(--accent); font-weight: bold; }
+.catch h2 { margin: 6px 0 4px; font-family: Georgia, serif; font-size: 28px; }
+.catch p { font-size: 20px; margin: 8px 0 12px; }
+.catch span { font-size: 13px; opacity: .65; }

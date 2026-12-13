@@ -1,0 +1,134 @@
+// Rod, line, bobber and the caught fish: procedural geometry lit by the world's shared sun, sky and shadows.
+// Presentation only (design/game-brief.md "First milestone"); the rules live in src/game/fishing.js.
+import * as THREE from 'three';
+import { U, COMMON, SHADOW } from './common.js';
+
+const VS = `
+uniform vec3 uColor, uBelly;
+out vec3 vW, vN, vCol;
+void main(){
+  vec4 w=modelMatrix*vec4(position,1.);
+  vW=w.xyz; vN=normalize(mat3(modelMatrix)*normal);
+  vCol=mix(uBelly, uColor, smoothstep(-.35,.25,normal.y));   // two-tone by the local normal
+  gl_Position=projectionMatrix*viewMatrix*w;
+}`;
+
+const FS = `
+${COMMON}
+${SHADOW}
+uniform float uGloss;
+in vec3 vW, vN, vCol;
+layout(location=0) out vec4 O;
+void main(){
+  vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N;
+  vec3 V=normalize(uCam-vW);
+  float wrap=clamp((dot(N,uSun)+.3)/1.3,0.,1.);
+  float sh=uSun.y>0. ? sunShadow(vW+uSun*.3, .6) : 0.;
+  vec3 col=vCol*uSunCol*(smoothstep(.34,.44,wrap)*.6+smoothstep(.66,.76,wrap)*.4)*sh*.95 + vCol*hemi(N)*1.2;
+  col+=uSunCol*pow(max(dot(N,normalize(V+uSun)),0.),60.)*uGloss*sh;
+  O=vec4(col,1.);
+}`;
+
+const FS_DEPTH = `layout(location=0) out vec4 O; void main(){ O=vec4(1.); }`;
+
+const material = (color, gloss = 0.2, belly = color) => new THREE.ShaderMaterial({
+  glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide,
+  uniforms: U({ uColor: { value: new THREE.Color(color) }, uBelly: { value: new THREE.Color(belly) }, uGloss: { value: gloss } }),
+});
+const depth = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: FS_DEPTH });
+
+function mesh(geometry, mat, parent) {
+  const m = new THREE.Mesh(geometry, mat);
+  m.userData.shadow = depth;
+  m.frustumCulled = false;
+  parent.add(m);
+  return m;
+}
+
+const LINE_POINTS = 24;
+const ROD_LENGTH = 1.9;
+const UP = new THREE.Vector3(0, 1, 0);
+
+/**
+ * The fishing tackle in the world.
+ * @param {THREE.Scene} scene
+ */
+export function makeTackle(scene) {
+  // rod along +y from the grip
+  const rod = new THREE.Group();
+  const cork = material('#a9794a', 0.05), blank = material('#3a2618', 0.5), metal = material('#c9b06a', 0.9);
+  mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.34, 10).translate(0, 0.03, 0), cork, rod);
+  mesh(new THREE.CylinderGeometry(0.006, 0.017, ROD_LENGTH - 0.2, 8).translate(0, 0.2 + (ROD_LENGTH - 0.2) / 2, 0), blank, rod);
+  mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.035, 14).rotateZ(Math.PI / 2).translate(0, 0.14, 0.055), metal, rod);
+  for (const y of [0.6, 1.0, 1.4, ROD_LENGTH]) mesh(new THREE.TorusGeometry(0.016, 0.004, 6, 12).translate(0, y, 0.016), metal, rod);
+  scene.add(rod);
+
+  const bobber = new THREE.Group();
+  const red = material('#c8362c', 0.6), white = material('#eee8da', 0.6);
+  mesh(new THREE.SphereGeometry(0.085, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), red, bobber);
+  mesh(new THREE.SphereGeometry(0.085, 16, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), white, bobber);
+  mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.12, 6).translate(0, 0.13, 0), red, bobber);
+  scene.add(bobber);
+
+  const lineGeo = new THREE.BufferGeometry();
+  lineGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(LINE_POINTS * 3), 3));
+  lineGeo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(LINE_POINTS * 3).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  const line = new THREE.Line(lineGeo, material('#d8d4c8', 0));
+  line.frustumCulled = false;
+  scene.add(line);
+
+  // fish: a flattened spindle along x, hanging head-up from the line when caught
+  const fish = new THREE.Group();
+  const skin = material('#888888', 0.6, '#dddddd'), finMat = material('#aa8844', 0.3);
+  mesh(new THREE.SphereGeometry(0.5, 20, 14).scale(1, 0.3, 0.16), skin, fish);
+  mesh(new THREE.ConeGeometry(0.15, 0.24, 4).rotateZ(-Math.PI / 2).scale(1, 1, 0.12).translate(-0.56, 0, 0), finMat, fish);
+  mesh(new THREE.ConeGeometry(0.09, 0.16, 4).scale(1.4, 1, 0.12).translate(-0.05, 0.19, 0), finMat, fish);
+  const eye = material('#14110e', 1);
+  for (const z of [-0.065, 0.065]) mesh(new THREE.SphereGeometry(0.024, 8, 6).translate(0.34, 0.035, z), eye, fish);
+  scene.add(fish);
+
+  const tip = new THREE.Vector3(), dir = new THREE.Vector3(), end = new THREE.Vector3();
+
+  return {
+    /**
+     * @param {THREE.Vector3} hand grip position
+     * @param {number} yaw facing
+     * @param {number} elevation rod angle above the horizon, radians (> PI/2 = behind the head)
+     * @returns {THREE.Vector3} the rod tip
+     */
+    holdRod(hand, yaw, elevation) {
+      const h = Math.cos(elevation);
+      dir.set(Math.sin(yaw) * h, Math.sin(elevation), Math.cos(yaw) * h);
+      rod.position.copy(hand);
+      rod.quaternion.setFromUnitVectors(UP, dir);
+      return tip.copy(hand).addScaledVector(dir, ROD_LENGTH);
+    },
+    /**
+     * Line from the tip to the float, with the float itself.
+     * @param {{x,y,z}|null} bob null = reeled in: the float dangles under the tip
+     * @param {number} slack sag in metres
+     */
+    setLine(bob, slack) {
+      if (bob) end.set(bob.x, bob.y, bob.z); else end.copy(tip).y -= 0.55;
+      bobber.position.copy(end);
+      bobber.scale.setScalar(THREE.MathUtils.clamp(end.distanceTo(tip) / 8, 1, 2.2));   // stays readable far out
+      const a = lineGeo.attributes.position;
+      for (let i = 0; i < LINE_POINTS; i++) {
+        const t = i / (LINE_POINTS - 1);
+        a.setXYZ(i, THREE.MathUtils.lerp(tip.x, end.x, t), THREE.MathUtils.lerp(tip.y, end.y, t) - slack * 4 * t * (1 - t), THREE.MathUtils.lerp(tip.z, end.z, t));
+      }
+      a.needsUpdate = true;
+    },
+    /** show the caught fish under the rod tip, or hide it with null */
+    showFish(caught, yaw, t) {
+      fish.visible = !!caught;
+      bobber.visible = !caught;
+      if (!caught) return;
+      const s = caught.species, len = Math.max(0.36, caught.cm / 100);
+      skin.uniforms.uColor.value.set(s.color); skin.uniforms.uBelly.value.set(s.belly); finMat.uniforms.uColor.value.set(s.fin); finMat.uniforms.uBelly.value.set(s.fin);
+      fish.scale.setScalar(len);
+      fish.position.copy(tip).y -= 0.25 + len * 0.5;
+      fish.rotation.set(0, yaw + Math.sin(t * 5) * 0.25, Math.PI / 2 + Math.sin(t * 9) * 0.09, 'YXZ');
+    },
+  };
+}

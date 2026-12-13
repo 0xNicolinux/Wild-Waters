@@ -117,7 +117,7 @@ export async function makePipeline(canvas, world) {
       veg.update(G.uT.value, null, camera, cam);
       swapped.length = 0;
       scene.traverse((o) => {
-        if (!o.isMesh && !o.isSkinnedMesh) return;
+        if (!o.isMesh && !o.isLine) return;          // isSkinnedMesh is a Mesh
         if (o.userData.shadow) { swapped.push([o, o.material]); o.material = o.userData.shadow; }
         else if (o.visible) { swapped.push([o, null]); o.visible = false; }
       });

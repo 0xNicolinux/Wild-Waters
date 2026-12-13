@@ -183,3 +183,6 @@ test-results/
 work/
 public/assets/
 exports/
+
+# saved reference pages (third-party content)
+/Pesca - Stardew Valley Wiki*
