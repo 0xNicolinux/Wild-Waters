@@ -32,13 +32,16 @@ export function makeMarket(root, { progress, wallet, species, qualities, onClose
       return `<li><span><b>${r.name}</b><small>${r.note}</small></span>
         ${button('rod', r.id, inHand ? S.inHand : owned ? S.use : price(r.price), !inHand && (owned || wallet.coins >= r.price))}</li>`;
     }).join('');
+    const b = progress.shop.boat;
+    const boat = `<li><span><b>${b.name}</b><small>${b.note}</small></span>
+      ${button('boat', 'boat', progress.boat ? S.owned : price(b.price), !progress.boat && wallet.coins >= b.price)}</li>`;
     const scroll = el.querySelector('.fish-list')?.scrollTop ?? 0;
     el.innerHTML = `<div class="market-box">
       <header><h2>${S.title}</h2><p>${price(wallet.coins)}</p>${button('close', '', S.close)}</header>
       <section><h3>${S.sell}</h3><ul class="fish-list">${fish || `<li class="empty">${S.empty}</li>`}</ul>
         ${button('all', '', `${S.sellAll} · ${price(progress.basketValue)}`, progress.basket.length > 0)}</section>
       <section><h3>${S.baits}</h3><ul>${baits}</ul></section>
-      <section><h3>${S.rods}</h3><ul>${rods}</ul></section>
+      <section><h3>${S.rods}</h3><ul>${rods}</ul><h3>${S.boat}</h3><ul>${boat}</ul></section>
     </div>`;
     el.querySelector('.fish-list').scrollTop = scroll;
   }
@@ -57,6 +60,7 @@ export function makeMarket(root, { progress, wallet, species, qualities, onClose
     if (action === 'all') progress.sell(wallet);
     if (action === 'bait') progress.buyBait(wallet, id);
     if (action === 'rod') progress.takeRod(wallet, id);
+    if (action === 'boat') progress.buyBoat(wallet);
     draw();
   });
   return market;

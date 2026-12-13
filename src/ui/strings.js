@@ -34,7 +34,11 @@ export const STR = {
   },
   market: {
     title: 'Banca da Vila', close: 'Fechar', sell: 'Vender peixes', sellAll: 'Vender tudo', empty: 'Você não tem peixes',
-    baits: 'Iscas', rods: 'Varas', owned: 'Já tem', inHand: 'Em uso', use: 'Usar', open: 'E abre a banca',
+    baits: 'Iscas', rods: 'Varas', boat: 'Bote', owned: 'Já tem', inHand: 'Em uso', use: 'Usar', open: 'E abre a banca',
+  },
+  boat: {
+    board: 'E embarca', forSale: 'Bote à venda na banca da vila', aboard: 'W/S rema · A/D vira · E desce (perto da margem)',
+    noLanding: 'Chegue perto da margem ou do píer',
   },
   map: {
     title: 'Mapa do lago', close: 'Fechar',

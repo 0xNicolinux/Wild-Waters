@@ -70,3 +70,15 @@ describe('inventory room', () => {
     expect(p.bag.count('minhoca')).toBe(15);
   });
 });
+
+describe('the boat at the stall', () => {
+  it('is bought once and stays bought', () => {
+    const store = memory(), p = new Progress(store, SHOP, BAITS, ITEMS), w = new Wallet(memory());
+    expect(p.buyBoat(w)).toBe(false);
+    w.add(SHOP.boat.price * 2);
+    expect(p.buyBoat(w)).toBe(true);
+    expect(p.buyBoat(w)).toBe(false);
+    expect(w.coins).toBe(SHOP.boat.price);
+    expect(new Progress(store, SHOP, BAITS, ITEMS).boat).toBe(true);
+  });
+});

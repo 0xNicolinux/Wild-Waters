@@ -101,7 +101,7 @@ export function makeMap(root, terrain, { cfg, regions, islands, village, discove
     get isOpen() { return !el.hidden; },
     close,
     /** @param {{pos:{x,z}, yaw:number, spot:{x,z}|null}} s */
-    open({ pos, yaw, spot, camps = [] }) {
+    open({ pos, yaw, spot, camps = [], boat = false }) {
       el.hidden = false;
       paint();
       labels.textContent = ''; marks = [];
@@ -109,7 +109,8 @@ export function makeMap(root, terrain, { cfg, regions, islands, village, discove
         const known = discovery.has(a.id);
         addMark(known ? 'region' : 'region unknown', a.x, a.z, known ? '<b></b>' : STR.map.unknown).querySelector('b')?.append(a.name);
       }
-      for (const i of islands) addMark('lock', i.x, i.z, LOCK).title = i.name;
+      q('.map-locked').style.visibility = boat ? 'hidden' : '';       // the islands open up with the boat
+      if (!boat) for (const i of islands) addMark('lock', i.x, i.z, LOCK).title = i.name;
       addMark('village', village.x, village.z, HOUSE);
       if (spot) addMark('spot', spot.x, spot.z, '');
       addMark('you', pos.x, pos.z, ARROW).querySelector('svg').style.rotate = `${Math.atan2(Math.sin(yaw), -Math.cos(yaw))}rad`;

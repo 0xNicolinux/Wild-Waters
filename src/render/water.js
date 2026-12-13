@@ -87,8 +87,20 @@ float ggx(vec3 N, vec3 V, vec3 L, float a){
   float F=.02+.98*pow(1.-vh,5.);
   return D*G1*G2*F/(4.*nv+1e-3);
 }
+// the boat's hull, seen from above: the lake is not drawn inside it (hullHalf in src/game/boat.js)
+uniform vec4 uHull;      // x, z, sin yaw, cos yaw
+uniform vec2 uHullSize;  // half length, half beam at the waterline
+bool inHull(vec2 p){
+  if(uHullSize.x<=0.) return false;
+  vec2 d=p-uHull.xy;
+  float u=dot(d,uHull.zw)/uHullSize.x, side=d.x*uHull.w-d.y*uHull.z;
+  if(abs(u)>=1.) return false;
+  float half_=u>=0.?pow(1.-u*u,.65):1.-.45*u*u*u*u;
+  return abs(side)<half_*uHullSize.y;
+}
 void main(){
   vec2 xz=vW.xz;
+  if(uStream<.5 && inHull(xz)) discard;
   vec2 uv=tuv(xz);
   vec4 mb=textureLod(uMB,uv,0.);
   float rel=textureLod(uRelief,uv,0.).r;
@@ -228,6 +240,7 @@ export function makeWater(W, H) {
     tRefr: { value: rtRefr.texture }, tRip: { value: ripples.texture }, uRipFrame: { value: ripples.frame },
     uWave: { value: set.map((w) => new THREE.Vector4(w[0], w[1], w[2], w[3])) },
     uWave2: { value: set.map((w) => new THREE.Vector2(w[4], w[5])) }, uScale: scale, uMoonDir: SKYU.uMoon,
+    uHull: { value: new THREE.Vector4() }, uHullSize: { value: new THREE.Vector2() },
   };
   const lakeMat = mat(VS, FS, U({ ...extra, uLevel: { value: 0 }, uStream: { value: 0 } }), { side: THREE.DoubleSide });
   const streamMat = mat(VS, FS, U({ ...extra, uLevel: G.uPlateau, uStream: { value: 1 } }), { side: THREE.DoubleSide });
@@ -241,6 +254,8 @@ export function makeWater(W, H) {
     scene,
     /** Disturb the surface at (x,z). strength 0..2 */
     ripple(x, z, s = 1) { ripples.splash(x, z, 0.07 * s, 0.3); },
+    /** keeps the surface out of a hull: centre, heading and half sizes at the waterline */
+    setHull(x, z, yaw, halfLength, halfBeam) { extra.uHull.value.set(x, z, Math.sin(yaw), Math.cos(yaw)); extra.uHullSize.value.set(halfLength, halfBeam); },
     /** raw splash: depth of the dent (m) and radius (m) — bobber, fish, boat hull */
     splash: ripples.splash,
     /** @param {THREE.Vector3} [focus] the simulation window's centre (the player) */

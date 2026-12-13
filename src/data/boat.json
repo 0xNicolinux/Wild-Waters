@@ -1,0 +1,17 @@
+{
+  "_doc": "The rowing boat (design/game-brief.md stage 4; src/game/boat.js, src/render/boat.js). Metres, seconds, radians; boat space: +z toward the bow. dock: where it waits, beside the village pier. minDepth: shallower water stops the hull. reach: how close to board; landing: how far from the hull centre a step ashore may be. stroke: oar cycle. hull: shape of the boat. row: the rower's body (they face the stern).",
+  "key": "KeyE",
+  "dock": { "x": -803, "z": -237.3, "yaw": 90 },
+  "speed": 2.6, "backSpeed": 1.3, "accel": 0.9, "glide": 0.45, "fishDrag": 1.8,
+  "turnRate": 0.75, "turnAccel": 2.2,
+  "minDepth": 0.35,
+  "reach": 2.6,
+  "landing": { "near": 1.1, "far": 3.0, "maxDepth": 0.45, "maxSpeed": 1 },
+  "standTime": 0.55,
+  "hintSeconds": 8,
+  "wake": { "minSpeed": 0.5, "every": 0.09, "depth": 0.022, "radius": 0.3, "oarDepth": 0.09, "oarRadius": 0.28 },
+  "stroke": { "rate": 0.55, "reachAngle": 0.5, "finishAngle": 0.45, "dipDrive": 0.4, "dipRecover": 0.07, "surge": 0.35 },
+  "hull": { "length": 3.5, "beam": 1.55, "freeboard": 0.36, "draft": 0.17, "floor": 0.0, "seatZ": 0.15, "seatY": 0.24, "standZ": -0.3,
+    "lockX": 0.76, "lockY": 0.56, "lockZ": -0.27, "inboard": 0.6, "outboard": 1.5 },
+  "row": { "hipsAboveSeat": 0.14, "lean": 0.12, "leanSwing": 0.3, "thigh": -1.35, "knee": 1.15, "legSwing": 0.12 }
+}

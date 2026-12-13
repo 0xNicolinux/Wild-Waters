@@ -2,6 +2,7 @@
   "_doc": "The village stall (src/game/progress.js, src/ui/market.js). stall: where it stands; reach: metres to open it with key. baits: how many come in a pack and its price (baits.json ids). rods: barBonus widens the minigame bar (track is 0..1), castBonus adds metres to the longest cast; the first rod is the one a new game has.",
   "key": "KeyE",
   "stall": { "x": -856, "z": -250, "yaw": 90, "reach": 4 },
+  "boat": { "price": 1200, "name": "Bote a remo", "note": "Fica no píer da vila." },
   "baits": [
     { "id": "minhoca", "pack": 10, "price": 40 },
     { "id": "grilo", "pack": 10, "price": 70 },

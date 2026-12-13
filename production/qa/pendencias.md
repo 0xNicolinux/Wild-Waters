@@ -85,3 +85,13 @@ Anotado em 2026-12-13. Para corrigir depois que o jogo estiver jogável.
 - Nado na superfície, queda de beiradas, pouso forte e subir no píer com Espaço. Sem fôlego/cansaço.
 - [ ] O usuário disse que as animações "estão estranhas": falta dizer quais, depois de ver estas correções.
 - [ ] Nado e queda conferidos só no píer; falta nas ilhas e margens íngremes.
+
+## Bote (2026-12-13)
+- [ ] Jogar e julgar o ritmo da remada, a velocidade e o giro (src/data/boat.json); o movimento só foi visto em quadros.
+- [ ] Preço (1200) é chute inicial.
+- [ ] Embarcar e descer são instantâneos, sem animação.
+- [ ] Quem anda ou nada atravessa o bote parado.
+- [ ] Posição do bote não é salva: ao recarregar ou viajar pelo mapa ele volta ao píer (viagem para uma ilha leva o bote junto).
+- [ ] Não testado na tela: chegada e descida nas ilhas, praia, tempestade, remar de ré e girar no lugar.
+- [ ] O pescador não acompanha a inclinação do casco nas ondas.
+- [ ] Sem som de remo.

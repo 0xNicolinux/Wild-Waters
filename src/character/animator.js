@@ -42,8 +42,9 @@ export class Animator {
 
   /**
    * @param {number} dt
-   * @param {{speed:number, walkSpeed:number, runSpeed:number, state:string, charge:number, reeling:boolean, camp:string, air:boolean, vy:number, impact:number, swim:boolean, rod:boolean, fishing:boolean, yaw:number}} s
-   *   rod: something is carried in the right hand; fishing: that something is the rod
+   * @param {{speed:number, walkSpeed:number, runSpeed:number, state:string, charge:number, reeling:boolean, camp:string, air:boolean, vy:number, impact:number, swim:boolean, rod:boolean, fishing:boolean, yaw:number, row?:object}} s
+   *   rod: something is carried in the right hand; fishing: that something is the rod;
+   *   row: sitting at the oars {sit:0..1, phase, effort, hips, handles (render/boat.js), cfg (boat.json row)}
    */
   update(dt, s) {
     this.gripping = s.fishing;
@@ -62,6 +63,7 @@ export class Animator {
     this.push += (THREE.MathUtils.clamp((s.speed - this.speed) / Math.max(dt, 1e-3), -8, 8) - this.push) * ease;
     this.speed = s.speed;
     const want = written ? this._written(s) : this._captured(dt, s, walking);
+    if (s.row) this._sit(want, s.row);
 
     const k = 1 - Math.exp(-this.cfg.blend * dt);
     for (const [n, q] of Object.entries(want.rot)) {
@@ -74,6 +76,41 @@ export class Animator {
     this.fisher.bone.mixamorigHips.position.set(this.rest.x + this.offset[0], this.rest.y + this.offset[1], this.rest.z);
     this._rod(dt, s, fishing);
     this._grip(s, fishing);
+    if (s.row) this._oars(s.row);
+  }
+
+  /** on the thwart: knees up, feet braced, the back swinging with the stroke */
+  _sit(out, r) {
+    const c = r.cfg, effort = Math.max(-1, Math.min(1, (r.effort.right + r.effort.left) / 2));
+    // +1 reaching for the catch (leaning forward), -1 at the end of the pull (leaning back)
+    const reach = Math.cos((r.phase % 1) * Math.PI * 2) * Math.abs(effort);
+    const lean = c.lean + c.leanSwing * reach, push = c.legSwing * reach;
+    const sit = (n, x, y = 0, z = 0) => {
+      const q = new THREE.Quaternion().setFromEuler(_e.set(x, y, z));
+      (out.rot[n] ??= new THREE.Quaternion()).slerp(q, r.sit);
+    };
+    sit('Spine', lean * 0.45); sit('Spine1', lean * 0.35); sit('Spine2', lean * 0.2);
+    sit('Neck', 0); sit('Head', -lean * 0.6);
+    for (const [side, out_] of [['Left', 1], ['Right', -1]]) {
+      sit(`${side}UpLeg`, c.thigh - push, 0, out_ * 0.14); sit(`${side}Leg`, c.knee + push); sit(`${side}Foot`, -c.thigh - c.knee);
+    }
+    out.hips[0] *= 1 - r.sit;
+    out.hips[1] += (r.hips - this.rest.y - out.hips[1]) * r.sit;
+  }
+
+  /** both hands on the oar handles */
+  _oars(r) {
+    const root = this.fisher.root;
+    root.updateMatrixWorld(true);
+    const spin = root.getWorldQuaternion(new THREE.Quaternion());
+    SIDES.forEach(([name, side], i) => {
+      const h = side < 0 ? r.handles.right : r.handles.left, limb = this._limb(name, side);
+      const before = [limb.arm, limb.fore, limb.hand].map((b) => b.quaternion.clone());
+      for (const [bone, q] of this.fists[i]) bone.quaternion.slerp(q, r.sit);
+      holdAt(limb, h.at, h.dir, V().set(side * 0.9, -0.5, -0.15).applyQuaternion(spin), V().set(-side, 0, 0).applyQuaternion(spin), side);
+      [limb.arm, limb.fore, limb.hand].forEach((b, j) => b.quaternion.slerpQuaternions(before[j], b.quaternion.clone(), r.sit));
+      limb.arm.updateWorldMatrix(false, true);
+    });
   }
 
   _limb(name, side) {
