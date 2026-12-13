@@ -33,7 +33,7 @@ Anotado em 2026-12-13. Para corrigir depois que o jogo estiver jogável.
 - Visto em capturas com ?at= (sem andar até lá): tela quase toda escura em 0,-945 às 9h (parece a câmera dentro das copas; não confirmado).
 
 ## Acampamento (2026-12-13)
-- O pescador atravessa barraca, tronco e fogueira (sem colisão).
+- O pescador atravessa o tronco de sentar (barraca e fogueira já têm colisão).
 - Sem animação de montar; sentar é só dobrar as pernas (até ter Mixamo).
 - Sem sons (entram todos juntos depois). Sem gamepad.
 - No mapa, a barraca cobre o ícone da vila e a seta quando estão juntos.
@@ -43,7 +43,8 @@ Anotado em 2026-12-13. Para corrigir depois que o jogo estiver jogável.
 
 ## Paisagem por região (2026-12-13)
 - ProcThreeTree testado isolado e descartado: carvalho "Game" tem 38.890 triângulos (o nosso, 284) e o visual é fotográfico, fora do estilo pintado.
-- Casas, farol, árvores e pedras não têm colisão: o pescador e a câmera atravessam. Visto: câmera dentro de uma rocha grande em ?at=130,460 e dentro das copas em 0,-900 na Mata.
+- Colisão adicionada (casas, banca, cercas, farol, pedras, troncos, rochas grandes, troncos caídos, acampamento); a câmera encurta em vez de entrar. Falta sentir jogando: em mata fechada ela pode aproximar muito.
+- Sem colisão de propósito: arbustos, samambaias, juncos, cogumelos, flores, pedras pequenas e a garça.
 - A Mata do Norte se distingue pouco de longe; troncos caídos e cogumelos só aparecem de perto e não foram vistos em captura.
 - Mudar a distribuição: editar "flora" em src/data/regions.json e rodar `.venv/bin/python -I tools/world/scatter.py`.
 - Cachoeira sem som; desempenho medido só com o limite de 60 fps (folga real não medida).
@@ -56,7 +57,7 @@ Anotado em 2026-12-13. Para corrigir depois que o jogo estiver jogável.
 ## Banca, varas e jogo salvo (2026-12-13)
 - Preços e bônus das varas são chute inicial (src/data/shop.json); falta o ajuste jogando.
 - A banca não tem vendedor. O cesto não tem limite.
-- O jogo não salva posição nem horário: sempre começa na vila às 5h.
+- O jogo não salva posição nem horário: sempre começa na vila às 6h.
 - Não há "apagar jogo salvo" no menu; para zerar, limpar o armazenamento do navegador.
 - Arremesso mais longe e barra maior das varas pagas: cobertos por código, não testados jogando.
 - A banca fica logo atrás de onde o pescador começa? Conferir se o caminho até ela é óbvio (não há ícone no mapa).

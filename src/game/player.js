@@ -1,6 +1,7 @@
 // Implements design/game-brief.md "Controls" (WASD, mouse orbit camera) for the first milestone.
 // The player on foot: walks over the terrain relative to the camera, wades into the shallows, and a
 // third-person orbit camera that follows them and stays above the ground and the water.
+// Neither goes through solid things (game/collision.js).
 import * as THREE from 'three';
 
 const TAU = Math.PI * 2;
@@ -19,6 +20,7 @@ export class Player {
     this.yaw = 0;               // facing; 0 looks along +z
     this.speed = 0;
     this._step = 0;
+    this.solids = null;         // game/collision.js, set by the game
   }
 
   /** water depth at (x,z): positive under the lake surface (y = 0) */
@@ -46,6 +48,7 @@ export class Player {
     this.vel.x += (wx * top * drag - this.vel.x) * k;
     this.vel.y += (wz * top * drag - this.vel.y) * k;
     let nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.y * dt;
+    if (this.solids && this.vel.lengthSq() > 1e-4) [nx, nz] = this.solids.move(this.pos.x, this.pos.z, nx, nz, c.radius);
     // no swimming: slide along the line where the water gets too deep
     const ok = (x, z) => this.depthAt(x, z) <= c.maxWadeDepth;
     if (!ok(nx, nz)) {
@@ -77,6 +80,7 @@ export class FollowCamera {
     this.yaw = Math.PI; this.pitch = cfg.pitch; this.dist = cfg.distance;
     this.target = new THREE.Vector3();
     this._first = true;
+    this.solids = null; this._reach = 1;
   }
 
   /** @param {[number,number]} look mouse delta px  @param {number} wheel notches */
@@ -95,6 +99,12 @@ export class FollowCamera {
       this.target.x - Math.sin(this.yaw) * cp * this.dist,
       this.target.y + Math.sin(this.pitch) * this.dist,
       this.target.z - Math.cos(this.yaw) * cp * this.dist);
+    if (this.solids) {
+      // in front of whatever stands in the way at once, back out again gently
+      const open = Math.max(this.solids.reach(this.target, p), Math.min(1, c.nearest / this.dist));
+      this._reach = Math.min(open, this._reach + dt * c.backOff);
+      p.lerpVectors(this.target, p, this._reach);
+    }
     const floor = Math.max(this.terrain.heightAt(p.x, p.z) + c.clearGround, c.clearWater);
     // held up by the ground, the camera still tilts: it looks up past the player at the sky
     const lift = Math.max(0, floor - p.y);

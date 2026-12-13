@@ -45,8 +45,23 @@ export function makeCampLoop({ scene, terrain, veg, cfg, storage, regionOf, hud,
     mode = 'free'; seatOf = null;
   }
 
+  // a standing camp is solid: the tent and the fire ring (the log is for sitting on)
+  let shapes = [], shaped = '';
+  function solids() {
+    const key = camps.list.map((c) => `${c.x},${c.z},${c.yaw}`).join(';');
+    if (key !== shaped) {
+      shaped = key;
+      shapes = camps.list.flatMap((c) => {
+        const s = Math.sin(c.yaw), co = Math.cos(c.yaw), y = heightAt(c.x, c.z);
+        return [{ x: c.x + s * 2.95, z: c.z + co * 2.95, hw: 1.15, hd: 0.95, yaw: c.yaw, y1: y + 1.8 }, { x: c.x, z: c.z, r: 0.55, y1: y + 0.6 }];
+      });
+    }
+    return shapes;
+  }
+
   return {
     camps,
+    solids,
     get mode() { return mode; },
     /** fishing and walking wait while this is true */
     get busy() { return mode !== 'free' && mode !== 'placing'; },

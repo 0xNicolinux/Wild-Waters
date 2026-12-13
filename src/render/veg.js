@@ -674,7 +674,15 @@ export async function makeVeg() {
     });
   }
 
+  /** every standing thing: fn(species, x, y, z, scale, yaw, alive) */
+  function each(fn) {
+    for (const { name, data: d } of species) {
+      for (let i = 0; i < d.length; i += 8) fn(name, d[i], d[i + 1], d[i + 2], d[i + 3], d[i + 4], () => d[i + 3] > 0);
+    }
+  }
+
   return {
+    each,
     clear,
     /** true if a tree trunk stands within r metres */
     blocked,

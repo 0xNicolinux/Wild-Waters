@@ -7,12 +7,14 @@
   "turnRate": 11,
   "maxWadeDepth": 0.45,
   "wadeDrag": 0.55,
+  "radius": 0.45,
   "rippleEvery": 0.45,
   "runRippleScale": 1.6,
   "camera": {
     "shoulder": 0.9, "distance": 4.6, "minDistance": 2.2, "maxDistance": 9,
     "pitch": 0.32, "minPitch": -0.95, "maxPitch": 1.1,
     "targetHeight": 1.35, "sensitivity": 0.0024, "follow": 10,
-    "clearGround": 0.35, "clearWater": 0.25
+    "clearGround": 0.35, "clearWater": 0.25,
+    "nearest": 1.2, "backOff": 1.6
   }
 }

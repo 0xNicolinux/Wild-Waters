@@ -65,7 +65,9 @@ function house(c, T, h) {
   c.rod(at(-w / 2 - over, H + R + 0.03, 0), at(w / 2 + over, H + R + 0.03, 0), 0.11, '#5a3f2a');
   // door, step and windows that light up at night
   put(-w * 0.18, 1.0, d / 2 + 0.02, 1.0, 2.0, 0.08, '#6b4226', 0.5);
-  put(-w * 0.18, -0.08, d / 2 + 0.4, 1.4, 0.18, 0.7, '#8a857c', 0.6);
+  // the step is a solid block from the ground up to the sill
+  const foot = at(-w * 0.18, 0, d / 2 + 0.4), tall = Math.max(0.18, floor - T.heightAt(foot.x, foot.z) + 0.2);
+  put(-w * 0.18, 0.01 - tall / 2, d / 2 + 0.4, 1.4, tall, 0.7, '#8a857c', 0.6);
   for (const [side, front, faces] of [[w * 0.24, d / 2 + 0.02, 'front'], [w / 2 + 0.02, 0, 'side'], [-w / 2 - 0.02, 0, 'side']]) {
     const win = (width, height, deep, color, grain, glow) => faces === 'front'
       ? put(side, 1.55, front, width, height, deep, color, grain, glow) : put(side, 1.55, front, deep, height, width, color, grain, glow);
@@ -300,6 +302,23 @@ export function makeLandmarks(T, world, cfg, stallAt) {
   spot((c) => heron(c, T, cfg.heron));
   const base = waterfall(group, T, world, cfg.waterfall);
 
+  // what the walker and the camera cannot go through (game/collision.js shapes)
+  const rad = Math.PI / 180, y = (x, z) => T.heightAt(x, z);
+  const building = (h, w, d) => ({ x: h.x, z: h.z, hw: w / 2 + 0.15, hd: d / 2 + 0.15, yaw: h.yaw * rad, y1: y(h.x, h.z) + 6 });
+  const shapes = [
+    ...cfg.houses.map((h) => building(h, h.w, h.d)),
+    building(cfg.cabin, 5.2, 4.2),
+    ...[...cfg.houses, { ...cfg.cabin, w: 5.2, d: 4.2 }].map((h) => {
+      const p = frame(h.x, 0, h.z, h.yaw * rad)(-h.w * 0.18, 0, h.d / 2 + 0.4);
+      return { x: p.x, z: p.z, hw: 0.7, hd: 0.35, yaw: h.yaw * rad, y1: y(h.x, h.z) + 2, noCam: true };
+    }),
+    { x: stallAt.x, z: stallAt.z, hw: 1.65, hd: 0.7, yaw: stallAt.yaw * rad, y1: y(stallAt.x, stallAt.z) + 3 },
+    { ...cfg.lighthouse, r: 4.3, y1: y(cfg.lighthouse.x, cfg.lighthouse.z) + 21 },
+    { x: cfg.willow.x, z: cfg.willow.z, r: 1.1 * cfg.willow.scale, y1: y(cfg.willow.x, cfg.willow.z) + 12 },
+    ...[[-3.2, 0, 9.5], [3.0, 1.2, 8.2]].map(([dx, dz, h]) => ({ x: cfg.stones.x + dx, z: cfg.stones.z + dz, r: 1.6, y1: y(cfg.stones.x + dx, cfg.stones.z + dz) + h })),
+    ...cfg.fences.flatMap((f) => f.slice(1).map(([x1, z1], i) => ({ x: f[i][0], z: f[i][1], x1, z1, r: 0.1, noCam: true }))),
+    ...[1, 2].map((k) => ({ x: cfg.pier.x1 - k, z: cfg.pier.z + 1, r: 0.3, noCam: true })),
+  ];
   const solids = [
     { x: stallAt.x, z: stallAt.z, r: 1.8 },
     ...cfg.houses.map((h) => ({ x: h.x, z: h.z, r: Math.max(h.w, h.d) * 0.7 })),
@@ -308,6 +327,7 @@ export function makeLandmarks(T, world, cfg, stallAt) {
   let since = 0, n = 0;
   return {
     group,
+    shapes,
     /** true if a building stands within r metres */
     blocked: (x, z, r) => solids.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + r),
     /** splashes at the foot of the falls while the player is near enough to see them */

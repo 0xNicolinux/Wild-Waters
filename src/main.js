@@ -54,6 +54,7 @@ import CAMP from './data/camp.json';
 import { makeLandmarks } from './render/landmarks.js';
 import LANDMARKS from './data/landmarks.json';
 import { walkable } from './game/pier.js';
+import { Solids, plantShapes } from './game/collision.js';
 import pkg from '../package.json';
 
 const qs = new URLSearchParams(location.search);
@@ -138,6 +139,11 @@ async function boot() {
     if (look.length) { follow.yaw = look[0]; if (look.length > 1) follow.pitch = look[1]; }
     player.yaw = follow.yaw;
     input = new Input(canvas);
+    const solids = new Solids();
+    for (const s of marks.shapes) solids.add(s);
+    P.veg.each((name, x, y, z, scale, yaw, alive) => { for (const s of plantShapes(name, x, y, z, scale, yaw)) solids.add(Object.assign(s, { alive })); });
+    solids.extra = () => camp?.solids() ?? [];
+    player.solids = follow.solids = solids;
     map = makeMap(document.body, P.terrain, { cfg: MAP, regions: REGIONS, islands: WORLD.islands, village: WORLD.village, discovery, onTravel: (c) => {
       if (camp.sitting) camp.key('KeyE', player, fisher);
       const to = camp.arrival(c);
