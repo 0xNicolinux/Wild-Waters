@@ -160,7 +160,7 @@ void main(){
   O=mix(c, clamp(h,mn,mx), .92);
 }`;
 
-const EW = 512, EH = 160, STRIPS = 8;
+const EW = 1024, EH = 320, STRIPS = 16;     // fine enough that the reflection shows soft clouds, not blocks
 
 /** Clouds for a WxH frame. render() returns the accumulated (rgb, transmittance) texture. */
 export function makeClouds(W, H, uCover) {

@@ -58,9 +58,12 @@ uniform float uLevel, uStream;
 uniform vec3 uMoonDir;
 in vec3 vW; in vec4 vClip; in vec2 vSlope; in float vCrest;
 layout(location=0) out vec4 O;
-vec2 bump(vec2 xz, float s, float h){
-  vec2 uv=xz/s; float e=1.5/1024.;
-  float c=textureLod(uN2,uv,0.).g, x=textureLod(uN2,uv+vec2(e,0),0.).g, z=textureLod(uN2,uv+vec2(0,e),0.).g;
+// slope of the noise, read at the mip that matches the pixel (px = metres per pixel): read at full size from far
+// away, every pixel lands on an unrelated bump and the lake turns to grain
+vec2 bump(vec2 xz, float s, float h, float px){
+  float lod=max(log2(px*1024./s)+.5, 0.);
+  vec2 uv=xz/s; float e=1.5/1024.*exp2(lod);
+  float c=textureLod(uN2,uv,lod).g, x=textureLod(uN2,uv+vec2(e,0),lod).g, z=textureLod(uN2,uv+vec2(0,e),lod).g;
   return vec2(x-c,z-c)*h/(e*s);
 }
 // raindrop rings in hashed cells, one drop per cell per cycle
@@ -87,6 +90,9 @@ float ggx(vec3 N, vec3 V, vec3 L, float a){
   float F=.02+.98*pow(1.-vh,5.);
   return D*G1*G2*F/(4.*nv+1e-3);
 }
+uniform vec4 uSurf;      // chop, chop per wind, drift, glint smoothing
+uniform vec3 uSurfFar;   // flattening: start, end, share kept
+uniform vec2 uFoam;      // white at the lake shore, streaks on wave crests (0 = none)
 // the boat's hull, seen from above: the lake is not drawn inside it (hullHalf in src/game/boat.js)
 uniform vec4 uHull;      // x, z, sin yaw, cos yaw
 uniform vec2 uHullSize;  // half length, half beam at the waterline
@@ -116,9 +122,11 @@ void main(){
   float fw=length(fwidth(xz));                         // metres per pixel here
   float k1=1.-smoothstep(.012,.07,fw/17.), k2=1.-smoothstep(.012,.07,fw/4.7), k3=1.-smoothstep(.012,.07,fw/1.3);
   vec2 flow=uStream>.5 ? vec2(0.,-uT*2.2) : vec2(0.);
-  float rough=.35+.4*uWind;
-  vec2 wg=vSlope+(bump(xz+vec2(uT*1.5,uT*.9)+flow,17.,.10)*k1+bump(xz-vec2(uT*.9,-uT*1.2)+flow,4.7,.030)*k2
-          +bump(xz+vec2(-uT*.45,uT*.7)+flow,1.3,.0065)*k3)*rough;
+  // calm by default: the ruffle grows with the wind, travels slowly and flattens into the distance
+  float rough=uSurf.x+uSurf.y*max(uWind-1.,0.), td=uT*uSurf.z;
+  float farFlat=mix(1., uSurfFar.z, smoothstep(uSurfFar.x, uSurfFar.y, dist)*clamp(2.-uWind,0.,1.));
+  vec2 wg=(vSlope+(bump(xz+vec2(td*1.5,td*.9)+flow,17.,.10,fw)*k1+bump(xz-vec2(td*.9,-td*1.2)+flow,4.7,.030,fw)*k2
+          +bump(xz+vec2(-td*.45,td*.7)+flow,1.3,.0065,fw)*k3)*rough)*farFlat;
   float foamSim=0.;
   vec2 ru=(xz-uRipFrame.xy)/uRipFrame.z+.5;
   float inSim=0., ripLight=0.;
@@ -183,17 +191,20 @@ void main(){
   vec3 col=mix(body, refl, F);
 
   // ---- sun and moon glitter, wider where the waves are too small to see
-  float a=mix(.06,.34,smoothstep(.01,.5,fw))+.06*uRain;
+  float a=mix(.09,.34,smoothstep(.01,.5,fw))+.06*uRain;
+  // where the slope changes faster than the pixels, spread the glint instead of letting it sparkle
+  vec3 dNx=dFdx(N), dNy=dFdy(N);
+  a=min(sqrt(a*a+min((dot(dNx,dNx)+dot(dNy,dNy))*uSurf.w,.12)),.6);
   col+=uSunCol*min(ggx(N,V,uSun,a),.6)*sh*(1.-uNight)*(1.-.95*uOvercast)*2.4;
   col+=vec3(.55,.65,.9)*min(ggx(N,V,uMoonDir,a*1.3),1.2)*uNight*(1.-.9*uOvercast)*.35;
 
   // ---- foam: soft broken lace at the shore, streaks on the stream and in a blow
-  float shore=(1.-uStream)*smoothstep(.55,.02,depth);
+  float shore=(1.-uStream)*smoothstep(.55,.02,depth)*uFoam.x;
   float n1=texture(uN2,xz/3.1+vec2(uT*.03,-uT*.021)).g, n2=texture(uN2,xz/.9-vec2(uT*.05)).g;
   float lap=.5+.5*sin(depth*11.-uT*1.6+n1*5.);
   float foam=shore*smoothstep(.55,.85,n1*.6+n2*.5+lap*.25-depth*.3);
   if(uStream>.5) foam=max(foam, smoothstep(.62,.82,texture(uN2,xz/9.+vec2(0.,uT*.25)).g)*.7);
-  foam=max(foam, smoothstep(.62,.9,texture(uN2,xz/vec2(31.,7.)+vec2(uT*.02)).g)*smoothstep(.05,.11,vCrest)*(n2)*clamp(uWind-1.,0.,1.));
+  foam=max(foam, smoothstep(.62,.9,texture(uN2,xz/vec2(31.,7.)+vec2(uT*.02)).g)*smoothstep(.05,.11,vCrest)*(n2)*clamp(uWind-1.,0.,1.)*uFoam.y);
   foam=max(foam, foamSim*.35);
   col=mix(col, vec3(.8,.84,.86)*(uSunCol*.20*sh+uSkyCol*.9), clamp(foam,0.,1.));
   col=mix(col, vec3(.75,.8,.86)*(uSkyCol*1.3+uSunCol*.12), clamp(splash,0.,1.)*.75);
@@ -241,6 +252,9 @@ export function makeWater(W, H) {
     uWave: { value: set.map((w) => new THREE.Vector4(w[0], w[1], w[2], w[3])) },
     uWave2: { value: set.map((w) => new THREE.Vector2(w[4], w[5])) }, uScale: scale, uMoonDir: SKYU.uMoon,
     uHull: { value: new THREE.Vector4() }, uHullSize: { value: new THREE.Vector2() },
+    uSurf: { value: new THREE.Vector4(CFG.surface.chop, CFG.surface.chopPerWind, CFG.surface.drift, CFG.surface.smoothing) },
+    uSurfFar: { value: new THREE.Vector3(CFG.surface.farStart, CFG.surface.farEnd, CFG.surface.farKeep) },
+    uFoam: { value: new THREE.Vector2(CFG.surface.shoreFoam, CFG.surface.crestFoam) },
   };
   const lakeMat = mat(VS, FS, U({ ...extra, uLevel: { value: 0 }, uStream: { value: 0 } }), { side: THREE.DoubleSide });
   const streamMat = mat(VS, FS, U({ ...extra, uLevel: G.uPlateau, uStream: { value: 1 } }), { side: THREE.DoubleSide });

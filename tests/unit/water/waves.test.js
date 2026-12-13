@@ -19,8 +19,9 @@ describe('waves', () => {
   });
 
   it('grows with the wind and stays put on a calm day', () => {
-    expect(windScale(CFG, 1)).toBe(1);
-    expect(windScale(CFG, 0.5)).toBe(1);
-    expect(windScale(CFG, 2)).toBeCloseTo(1 + CFG.windGain, 6);
+    // a lake: on a calm day only a small share of the waves is left
+    expect(windScale(CFG, 1)).toBe(CFG.calm);
+    expect(windScale(CFG, 0.5)).toBe(CFG.calm);
+    expect(windScale(CFG, 2)).toBeCloseTo(CFG.calm + CFG.windGain, 6);
   });
 });

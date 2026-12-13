@@ -14,8 +14,8 @@ export function waveSet(cfg) {
   });
 }
 
-/** amplitude multiplier for a wind strength (1 = calm day) */
-export const windScale = (cfg, wind) => 1 + Math.max(0, wind - 1) * cfg.windGain;
+/** amplitude multiplier for a wind strength (1 = calm day): a lake lies almost flat until the wind picks up */
+export const windScale = (cfg, wind) => (cfg.calm ?? 1) + Math.max(0, wind - 1) * cfg.windGain;
 
 /** Where the surface point that started at (x,z) is now: {x, y, z}. */
 export function displace(set, x, z, t, scale = 1) {

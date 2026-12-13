@@ -64,7 +64,11 @@ vec3 skyAtmos(vec3 d){
 // the sky as water and wet things see it
 vec3 skySoft(vec3 d){
   float el=asin(clamp(d.y,0.,1.));
-  vec4 c=textureLod(uCloudEnv,vec2(atan(d.z,d.x)/TAU+.5, sqrt(el/(PI*.5))),0.);
+  vec2 uv=vec2(atan(d.z,d.x)/TAU+.5, sqrt(el/(PI*.5)));
+  // four taps between texels: the map is coarse, and rippled water would turn its edges into grain
+  vec2 o=1.6/vec2(textureSize(uCloudEnv,0));
+  vec4 c=.25*(textureLod(uCloudEnv,uv+o*vec2(1.,.4),0.)+textureLod(uCloudEnv,uv+o*vec2(-.4,1.),0.)
+             +textureLod(uCloudEnv,uv-o*vec2(1.,.4),0.)+textureLod(uCloudEnv,uv-o*vec2(-.4,1.),0.));
   return skyAtmos(d)*c.a+c.rgb;
 }
 `;
