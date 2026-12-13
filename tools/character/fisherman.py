@@ -41,22 +41,30 @@ side('Shoulder', P + 'Spine2', (0.06, 1.18, 0))
 side('Arm', 'Shoulder', (0.21, 1.18, 0))
 side('ForeArm', 'Arm', (0.46, 1.18, 0))
 side('Hand', 'ForeArm', (0.69, 1.18, 0))
-FINGERS = {  # name: (z offset, y offset, segment lengths)
-    'Index': (0.032, 0.0, (0.038, 0.030, 0.024)),
-    'Middle': (0.0, 0.0, (0.041, 0.032, 0.025)),
-    'Ring': (-0.030, 0.0, (0.038, 0.030, 0.024)),
-    'Pinky': (-0.056, -0.002, (0.030, 0.024, 0.020)),
+# Hands: chunky, palm down, fingers along +x, thumb forward (+z). Fingers splay a little so they stay apart.
+FINGERS = {  # name: (knuckle x, z, splay at the tip, radius, segment lengths)
+    'Index': (0.796, 0.048, 0.006, 0.0190, (0.036, 0.028, 0.024)),
+    'Middle': (0.800, 0.0090, 0.001, 0.0195, (0.039, 0.030, 0.025)),
+    'Ring': (0.795, -0.030, -0.004, 0.0188, (0.036, 0.028, 0.024)),
+    'Pinky': (0.782, -0.066, -0.010, 0.0172, (0.030, 0.023, 0.021)),
 }
-for f, (z, y, segs) in FINGERS.items():
-    x = 0.80 if f != 'Pinky' else 0.79
+THUMB = [(0.718, 1.172, 0.040), (0.750, 1.167, 0.078), (0.774, 1.163, 0.097), (0.796, 1.160, 0.111)]
+THUMB_R = (0.027, 0.023, 0.0205, 0.0185)
+
+
+def finger_points(f):
+    """The four joints of a left finger (the last one is the tip)."""
+    x, z, splay, _, segs = FINGERS[f]
+    cum = np.concatenate([[0.0], np.cumsum(segs)])
+    return [(float(x + c), 1.18, float(z + splay * c / cum[-1])) for c in cum]
+
+
+for f in FINGERS:
     parent = 'Hand'
-    for i in range(4):
-        side(f'Hand{f}{i + 1}', parent, (x, 1.18 + y, z))
+    for i, p in enumerate(finger_points(f)):
+        side(f'Hand{f}{i + 1}', parent, p)
         parent = f'Hand{f}{i + 1}'
-        if i < 3:
-            x += segs[i]
-# thumb: forward (+z) and out, slightly down
-for i, p in enumerate([(0.715, 1.172, 0.035), (0.738, 1.165, 0.068), (0.760, 1.160, 0.094), (0.778, 1.157, 0.115)]):
+for i, p in enumerate(THUMB):
     side(f'HandThumb{i + 1}', 'Hand' if i == 0 else f'HandThumb{i}', p)
 
 side('UpLeg', P + 'Hips', (0.10, 0.66, 0))
@@ -71,8 +79,8 @@ joint('beard2', 'beard1', (0, 1.22, 0.14))
 joint('beanieTip', P + 'Head', (0, 1.66, -0.03))
 joint('pony1', P + 'Head', (0, 1.47, -0.125))
 joint('pony2', 'pony1', (0, 1.39, -0.185))
-joint('socket_hand_R', P + 'RightHand', (-0.755, 1.145, 0.0))
-joint('socket_hand_L', P + 'LeftHand', (0.755, 1.145, 0.0))
+joint('socket_hand_R', P + 'RightHand', (-0.790, 1.134, 0.0))
+joint('socket_hand_L', P + 'LeftHand', (0.790, 1.134, 0.0))
 joint('socket_back', P + 'Spine2', (0, 1.08, -0.22))
 joint('socket_belt', P + 'Hips', (-0.17, 0.76, 0.02))
 
@@ -115,31 +123,89 @@ def body_parts(kind='m'):
     torso += [(p, 0.05) for p in both(Ellipsoid, 'Shoulder', (0.14, 1.17, 0), (0.09, 0.065, 0.075))]
     arms = []
     arms += both(RoundCone, 'Arm', (0.19, 1.18, 0), (0.46, 1.18, 0), 0.062, 0.050)
-    arms += both(RoundCone, 'ForeArm', (0.46, 1.18, 0), (0.67, 1.18, 0), 0.054, 0.040)
-    arms += both(Ellipsoid, 'Hand', (0.745, 1.180, 0.0), (0.062, 0.028, 0.054))
-    hands = []
-    for f, (z, y, segs) in FINGERS.items():
-        x = 0.80 if f != 'Pinky' else 0.79
-        r = 0.0175 if f != 'Pinky' else 0.015
-        for i in range(3):
-            a, b = (x, 1.18 + y, z), (x + segs[i], 1.18 + y, z)
-            hands += both(RoundCone, f'Hand{f}{i + 1}', a, b, r * (1 - 0.06 * i), r * (1 - 0.06 * (i + 1)))
-            x += segs[i]
-        hands += both(RoundCone, 'Hand', (0.76, 1.18, z), (0.80 if f != 'Pinky' else 0.79, 1.18 + y, z), r, r)
-    tp = [(0.715, 1.172, 0.035), (0.738, 1.165, 0.068), (0.760, 1.160, 0.094), (0.778, 1.157, 0.115)]
-    hands += both(RoundCone, 'HandThumb1', (0.70, 1.175, 0.01), tp[1], 0.024, 0.019)
-    hands += both(RoundCone, 'HandThumb2', tp[1], tp[2], 0.019, 0.017)
-    hands += both(RoundCone, 'HandThumb3', tp[2], tp[3], 0.017, 0.015)
+    # the forearm ends under the cuff; from there on the skin is the 'hands' piece
+    arms += both(RoundCone, 'ForeArm', (0.46, 1.18, 0), (0.545, 1.18, 0), 0.054, 0.045)
     legs = []
     legs += both(RoundCone, 'UpLeg', (0.10, 0.66, 0), (0.10, 0.37, 0.005), 0.065, 0.050)
     legs += both(RoundCone, 'Leg', (0.10, 0.37, 0.005), (0.10, 0.10, -0.01), 0.048, 0.038)
     legs += both(Ellipsoid, 'Foot', (0.10, 0.055, 0.04), (0.042, 0.038, 0.08))
     legs += both(Ellipsoid, 'ToeBase', (0.10, 0.04, 0.13), (0.04, 0.03, 0.05))
-    kids = head + torso + [(p, 0.03) for p in arms] + [(p, 0.006) for p in hands] + [(p, 0.03) for p in legs]
+    kids = head + torso + [(p, 0.03) for p in arms] + [(p, 0.03) for p in legs]
     return Union(*kids)
 
 
 BODY = body_parts()
+
+
+def hand_side(s):
+    """One hand with its bare forearm (s = 1 left, -1 right)."""
+    m = lambda p: (p[0] * s, p[1], p[2])
+    cone = lambda a, b, r1, r2: RoundCone(m(a), m(b), r1, r2)
+    arm = Union(cone((0.560, 1.18, 0), (0.665, 1.18, 0), 0.049, 0.038),
+                (cone((0.665, 1.18, 0), (0.718, 1.179, -0.004), 0.038, 0.033), 0.006))
+    # palm: one ray per knuckle, plus the pads under the thumb and the little finger
+    palm = Union(*[cone((0.716, 1.180, z * 0.45), (x, 1.180, z), 0.029, r + 0.003) for x, z, _, r, _ in FINGERS.values()],
+                 cone((0.708, 1.172, 0.016), THUMB[1], 0.029, 0.020),
+                 cone((0.712, 1.174, -0.032), (0.766, 1.176, -0.052), 0.023, 0.019), k=0.012)
+    fingers = []
+    for f, (_, _, _, r, _) in FINGERS.items():
+        q = finger_points(f)
+        fingers.append(Union(*[cone(q[i], q[i + 1], r * (1 - 0.045 * i), r * (1 - 0.045 * (i + 1))) for i in range(3)], k=0.002))
+    thumb = Union(*[cone(THUMB[i], THUMB[i + 1], THUMB_R[i], THUMB_R[i + 1]) for i in range(3)], k=0.003)
+    # fingers are joined with a plain min between them, so they never web together
+    return Union(arm, (palm, 0.012), (Union(*fingers, thumb, k=0.0), 0.007))
+
+
+hands = Union(hand_side(1), hand_side(-1), k=0.0)
+
+
+def _smooth(a, b, x):
+    t = np.clip((x - a) / (b - a), 0.0, 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def hand_weights(Pt):
+    """Each vertex belongs to the nearest finger chain and blends along it, joint by joint; the palm goes
+    with Hand and the forearm with ForeArm. No weight leaks from one finger to its neighbour."""
+    q = Pt.copy()
+    q[:, 0] = np.abs(q[:, 0])
+    chains = {f: (finger_points(f), (FINGERS[f][3],) * 4) for f in FINGERS}
+    chains['Thumb'] = (THUMB, THUMB_R)
+    dist, arc, cum = [], [], []
+    for pts, rad in chains.values():
+        best, along, start = np.full(len(q), 1e3), np.zeros(len(q)), [0.0]
+        for i in range(3):
+            a, b = np.asarray(pts[i]), np.asarray(pts[i + 1])
+            ln = float(np.linalg.norm(b - a))
+            t = (q - a) @ (b - a) / (ln * ln)
+            d = np.linalg.norm(q - a - np.clip(t, 0, 1)[:, None] * (b - a), axis=1) - rad[i]
+            near = d < best
+            best = np.where(near, d, best)
+            # behind the first joint and past the tip the arc length keeps running
+            along = np.where(near, start[i] + np.clip(t, -10 if i == 0 else 0, 10 if i == 2 else 1) * ln, along)
+            start.append(start[i] + ln)
+        dist.append(best)
+        arc.append(along)
+        cum.append(start)
+    own = np.argmin(np.stack(dist, 1), axis=1)
+    fore = 1 - _smooth(0.668, 0.718, q[:, 0])
+    W = {'ForeArm': fore}
+    hand = 1 - fore
+    for k, name in enumerate(chains):
+        mine = own == k
+        base = 0.016 if name == 'Thumb' else 0.011
+        on1 = np.where(mine, _smooth(-base, base, arc[k]), 0.0) * (1 - fore)
+        on2 = _smooth(cum[k][1] - 0.008, cum[k][1] + 0.008, arc[k])
+        on3 = _smooth(cum[k][2] - 0.007, cum[k][2] + 0.007, arc[k])
+        hand = hand - on1
+        W[f'Hand{name}1'] = on1 * (1 - on2)
+        W[f'Hand{name}2'] = on1 * on2 * (1 - on3)
+        W[f'Hand{name}3'] = on1 * on2 * on3
+    W['Hand'] = np.clip(hand, 0, 1)
+    out = []
+    for sx, named in ((Pt[:, 0] >= 0, L), (Pt[:, 0] < 0, R)):
+        out += [(named(n), (w * sx).astype(np.float32)) for n, w in W.items()]
+    return out
 
 
 def body_tint(Pt):
@@ -151,7 +217,10 @@ def body_tint(Pt):
     blob(NOSE, 0.035, (1.18, 0.78, 0.72))
     for sx in (1, -1):
         blob((0.07 * sx, 1.43, 0.10), 0.03, (1.10, 0.86, 0.82), 0.7)
-        blob((0.81 * sx, 1.19, 0.0), 0.04, (1.08, 0.86, 0.82), 0.6)
+        blob((0.80 * sx, 1.20, 0.0), 0.040, (1.08, 0.86, 0.82), 0.6)        # knuckles
+        for f in FINGERS:
+            tx, ty, tz = finger_points(f)[3]
+            blob((tx * sx, ty, tz), 0.022, (1.08, 0.86, 0.83), 0.6)          # fingertips
         blob((0.105 * sx, 1.44, 0.005), 0.025, (1.10, 0.85, 0.80), 0.8)
     return t
 
@@ -345,7 +414,8 @@ def beanie_weights(Pt):
 
 V = 0.006   # default voxel
 PIECES = [
-    piece('body', 'body', 'skin', BODY, 0.0045, 9000, 'own', tint=body_tint),
+    piece('body', 'body', 'skin', BODY, 0.0045, 7000, 'own', tint=body_tint),
+    piece('hands', 'body', 'skin', hands, 0.0026, 6000, hand_weights, tint=body_tint),
     piece('eyes', 'face', 'eye', eyes, 0.0018, 300, [B('Head')], remesh=False),
     piece('mouth', 'face', 'mouth', mouth, 0.003, 200, [B('Head')], remesh=False, cull=False, cover=False),
     piece('brows', 'face', 'hair', brows, 0.0025, 500, [B('Head')], remesh=False),

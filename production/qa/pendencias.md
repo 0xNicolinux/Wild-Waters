@@ -3,7 +3,7 @@
 Anotado em 2026-12-13. Para corrigir depois que o jogo estiver jogável.
 
 ## Loop de pesca v1
-- [ ] Sem animação de andar nem de arremessar: só uma pose fixa segurando a vara (falta o Mixamo).
+- [x] Andar, correr, arremessar, esperar, brigar, montar e sentar animados por código (2026-12-13).
 - [ ] A pesca não tem som.
 - [ ] Boia e linha ficam pequenas demais em arremesso longo.
 - [ ] Área escura de bordas retas no chão, aos pés do personagem, no ponto de início. Causa não investigada.
@@ -34,7 +34,7 @@ Anotado em 2026-12-13. Para corrigir depois que o jogo estiver jogável.
 
 ## Acampamento (2026-12-13)
 - O pescador atravessa o tronco de sentar (barraca e fogueira já têm colisão).
-- Sem animação de montar; sentar é só dobrar as pernas (até ter Mixamo).
+- Montar e sentar animados por código.
 - Sem sons (entram todos juntos depois). Sem gamepad.
 - No mapa, a barraca cobre o ícone da vila e a seta quando estão juntos.
 
@@ -61,3 +61,9 @@ Anotado em 2026-12-13. Para corrigir depois que o jogo estiver jogável.
 - Não há "apagar jogo salvo" no menu; para zerar, limpar o armazenamento do navegador.
 - Arremesso mais longe e barra maior das varas pagas: cobertos por código, não testados jogando.
 - A banca fica logo atrás de onde o pescador começa? Conferir se o caminho até ela é óbvio (não há ícone no mapa).
+
+## Animação e mãos (2026-12-13)
+- Animação feita em código (src/character/poses.js, valores em src/data/animation.json); Mixamo não é mais necessário. Falta o usuário julgar o movimento em movimento: só foi visto em quadros parados.
+- Mãos refeitas nos dois corpos (tools/character/fisherman.py). A pegada foi ajustada para a vara parada; ao mudar a inclinação da vara, o cabo pode atravessar os dedos.
+- A mão direita continua fechada quando a vara está guardada no acampamento; a esquerda não segura a manivela.
+- Sem ajuste dos pés ao terreno inclinado (sem IK).

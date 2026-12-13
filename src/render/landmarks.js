@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, COMMON } from './common.js';
 import { material, depth } from './camp.js';
 import { rng } from './lib.js';
+import { pushOut } from '../game/collision.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -319,17 +320,12 @@ export function makeLandmarks(T, world, cfg, stallAt) {
     ...cfg.fences.flatMap((f) => f.slice(1).map(([x1, z1], i) => ({ x: f[i][0], z: f[i][1], x1, z1, r: 0.1, noCam: true }))),
     ...[1, 2].map((k) => ({ x: cfg.pier.x1 - k, z: cfg.pier.z + 1, r: 0.3, noCam: true })),
   ];
-  const solids = [
-    { x: stallAt.x, z: stallAt.z, r: 1.8 },
-    ...cfg.houses.map((h) => ({ x: h.x, z: h.z, r: Math.max(h.w, h.d) * 0.7 })),
-    { ...cfg.cabin, r: 4 }, { ...cfg.lighthouse, r: 4.5 }, { ...cfg.willow, r: 2 }, { ...cfg.stones, r: 6 },
-  ];
   let since = 0, n = 0;
   return {
     group,
     shapes,
     /** true if a building stands within r metres */
-    blocked: (x, z, r) => solids.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + r),
+    blocked: (x, z, r) => shapes.some((s) => !!pushOut(s, x, z, r)),
     /** splashes at the foot of the falls while the player is near enough to see them */
     update(dt, camera, splash) {
       if ((since += dt) < 0.22 || Math.hypot(camera.position.x - base.x, camera.position.z - base.z) > 260) return;

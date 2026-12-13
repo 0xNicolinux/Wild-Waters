@@ -17,7 +17,7 @@ export const STR = {
   coins: 'moedas',
   camp: {
     place: 'Clique para montar o acampamento · B cancela', building: 'Montando o acampamento...', ready: 'Acampamento pronto!',
-    water: 'Muito perto da água', steep: 'O chão é inclinado demais', trees: 'Há árvores no caminho',
+    water: 'Muito perto da água', steep: 'O chão é inclinado demais', trees: 'Há algo no caminho',
     region: 'Você já tem um acampamento nesta região', near: 'Muito perto de outro acampamento',
     sit: 'E senta · Z dorme · X desmonta', roast: 'Segure para assar o marshmallow · E levanta · Z dorme',
     sleep: 'Dormir até: 1 Amanhecer · 2 Meio-dia · 3 Entardecer · 4 Noite · Z cancela',

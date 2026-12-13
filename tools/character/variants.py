@@ -149,7 +149,10 @@ def body_tint_f(Ps):
     blob((0, 1.437, 0.145), 0.022, (1.08, 0.88, 0.84), 0.6)       # nose tip
     for sx in (1, -1):
         blob((0.066 * sx, 1.43, 0.105), 0.028, (1.12, 0.84, 0.80), 0.8)   # cheeks
-        blob((0.81 * sx, 1.19, 0.0), 0.04, (1.05, 0.90, 0.86), 0.5)
+        blob((0.80 * sx, 1.20, 0.0), 0.040, (1.05, 0.90, 0.86), 0.5)      # knuckles
+        for f in F.FINGERS:
+            tx, ty, tz = F.finger_points(f)[3]
+            blob((tx * sx, ty, tz), 0.022, (1.08, 0.86, 0.83), 0.6)
     # freckles across the nose and cheeks
     rng = np.random.default_rng(7)
     for _ in range(26):
@@ -179,7 +182,7 @@ def variant(kind):
     swap = {}
     morphs = {k: dict(v) for k, v in F.MORPHS.items()}
     if kind == 'f':
-        swap = dict(body=dict(field=body, tint=body_tint_f), eyes=dict(field=eyes_f), brows=dict(field=brows_f),
+        swap = dict(body=dict(field=body, tint=body_tint_f), hands=dict(tint=body_tint_f), eyes=dict(field=eyes_f), brows=dict(field=brows_f),
                     mouth=dict(field=mouth_f), hair=dict(field=hair_f, weights=hair_f_weights, tris=3200))
         for k, v in FEMALE_MORPHS.items():
             morphs[k] = {**morphs.get(k, {}), **v}

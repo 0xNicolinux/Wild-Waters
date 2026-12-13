@@ -56,6 +56,8 @@ import LANDMARKS from './data/landmarks.json';
 import { walkable } from './game/pier.js';
 import { Solids, plantShapes } from './game/collision.js';
 import pkg from '../package.json';
+import { Animator } from './character/animator.js';
+import ANIMATION from './data/animation.json';
 
 const qs = new URLSearchParams(location.search);
 const loading = document.getElementById('loading');
@@ -227,6 +229,7 @@ async function boot() {
     window.__progress = progress; window.__player = player; window.__input = input; window.__fishing = fishing.state; window.__camp = camp;
   }
 
+  const animator = player && new Animator(fisher, ANIMATION);
   const timer = new THREE.Timer(); timer.connect(document);
   let frames = 0;
   function frame() {
@@ -257,7 +260,13 @@ async function boot() {
       follow.update(dt, player, input.takeLook(), input.takeWheel());
       player.moving = moving;
     }
-    if (fisher) { if (pose === 'test') testPose(fisher, G.uT.value); if (player) holdPose(fisher); fisher.update(dt); }
+    if (fisher) { if (pose === 'test') testPose(fisher, G.uT.value); if (player) {
+        holdPose(fisher);
+        const f = fishing.state;
+        animator.update(dt, { speed: player.speed, walkSpeed: PLAYER.walkSpeed, runSpeed: PLAYER.runSpeed, state: f.state, charge: f.charge, reeling: f.reeling, camp: camp.mode });
+      }
+      fisher.update(dt);
+    }
     if (player) {
       // one mouse button: the camp takes it while choosing a spot or sitting by the fire
       const button = input.takeButton(), camping = camp.placing || camp.busy;
@@ -357,12 +366,19 @@ function makeFishingLoop(P, fisher, tod, weather, progress) {
   };
 }
 
-/** arms down, the right forearm forward with the rod (until there are Mixamo clips) */
+/** arms down with the right fingers round the rod; the animator then moves the body */
 function holdPose(f) {
   const r = (n, x, y, z) => f.bone['mixamorig' + n]?.rotation.set(x, y, z);
   r('LeftArm', 0, 0, -1.2); r('LeftForeArm', 0, -0.25, 0);
-  r('RightArm', 0, 0.15, 1.15); r('RightForeArm', 0, 1.35, 0);
-  for (const fi of ['Index', 'Middle', 'Ring', 'Pinky']) for (let i = 1; i <= 3; i++) r(`RightHand${fi}${i}`, 0, 0, 0.9);
+  // wrist turned so the knuckle line follows the rod (thumb side up); the animator moves the arm, not the hand
+  r('RightArm', 0, 0.15, 1.15); r('RightForeArm', 0, 1.35, 0); r('RightHand', -0.47, -0.47, -0.06);
+  // right fist around the grip; left fingers hang loosely curled, more toward the little finger
+  for (const [fi, grip, loose] of [['Index', 1, 0.14], ['Middle', 1, 0.22], ['Ring', 1.03, 0.3], ['Pinky', 1.08, 0.38]]) {
+    [0.65, 0.95, 0.75].forEach((a, i) => r(`RightHand${fi}${i + 1}`, 0, 0, a * grip));
+    for (let i = 1; i <= 3; i++) r(`LeftHand${fi}${i}`, 0, 0, -loose);
+  }
+  r('RightHandThumb1', -0.18, -0.26, 0.76); r('RightHandThumb2', 0.01, -1.25, 0.24); r('RightHandThumb3', -0.06, 0.13, -0.06);
+  r('LeftHandThumb1', 0, 0.15, -0.15); r('LeftHandThumb2', 0, 0.2, 0);
 }
 
 /** debug: arms down, a knee bent, head turning — to see the skinning without Mixamo clips */

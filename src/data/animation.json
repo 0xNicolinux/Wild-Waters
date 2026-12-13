@@ -1,0 +1,7 @@
+{
+  "_doc": "Code-driven animation (src/character/poses.js). Angles in radians, stride in metres per full step cycle, bob in metres. blend: how fast a joint chases its target (1/s). castTime: seconds of the forward swing after letting go.",
+  "blend": 16,
+  "castTime": 0.6,
+  "walk": { "stride": 1.35, "thigh": 0.55, "knee": 0.95, "arm": 0.45, "bob": 0.035, "lean": 0.05, "twist": 0.09 },
+  "run": { "stride": 2.1, "thigh": 0.95, "knee": 1.6, "arm": 0.9, "bob": 0.075, "lean": 0.24, "twist": 0.16 }
+}
