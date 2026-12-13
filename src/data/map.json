@@ -1,0 +1,9 @@
+{
+  "_doc": "Full-screen map (key M). halfSize: metres from the lake centre to the map edge. Discovery: src/game/discovery.js.",
+  "halfSize": 1350,
+  "pixels": 1400,
+  "fogCells": 180,
+  "start": ["vila"],
+  "locked": ["ilhas"],
+  "noticeSeconds": 4
+}

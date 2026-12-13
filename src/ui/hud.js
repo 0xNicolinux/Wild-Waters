@@ -7,7 +7,7 @@ import { bearing, compassPoint } from './geo.js';
 /**
  * @param {HTMLElement} root the #ui layer
  * @param {{heightAt:(x:number,z:number)=>number}} terrain
- * @param {{metresAcross:number, village?:object}} map
+ * @param {{village?:object}} map src/data/menu.json minimap, plus the village position
  */
 export function makeHud(root, terrain, map) {
   const el = document.createElement('div');
@@ -18,15 +18,24 @@ export function makeHud(root, terrain, map) {
       <div class="name"><b></b><small>${STR.lake}</small></div>
       <div class="compass"><b></b><small></small></div>
     </div>
-    <canvas class="minimap"></canvas>`;
+    <div class="minimap"></div>`;
   root.appendChild(el);
   const q = (s) => el.querySelector(s);
   const money = q('.money b'), moneyBox = q('.money'), title = q('.name b'), point = q('.compass b'), deg = q('.compass small');
-  const minimap = makeMinimap(q('.minimap'), terrain, map);
+  const minimap = makeMinimap(q('.minimap'), terrain, map, map.village);
   let coins = null;
   const set = (node, text) => { if (node.textContent !== text) node.textContent = text; };
 
   return {
+    /** a short banner for a newly discovered region */
+    discovered(name, seconds) {
+      const n = document.createElement('div');
+      n.className = 'discovered';
+      n.innerHTML = `<small>${STR.map.found}</small><b></b>`;
+      n.querySelector('b').textContent = name;
+      el.appendChild(n);
+      setTimeout(() => n.remove(), seconds * 1000);
+    },
     /** @param {{pos:{x,z}, yaw:number, cameraYaw:number, coins:number, region:string, spot:object|null}} s */
     update(s) {
       if (s.coins !== coins) {
@@ -36,7 +45,7 @@ export function makeHud(root, terrain, map) {
       set(title, s.region.toUpperCase());
       const d = bearing(s.cameraYaw);
       set(point, compassPoint(d)); set(deg, `${d}°`);
-      minimap.draw(s.pos, s.yaw, s.spot);
+      minimap.draw(s.pos, s.yaw, s.cameraYaw, s.spot);
     },
   };
 }

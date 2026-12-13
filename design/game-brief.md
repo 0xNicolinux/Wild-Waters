@@ -37,5 +37,6 @@ Art style: replicate crossps/world-turtle-3js (MIT; author authorized) — its P
 ## Regiões, mapa e horário (2026-12-13, aprovado)
 - O jogo começa às 5h; um dia completo dura 24 minutos.
 - Regiões: Vila Pinhal (oeste, início), Cachoeira do Véu (sul), Mata do Norte, Enseada do Leste e Ilhas (liberadas com o bote). Cada região em terra tem peixes próprios; a paisagem própria vem na etapa 4.
-- Etapas, uma por vez com aprovação: 1. horário, regiões e peixes · 2. mapa na tecla M (2D + 3D) com descoberta · 3. uma cabana de teste (modelo CC0 repintado, com crédito), depois as demais e viagem rápida · 4. paisagem por região.
-- Cabanas podem usar modelos prontos só de licença CC0 (exceção à regra de tudo procedural).
+- Etapas, uma por vez com aprovação: 1. horário, regiões e peixes · 2. mapa na tecla M (2D + 3D) com descoberta · 3. um acampamento de teste, depois os demais e viagem rápida · 4. paisagem por região.
+- Acampamentos no lugar de cabanas (decidido pelo usuário em 2026-12-13): barraca, fogueira e objetos simples, feitos em código, sem baixar modelos, para o visual ficar fiel ao jogo. Bem afastados uns dos outros.
+- Os acampamentos são montados pelo próprio pescador, não existem prontos no mundo (2026-12-13): barraca, fogueira, tronco para sentar em volta e marshmallows para assar.

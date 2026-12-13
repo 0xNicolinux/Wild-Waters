@@ -1,6 +1,7 @@
 // Wild Waters entry.
 //  play (default): walk the fisher around the lake — WASD, Shift to run, mouse to look (click to capture).
 //    hold the left button to cast, click on the bite, hold/release to keep the bar on the fish
+//    M opens the map (&map opens it on load)
 //    &quality=low|medium|high (graphics preset for this run)
 //    opens on the title menu; ?nomenu skips it (so do ?at, ?move and ?look, for screenshots)
 //    ?at=x,z (start there)  ?body=f  ?move=x,z (scripted move wish, for screenshots)  ?look=yaw,pitch (initial camera, degrees)
@@ -38,6 +39,9 @@ import QUALITY from './data/quality.json';
 import { AutoQuality } from './game/autoQuality.js';
 import { regionAt } from './game/regions.js';
 import REGIONS from './data/regions.json';
+import { Discovery } from './game/discovery.js';
+import { makeMap } from './ui/map.js';
+import MAP from './data/map.json';
 import pkg from '../package.json';
 
 const qs = new URLSearchParams(location.search);
@@ -101,7 +105,7 @@ async function boot() {
   const pose = qs.get('pose');
 
   // play mode
-  let player = null, follow = null, input = null, move = null, fishing = null, hud = null, menu = null, wallet = null;
+  let player = null, follow = null, input = null, move = null, fishing = null, hud = null, menu = null, wallet = null, map = null, discovery = null;
   const ui = document.getElementById('ui');
   if (!qs.has('cam') && !qs.has('char')) {
     fisher = await loadFisherman(qs.get('body') ?? 'm');
@@ -111,12 +115,18 @@ async function boot() {
     follow = new FollowCamera(camera, P.terrain, PLAYER.camera);
     follow.yaw = PLAYER.start.yaw * Math.PI / 180;
     wallet = new Wallet(localStorage);
+    discovery = new Discovery(localStorage, MAP);
     fishing = makeFishingLoop(P, fisher, tod, weather, wallet);
     hud = makeHud(ui, P.terrain, { ...MENU.minimap, village: WORLD.village });
     const look = (qs.get('look') ?? '').split(',').filter(Boolean).map((v) => Number(v) * Math.PI / 180);
     if (look.length) { follow.yaw = look[0]; if (look.length > 1) follow.pitch = look[1]; }
     player.yaw = follow.yaw;
     input = new Input(canvas);
+    map = makeMap(document.body, P.terrain, { cfg: MAP, regions: REGIONS, islands: WORLD.islands, village: WORLD.village, discovery, onClose: () => {
+      ui.hidden = false;
+      input.reset();
+      Promise.resolve(canvas.requestPointerLock?.()).catch(() => {});
+    } });
     move = qs.get('move')?.split(',').map(Number);
 
     const settings = loadSettings(localStorage);
@@ -139,13 +149,29 @@ async function boot() {
       onPlay: () => { start(); Promise.resolve(canvas.requestPointerLock?.()).catch(() => {}); },
       onSetting: (id, v) => { settings[id] = v; apply(id, v); saveSettings(localStorage, settings); },
     });
-    const pause = () => { ui.hidden = true; menu.open(true, tod.hour); };
+    const openMap = () => {
+      // not mid-cast: the button release would be lost
+      if (menu.isOpen || fishing.state.state === 'charging') return;
+      ui.hidden = true;
+      input.reset();
+      map.open({ pos: player.pos, yaw: player.yaw, spot: fishing.state.bubbles });
+      document.exitPointerLock?.();
+    };
+    const pause = () => { if (map.isOpen) map.close(); ui.hidden = true; menu.open(true, tod.hour); };
     // Esc releases the mouse (the browser swallows the key), and that opens the menu
-    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !menu.isOpen) pause(); });
+    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !menu.isOpen && !map.isOpen) pause(); });
+    addEventListener('keydown', (e) => {
+      if (map.isOpen) {
+        if (e.repeat) return;
+        if (e.code === 'KeyM' || e.code === 'Escape') map.close();
+        e.stopImmediatePropagation();
+      } else if (e.code === 'KeyM' && !e.repeat) openMap();
+    });
     addEventListener('keydown', (e) => { if (e.code === 'Escape' && !e.repeat && !menu.isOpen && !input.locked) { e.stopImmediatePropagation(); pause(); } });
     menu.pause = pause;
     if (['nomenu', 'at', 'move', 'look'].some((k) => qs.has(k))) start();
     else { ui.hidden = true; menu.open(false, tod.hour); }
+    if (qs.has('map')) openMap();
     window.__player = player; window.__input = input; window.__fishing = fishing.state;
   }
 
@@ -156,7 +182,7 @@ async function boot() {
     const dt = Math.min(timer.getDelta(), 0.1);
     menu?.pollGamepad(menu.pause);
     // behind the menu the world stands still (a few first frames warm up the renderer)
-    if (menu?.isOpen && frames > 5) { frames++; requestAnimationFrame(frame); return; }
+    if ((menu?.isOpen || map?.isOpen) && frames > 5) { frames++; requestAnimationFrame(frame); return; }
     G.uT.value += dt;
     weather.update(dt, tod.isNight);
     const lower = auto?.sample(dt);
@@ -180,7 +206,9 @@ async function boot() {
     if (fisher) { if (pose === 'test') testPose(fisher, G.uT.value); if (player) holdPose(fisher); fisher.update(dt); }
     if (player) {
       fishing.update(dt, input.takeButton(), player);
-      hud.update({ pos: player.pos, yaw: player.yaw, cameraYaw: follow.yaw, coins: wallet.coins, region: regionOf(player.pos.x, player.pos.z).name, spot: fishing.state.bubbles });
+      const region = regionOf(player.pos.x, player.pos.z);
+      if (discovery.enter(region.id)) hud.discovered(region.name, MAP.noticeSeconds);
+      hud.update({ pos: player.pos, yaw: player.yaw, cameraYaw: follow.yaw, coins: wallet.coins, region: region.name, spot: fishing.state.bubbles });
     }
     if (splashAt && (splashT += dt) > 0.7) { splashT = 0; P.water.splash(splashAt[0], splashAt[1], 0.16, 0.35); }
     P.render(camera, { expo: tod.expo * (1 + 0.45 * G.uFlash.value) });

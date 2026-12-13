@@ -15,7 +15,12 @@ export const STR = {
   ],
   lake: 'LAGO DOS PINHEIROS',
   coins: 'moedas',
-  hint: 'WASD anda · Shift corre · roda aproxima · Esc abre o menu',
+  map: {
+    title: 'Mapa do lago', close: 'Fechar',
+    unknown: '?', locked: 'Ilhas: liberadas com o bote', found: 'Nova região descoberta',
+    help: 'M fecha',
+  },
+  hint: 'WASD anda · Shift corre · M mapa · roda aproxima · Esc abre o menu',
   prompts: {
     idle: 'Segure para lançar a linha', charging: 'Solte para lançar', flying: '', waiting: 'Clique para recolher',
     bite: 'FISGOU! Clique!', minigame: 'Segure para subir a barra · solte para descer', caught: '',

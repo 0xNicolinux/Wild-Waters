@@ -25,3 +25,9 @@ Anotado em 2026-12-13. Para corrigir depois que o jogo estiver jogável.
 - [ ] Nuvens escuras na lua nova.
 - [ ] Faltam sombra das nuvens no terreno e rastro de barco.
 - [ ] Desempenho em GPU real e ao redimensionar a janela não verificado.
+
+## Mapa (2026-12-13)
+- Sem controle por gamepad no mapa.
+- A seta do jogador pode cobrir o nome da região quando ele está perto do ponto do nome.
+- Acampamentos (etapa 3): no lugar de cabanas, procedurais, bem afastados uns dos outros.
+- Visto em capturas com ?at= (sem andar até lá): tela quase toda escura em 0,-945 às 9h (parece a câmera dentro das copas; não confirmado).
