@@ -7,9 +7,14 @@ Anotado em 2026-12-13. Para corrigir depois que o jogo estiver jogável.
 - [ ] A pesca não tem som.
 - [ ] Boia e linha ficam pequenas demais em arremesso longo.
 - [ ] Área escura de bordas retas no chão, aos pés do personagem, no ponto de início. Causa não investigada.
-- [ ] Testado na tela só a captura do lambari. Linha arrebentada, fuga e peixes noturnos só têm teste de lógica.
+- [ ] Testado na tela só a captura do lambari. Fuga, outras espécies e peixes noturnos só têm teste de lógica.
 - [ ] Sem suporte a gamepad.
 - [ ] Sem coleção ou registro dos peixes capturados.
+
+## Minigame (etapa 1)
+- [ ] Bolhas são bolinhas brancas simples; parecem pouco com espuma.
+- [ ] A dificuldade foi medida por robô; falta o ajuste pelo jogador.
+- [ ] Nível, baús e registro de capturas zeram ao recarregar (salvar é na etapa 3).
 
 ## Já conhecidas de antes
 - [ ] Homem sem barba mostra uma mancha escura de boca aberta.

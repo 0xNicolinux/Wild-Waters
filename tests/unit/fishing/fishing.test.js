@@ -1,6 +1,6 @@
 // Fishing loop rules (src/game/fishing.js). World is a fake: land for z < 5, a 2 m deep lake beyond.
 import { describe, it, expect } from 'vitest';
-import { Fishing, pickSpecies, rollFish } from '../../../src/game/fishing.js';
+import { Fishing, pickSpecies, qualityOf, rollFish } from '../../../src/game/fishing.js';
 import CFG from '../../../src/data/fishing.json';
 
 const world = { groundAt: (x, z) => (z > 5 ? -2 : 0.5), waterAt: () => 0 };
@@ -26,7 +26,8 @@ function hooked(f) {
   cast(f); until(f, 'waiting'); until(f, 'bite');
   f.update(DT, press, ctx);
 }
-const careful = (f) => (f.tension < 0.75 ? hold : none);
+/** holds while the fish is above where the bar is heading */
+const follow = (f) => (f.game && f.game.fish > f.game.bar + f.game.barSize / 2 + f.game.barVel * 0.25 ? hold : none);
 
 describe('casting', () => {
   it('flies out and floats on the water', () => {
@@ -44,6 +45,20 @@ describe('casting', () => {
     expect(far.bob.z).toBeGreaterThan(near.bob.z + 3);
   });
 
+  it('drops a weak cast close and caps a full one', () => {
+    const C = CFG.cast;
+    const land = (seconds, tipZ = 1) => {
+      const f = make(), c = { ...ctx, tip: { x: 0, y: 2, z: tipZ } };
+      // shallow lake starting right at the player, so short casts also land in water
+      f.world = { groundAt: () => -2, waterAt: () => 0 };
+      cast(f, seconds, c); until(f, 'waiting', () => none, c);
+      return f.bob.z;
+    };
+    expect(land(0)).toBeCloseTo(C.minDistance, 0);
+    expect(land(C.chargeTime)).toBeCloseTo(C.maxDistance, 0);
+    expect(land(C.chargeTime, -1)).toBeCloseTo(C.maxDistance, 0);   // rod tip behind the head
+  });
+
   it('is lost when it lands on the ground', () => {
     const f = make(), back = { ...ctx, yaw: Math.PI };
     cast(f, 0.9, back);
@@ -58,7 +73,7 @@ describe('bite and hook', () => {
     cast(f); until(f, 'waiting');
     expect(until(f, 'bite')).toContain('nibble');
     expect(f.update(DT, press, ctx)).toContain('hooked');
-    expect(f.state).toBe('fighting');
+    expect(f.state).toBe('minigame');
   });
 
   it('gets away when the window passes', () => {
@@ -75,36 +90,79 @@ describe('bite and hook', () => {
   });
 });
 
-describe('fight', () => {
-  it('lands the fish when the tension is managed', () => {
+describe('catch', () => {
+  it('lands the fish when the bar follows it', () => {
     const f = make();
     hooked(f);
-    expect(until(f, 'caught', careful)).toContain('caught');
+    expect(until(f, 'caught', follow)).toContain('caught');
     expect(f.fish.kg).toBeGreaterThan(0);
+    expect(f.fish.first).toBe(true);
+    expect(f.xp).toBeGreaterThan(0);
   });
 
-  it('lets a slack fish escape', () => {
-    const f = make();
+  it('loses the fish when the bar is left alone', () => {
+    const strong = { ...CFG, species: CFG.species.filter((s) => s.id === 'truta') };
+    const f = new Fishing(strong, world, () => 0.5);
     hooked(f);
     expect(until(f, 'idle')).toContain('escaped');
   });
 
-  it('snaps the line when a strong fish is forced', () => {
-    const strong = { ...CFG, species: CFG.species.filter((s) => s.id === 'lua') };
-    const f = new Fishing(strong, world, () => 0.5), night = { ...ctx, night: true };
-    cast(f, 0.9, night); until(f, 'waiting', () => none, night); until(f, 'bite', () => none, night);
-    f.update(DT, press, night);
-    expect(until(f, 'idle', () => hold, night)).toContain('snapped');
+  it('counts the first catch of a species only once', () => {
+    const f = make();
+    hooked(f); until(f, 'caught', follow);
+    for (let t = 0; t <= CFG.bite.cardDelay; t += DT) f.update(DT, none, ctx);
+    f.update(DT, press, ctx);
+    hooked(f); until(f, 'caught', follow);
+    expect(f.fish.first).toBe(false);
   });
 
   it('keeps the catch card open until a click after the delay', () => {
     const f = make();
-    hooked(f); until(f, 'caught', careful);
+    hooked(f); until(f, 'caught', follow);
     f.update(DT, press, ctx);
     expect(f.state).toBe('caught');
     for (let t = 0; t <= CFG.bite.cardDelay; t += DT) f.update(DT, none, ctx);
     f.update(DT, press, ctx);
     expect(f.state).toBe('idle');
+  });
+});
+
+describe('progression', () => {
+  it('rates quality by size, one tier better when perfect', () => {
+    const cuts = CFG.quality.cuts;
+    expect(qualityOf(0.1, false, cuts)).toBe(0);
+    expect(qualityOf(0.5, false, cuts)).toBe(1);
+    expect(qualityOf(0.9, false, cuts)).toBe(2);
+    expect(qualityOf(0.9, true, cuts)).toBe(3);
+  });
+
+  it('measures a longer shore distance further out', () => {
+    const f = make();
+    expect(f.shoreDistance(0, 30)).toBeGreaterThan(f.shoreDistance(0, 8));
+  });
+
+  it('levels up with experience and casts further', () => {
+    const near = make(), far = make();
+    far.xp = CFG.levels[9];
+    expect(far.level).toBe(10);
+    cast(near); cast(far);
+    until(near, 'waiting'); until(far, 'waiting');
+    expect(far.bob.z).toBeGreaterThan(near.bob.z);
+  });
+
+  it('bites sooner when the float lands in the bubbles', () => {
+    const wait = (bubbles) => {
+      const f = make();
+      cast(f); until(f, 'waiting');
+      const at = { x: f.bob.x, z: f.bob.z };
+      const g = make();
+      if (bubbles) { g.bubbles = at; g._bubbleT = 60; }
+      cast(g); until(g, 'waiting');
+      let n = 0;
+      while (g.state === 'waiting') { g.update(DT, none, ctx); n++; }
+      return n;
+    };
+    expect(wait(true)).toBeLessThan(wait(false));
   });
 });
 

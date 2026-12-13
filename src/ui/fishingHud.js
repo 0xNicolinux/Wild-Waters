@@ -1,4 +1,4 @@
-// Fishing HUD (pt-BR): prompts, cast power, line tension and the catch card. Reads the Fishing state; never changes it.
+// Fishing HUD (pt-BR): prompts, cast power, the catch minigame and the catch card. Reads the Fishing state; never changes it.
 
 const PROMPTS = {
   idle: 'Segure o botão esquerdo para lançar',
@@ -6,7 +6,7 @@ const PROMPTS = {
   flying: '',
   waiting: 'Aguarde a fisgada · clique para recolher',
   bite: 'FISGOU! Clique!',
-  fighting: 'Segure para recolher · solte quando o peixe puxar',
+  minigame: 'Segure para subir a barra · solte para descer',
   caught: '',
 };
 
@@ -28,17 +28,29 @@ const fishSvg = (s) => `<svg viewBox="0 0 200 100" width="240" height="120" aria
 
 const kg = (v) => (v < 1 ? `${Math.round(v * 1000)} g` : `${v.toFixed(2).replace('.', ',')} kg`);
 
+const chestSvg = `<svg viewBox="0 0 24 20" width="26" height="22" aria-hidden="true"><path d="M2 8Q2 2 12 2T22 8V18H2Z" fill="#8a5a2b" stroke="#3a2618" stroke-width="2"/><path d="M2 9H22" stroke="#e0b64a" stroke-width="3"/><rect x="10" y="8" width="4" height="5" fill="#f4d675"/></svg>`;
+const miniFish = `<svg viewBox="0 0 24 16" width="30" height="20" aria-hidden="true"><path d="M7 8L1 2V14Z M5 8Q12 -1 23 8Q12 17 5 8Z" fill="#e8823c" stroke="#3a2618" stroke-width="1.5"/><circle cx="18" cy="7" r="1.6" fill="#14110e"/></svg>`;
+const QUALITY_COLOR = ['#7a6a55', '#8c9aa8', '#c99a1c', '#8a46b8'];
+
 /**
  * @param {HTMLElement} root the #ui layer
+ * @param {string[]} qualities quality names, src/data/fishing.json
  * @returns {{update:(f:import('../game/fishing.js').Fishing, show:boolean)=>void}}
  */
-export function makeFishingHud(root) {
+export function makeFishingHud(root, qualities) {
   const box = el('fishing', root);
   const card = el('catch', root);
   const msg = el('fishing-msg', box);
   const prompt = el('fishing-prompt', box);
   const bar = el('bar', box), fill = el('fill', bar);
   const info = el('fishing-info', box);
+  const mini = el('minigame', root);
+  const track = el('track', mini), catchBar = el('catchbar', track), target = el('target', track), chest = el('chest', track);
+  const chestFill = el('fill', el('chest-meter', chest));
+  chest.insertAdjacentHTML('beforeend', chestSvg);
+  target.innerHTML = miniFish;
+  const meter = el('meter', mini), meterFill = el('fill', meter);
+  const pct = (v) => `${(v * 100).toFixed(2)}%`;
   let shown = null, last = '';
 
   return {
@@ -48,14 +60,21 @@ export function makeFishingHud(root) {
       msg.textContent = f.message;
       prompt.textContent = f.message ? '' : text;
       if (f.state !== last) { box.dataset.state = f.state; last = f.state; }
-      const fighting = f.state === 'fighting';
-      bar.hidden = !(fighting || f.state === 'charging');
-      if (!bar.hidden) {
-        const v = fighting ? f.tension : f.charge;
-        fill.style.width = `${Math.min(100, v * 100)}%`;
-        fill.style.background = !fighting ? 'var(--leaf)' : v > 0.82 || v < 0.15 ? '#b8321f' : v > 0.65 ? 'var(--accent)' : 'var(--leaf)';
+      bar.hidden = f.state !== 'charging';
+      if (!bar.hidden) fill.style.width = pct(f.charge);
+      info.textContent = f.state === 'idle' ? `Pesca nível ${f.level}${f.chests ? ` · baús guardados: ${f.chests}` : ''}` : '';
+
+      const g = f.state === 'minigame' ? f.game : null;
+      mini.hidden = !g;
+      if (g) {
+        catchBar.style.bottom = pct(g.bar); catchBar.style.height = pct(g.barSize);
+        catchBar.classList.toggle('on', g.covers(g.fish));
+        target.style.bottom = pct(g.fish);
+        chest.hidden = !g.chest;
+        if (g.chest) { chest.style.bottom = pct(g.chest.y); chestFill.style.width = pct(g.chest.fill); }
+        meterFill.style.height = pct(g.progress);
+        meterFill.style.background = g.progress < 0.25 ? '#b8321f' : g.progress < 0.6 ? 'var(--accent)' : 'var(--leaf)';
       }
-      info.textContent = fighting ? `Linha: ${f.distance.toFixed(1).replace('.', ',')} m${f.pulling ? ' · o peixe está puxando!' : ''}` : '';
 
       const fish = f.state === 'caught' ? f.fish : null;
       if (fish === shown) return;
@@ -63,8 +82,11 @@ export function makeFishingHud(root) {
       card.classList.toggle('open', !!fish);
       if (fish) {
         const s = fish.species;
+        const notes = [fish.perfect && 'Perfeito!', fish.first && 'Primeira pesca', fish.chest && 'Baú guardado', fish.levelUp && `Nível de pesca ${fish.levelUp}!`].filter(Boolean);
         card.innerHTML = `<small>${s.rarity}</small><h2>${s.name}</h2>${fishSvg(s)}
-          <p><b>${kg(fish.kg)}</b> · <b>${Math.round(fish.cm)} cm</b></p><span>Clique para continuar</span>`;
+          <p><b>${kg(fish.kg)}</b> · <b>${Math.round(fish.cm)} cm</b></p>
+          <p class="quality" style="color:${QUALITY_COLOR[fish.quality]}">★ ${qualities[fish.quality]}</p>
+          ${notes.map((n) => `<em>${n}</em>`).join('')}<span>Clique para continuar</span>`;
       }
     },
   };

@@ -1,6 +1,6 @@
 // Wild Waters entry.
 //  play (default): walk the fisher around the lake — WASD, Shift to run, mouse to look (click to capture).
-//    hold the left button to cast, click on the bite, hold/wheel to reel
+//    hold the left button to cast, click on the bite, hold/release to keep the bar on the fish
 //    ?at=x,z (start there)  ?body=f  ?move=x,z (scripted move wish, for screenshots)  ?look=yaw,pitch (initial camera, degrees)
 //  ?cam=x,y,z,tx,ty,tz : fixed debug camera.   ?char... : character viewer (see below).   &hour=16.5&pause
 //  sky/weather: &weather=clear|cloudy|rain|storm (held)  &aurora=0..1  &meteors=0..1  &moon=phase(rad, PI full)
@@ -108,7 +108,6 @@ async function boot() {
     tod.update(dt);
     for (const th of weather.thunder.splice(0)) audio.thunder(th.delay, th.dist);
     audio.setRain(weather.rain);
-    let wheel = 0, reelWheel = false;
     if (player) {
       const k = (a, b) => (input.down(...a) ? 1 : 0) - (input.down(...b) ? 1 : 0);
       const wish = move ? { x: move[0], z: move[1] } : { x: k(['KeyD', 'ArrowRight'], ['KeyA', 'ArrowLeft']), z: k(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']) };
@@ -119,11 +118,10 @@ async function boot() {
       fisher.root.position.copy(player.pos);
       fisher.root.rotation.y = player.yaw;
       G.uPlayer.value.copy(player.pos);
-      wheel = input.takeWheel(); reelWheel = fishing.state.state === 'fighting';
-      follow.update(dt, player, input.takeLook(), reelWheel ? 0 : wheel);
+      follow.update(dt, player, input.takeLook(), input.takeWheel());
     }
     if (fisher) { if (pose === 'test') testPose(fisher, G.uT.value); if (player) holdPose(fisher); fisher.update(dt); }
-    if (player) fishing.update(dt, input.takeButton(), reelWheel ? wheel : 0, player);
+    if (player) fishing.update(dt, input.takeButton(), player);
     if (splashAt && (splashT += dt) > 0.7) { splashT = 0; P.water.splash(splashAt[0], splashAt[1], 0.16, 0.35); }
     P.render(camera, { expo: tod.expo * (1 + 0.45 * G.uFlash.value) });
     frames++;
@@ -171,25 +169,29 @@ function makeFishingLoop(P, fisher, tod, weather) {
   };
   const state = new Fishing(FISHING, { groundAt: (x, z) => P.terrain.heightAt(x, z), waterAt });
   const tackle = makeTackle(P.scene);
-  const hud = makeFishingHud(document.getElementById('ui'));
+  const hud = makeFishingHud(document.getElementById('ui'), FISHING.quality.names);
   const hand = new THREE.Vector3();
   let elevation = 0.8;
-  const SPLASH = { splash: [0.16, 0.3], nibble: [0.05, 0.2], bite: [0.2, 0.35], run: [0.14, 0.4], caught: [0.2, 0.45], snapped: [0.1, 0.3] };
+  const SPLASH = { splash: [0.16, 0.3], nibble: [0.05, 0.2], bite: [0.2, 0.35], run: [0.12, 0.35], caught: [0.2, 0.45], escaped: [0.1, 0.3] };
+  let bubbleRing = 0;
 
   return {
     state,
-    update(dt, button, wheel, player) {
+    update(dt, button, player) {
       fisher.root.updateMatrixWorld(true);
       fisher.socket('hand_R').getWorldPosition(hand);
-      const goal = { charging: 0.8 + state.charge * 1.5, fighting: 0.75 + state.tension * 0.55, caught: 1.15, idle: 0.9 }[state.state] ?? 0.55;
+      const goal = { charging: 0.8 + state.charge * 1.5, minigame: state.reeling ? 1.2 : 0.8, caught: 1.15, idle: 0.9 }[state.state] ?? 0.55;
       elevation += (goal - elevation) * (1 - Math.exp(-12 * dt));
       const tip = tackle.holdRod(hand, player.yaw, elevation);
-      const events = state.update(dt, { ...button, wheel }, { tip, player: player.pos, yaw: player.yaw, night: tod.isNight, rain: weather.rain });
+      const events = state.update(dt, button, { tip, player: player.pos, yaw: player.yaw, night: tod.isNight, rain: weather.rain });
       for (const e of events) if (SPLASH[e]) P.water.splash(state.bob.x, state.bob.z, ...SPLASH[e]);
-      const out = ['flying', 'waiting', 'bite', 'fighting'].includes(state.state);
-      const slack = state.state === 'fighting' ? Math.max(0, 0.6 - state.tension) : state.state === 'waiting' ? 0.4 : 0.05;
+      const out = ['flying', 'waiting', 'bite', 'minigame'].includes(state.state);
+      const slack = state.state === 'minigame' ? (state.reeling ? 0.02 : 0.25) : state.state === 'waiting' ? 0.4 : 0.05;
       tackle.setLine(out ? state.bob : null, out ? slack : 0);
       tackle.showFish(state.state === 'caught' ? state.fish : null, player.yaw, G.uT.value);
+      const b = state.bubbles && { ...state.bubbles, y: waterAt(state.bubbles.x, state.bubbles.z) };
+      tackle.showBubbles(b, G.uT.value);
+      if (b && (bubbleRing += dt) > 0.6) { bubbleRing = 0; P.water.splash(b.x, b.z, 0.03, 0.2); }
       hud.update(state, true);
     },
   };

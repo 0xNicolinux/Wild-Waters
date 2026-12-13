@@ -1,17 +1,18 @@
-// The fishing loop (design/game-brief.md "First milestone"): charge and cast, wait, bite, hook, fight the
-// line tension, land the fish. Pure state + update, no rendering and no UI: the world is passed in and the
+// The fishing loop (design/game-brief.md stages): charge and cast, wait, bite, hook, play the catch minigame
+// (minigame.js), show the fish. Pure state + update, no rendering and no UI: the world is passed in and the
 // outcome comes back as events, so it can be tested.
 //
 //   idle     --press-->            charging
 //   charging --release-->          flying
 //   flying   --hits water-->       waiting     (hits land: idle)
 //   waiting  --after nibbles-->    bite        (press: reel in, idle)
-//   bite     --press in window-->  fighting    (too late: idle)
-//   fighting --landed-->           caught      (line snaps or goes slack: idle)
+//   bite     --press in window-->  minigame    (too late: idle)
+//   minigame --meter full-->       caught      (meter empty: idle)
 //   caught   --press-->            idle
+import { Minigame } from './minigame.js';
 
 /** every state the loop can be in */
-export const STATES = ['idle', 'charging', 'flying', 'waiting', 'bite', 'fighting', 'caught'];
+export const STATES = ['idle', 'charging', 'flying', 'waiting', 'bite', 'minigame', 'caught'];
 
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -28,10 +29,18 @@ export function pickSpecies(species, night, rand) {
   return out[out.length - 1];
 }
 
-/** A fish of a species: size is skewed to the small end, length follows weight. */
-export function rollFish(s, rand) {
-  const t = rand() * rand();
-  return { species: s, kg: lerp(s.kg[0], s.kg[1], t), cm: lerp(s.cm[0], s.cm[1], Math.cbrt(t)) };
+/**
+ * A fish of a species: size is skewed to the small end, length follows weight.
+ * @param {number} [bonus] 0..1 added to the size factor (far from the shore, high level)
+ */
+export function rollFish(s, rand, bonus = 0) {
+  const t = Math.min(1, rand() * rand() + bonus);
+  return { species: s, size: t, kg: lerp(s.kg[0], s.kg[1], t), cm: lerp(s.cm[0], s.cm[1], Math.cbrt(t)) };
+}
+
+/** 0 normal, 1 silver, 2 gold, 3 iridium: from the size factor; a perfect catch is one tier better */
+export function qualityOf(size, perfect, cuts) {
+  return cuts.filter((c) => size >= c).length + (perfect ? 1 : 0);
 }
 
 export class Fishing {
@@ -43,7 +52,9 @@ export class Fishing {
   constructor(cfg, world, rand = Math.random) {
     this.cfg = cfg; this.world = world; this.rand = rand;
     this.state = 'idle';
-    this.charge = 0; this.tension = 0; this.distance = 0; this.sink = 0; this.pulling = false;
+    this.charge = 0; this.distance = 0; this.sink = 0; this.reeling = false; this.game = null;
+    this.xp = 0; this.chests = 0; this.caughtIds = new Set();     // kept until the page reloads (saving comes later)
+    this.bubbles = null; this._bubbleT = cfg.bubbles.gap[0];
     this.bob = { x: 0, y: 0, z: 0 };
     this.fish = null; this.message = ''; this._msgT = 0; this._t = 0;
     this._vel = { x: 0, y: 0, z: 0 };
@@ -52,6 +63,20 @@ export class Fishing {
   /** true while the player must stand still */
   get busy() { return this.state !== 'idle'; }
 
+  /** fishing level, 0..10 */
+  get level() { return this.cfg.levels.filter((x) => this.xp >= x).length; }
+
+  /** metres from (x,z) to the nearest dry ground, capped */
+  shoreDistance(x, z) {
+    const max = this.cfg.quality.farShore;
+    for (let r = 1; r < max; r++) {
+      for (let a = 0; a < 12; a++) {
+        if (this.depthAt(x + Math.sin((a * Math.PI) / 6) * r, z + Math.cos((a * Math.PI) / 6) * r) <= 0) return r;
+      }
+    }
+    return max;
+  }
+
   /** water depth at (x,z), positive under the lake surface */
   depthAt(x, z) { return -this.world.groundAt(x, z); }
 
@@ -59,12 +84,13 @@ export class Fishing {
    * @param {number} dt seconds
    * @param {{pressed:boolean, held:boolean, released:boolean, wheel:number}} input primary button and wheel (negative = reel)
    * @param {{tip:{x,y,z}, player:{x,z}, yaw:number, night:boolean, rain:number}} ctx
-   * @returns {string[]} events: cast, splash, ground, reeled, nibble, bite, hooked, missed, run, snapped, escaped, caught
+   * @returns {string[]} events: cast, splash, ground, reeled, nibble, bite, hooked, missed, run, chest, escaped, caught
    */
   update(dt, input, ctx) {
     const ev = [];
     if (this._msgT > 0 && (this._msgT -= dt) <= 0) this.message = '';
     this.sink *= Math.exp(-7 * dt);
+    this._bubble(dt, ctx);
     switch (this.state) {
       case 'idle':
         if (input.pressed) { this.state = 'charging'; this.charge = 0; this._t = 0; this.message = ''; }
@@ -84,7 +110,7 @@ export class Fishing {
         if (input.pressed) { this._hook(ctx); ev.push('hooked'); }
         else if (this._t <= 0) { this._end('O peixe levou a isca e foi embora.'); ev.push('missed'); }
         break;
-      case 'fighting': this._fight(dt, input, ctx, ev); break;
+      case 'minigame': this._play(dt, input, ctx, ev); break;
       case 'caught':
         this._t -= dt;                     // a short delay so a late reeling click does not skip the card
         if (input.pressed && this._t <= 0) { this.state = 'idle'; this.fish = null; }
@@ -96,16 +122,32 @@ export class Fishing {
   _range([a, b]) { return lerp(a, b, this.rand()); }
 
   _end(message) {
-    this.state = 'idle'; this.fish = null; this.tension = 0; this.sink = 0;
+    this.state = 'idle'; this.fish = null; this.game = null; this.sink = 0;
     this.message = message; this._msgT = this.cfg.bite.messageTime;
   }
 
   _cast(ctx) {
-    const c = this.cfg.cast, v = lerp(c.minSpeed, c.maxSpeed, this.charge);
+    // the charge picks where the float lands (metres from the player); solve the arc's speed to get there
+    const c = this.cfg.cast, d = lerp(c.minDistance, c.maxDistance + c.distancePerLevel * this.level, this.charge);
+    const along = (ctx.tip.x - ctx.player.x) * Math.sin(ctx.yaw) + (ctx.tip.z - ctx.player.z) * Math.cos(ctx.yaw);
+    const r = Math.max(1, d - along);                 // the rod tip may be ahead of or behind the player
+    const height = Math.max(0, ctx.tip.y - this.world.waterAt(ctx.player.x, ctx.player.z));
+    const v = Math.sqrt((c.gravity * r * r) / (2 * Math.cos(c.angle) ** 2 * (height + r * Math.tan(c.angle))));
     const h = Math.cos(c.angle) * v;
     Object.assign(this.bob, { x: ctx.tip.x, y: ctx.tip.y, z: ctx.tip.z });
     this._vel = { x: Math.sin(ctx.yaw) * h, y: Math.sin(c.angle) * v, z: Math.cos(ctx.yaw) * h };
     this.state = 'flying';
+  }
+
+  /** now and then a patch of bubbles shows up in front of the player: fish bite much faster there */
+  _bubble(dt, ctx) {
+    const B = this.cfg.bubbles;
+    if ((this._bubbleT -= dt) > 0) return;
+    if (this.bubbles) { this.bubbles = null; this._bubbleT = this._range(B.gap); return; }
+    const a = ctx.yaw + (this.rand() * 2 - 1) * B.spread, r = this._range(B.distance);
+    const x = ctx.player.x + Math.sin(a) * r, z = ctx.player.z + Math.cos(a) * r;
+    if (this.depthAt(x, z) > B.minDepth) { this.bubbles = { x, z }; this._bubbleT = B.life; }
+    else this._bubbleT = 1;                        // land there: try again soon
   }
 
   _fly(dt, ev) {
@@ -117,7 +159,9 @@ export class Fishing {
       if (b.y <= w) {
         b.y = w;
         this.state = 'waiting';
-        this._t = this._range(this.cfg.bite.wait);
+        const B = this.cfg.bite;
+        this._t = Math.max(B.minWait, this._range(B.wait) - B.waitPerLevel * this.level);
+        if (this.bubbles && Math.hypot(b.x - this.bubbles.x, b.z - this.bubbles.z) <= this.cfg.bubbles.radius) this._t /= this.cfg.bubbles.speedup;
         this._nibbles = Math.round(this._range(this.cfg.bite.nibbles));
         ev.push('splash');
       }
@@ -137,58 +181,48 @@ export class Fishing {
       this._nibbles--; this._t = this._range(B.nibbleGap);
       this.sink = B.nibbleSink; ev.push('nibble');
     } else {
-      this.fish = rollFish(pickSpecies(this.cfg.species, ctx.night, this.rand), this.rand);
+      const Q = this.cfg.quality;
+      const bonus = (Q.shoreBonus * this.shoreDistance(this.bob.x, this.bob.z)) / Q.farShore + Q.levelBonus * this.level;
+      this.fish = rollFish(pickSpecies(this.cfg.species, ctx.night, this.rand), this.rand, bonus);
       this.state = 'bite'; this._t = B.window; ev.push('bite');
     }
   }
 
   _hook(ctx) {
-    const F = this.cfg.fight;
     const dx = this.bob.x - ctx.player.x, dz = this.bob.z - ctx.player.z;
-    this.state = 'fighting';
-    this.distance = Math.hypot(dx, dz); this._angle = Math.atan2(dx, dz);
-    this.tension = F.startTension; this.stamina = 1;
-    this.pulling = true; this._t = this._range(F.pull);
-    this._over = 0; this._slack = 0; this._pulse = 0; this._time = 0;
+    this.state = 'minigame';
+    this.distance = Math.hypot(dx, dz); this._angle = Math.atan2(dx, dz); this._from = this.distance;
+    this.game = new Minigame(this.cfg.minigame, this.fish.species, this.level, this.rand);
   }
 
-  _fight(dt, input, ctx, ev) {
-    const F = this.cfg.fight, s = this.fish.species;
-    this._time += dt;
-    if (input.wheel < 0) this._pulse = F.wheelPulse;
-    const reeling = input.held || this._pulse > 0;
-    this._pulse -= dt;
-    if ((this._t -= dt) <= 0) {
-      this.pulling = !this.pulling;
-      // a tired fish runs shorter and rests longer
-      this._t = this._range(this.pulling ? F.pull : F.rest) * (this.pulling ? 0.5 + 0.5 * this.stamina : 1.5 - 0.5 * this.stamina);
-      if (this.pulling) ev.push('run');
-    }
-    const power = s.strength * (0.55 + 0.45 * this.stamina);
-    let goal;
-    if (reeling) goal = this.pulling ? F.reelPullBase + F.reelPullPower * power : F.reelRest;
-    else goal = this.pulling ? F.slipPullBase + F.slipPullPower * power : 0;
-    this.tension += (goal - this.tension) * (1 - Math.exp(-F.tensionRate * dt));
-    if (this.pulling) this.stamina = Math.max(0, this.stamina - F.staminaDrain * dt * (reeling ? 1.5 : 1));
+  _play(dt, input, ctx, ev) {
+    const g = this.game;
+    this.reeling = input.held;
+    ev.push(...g.update(dt, input.held));
+    // the float comes in as the meter fills, but never leaves the water
+    const t = Math.max(0, (g.progress - this.cfg.minigame.startProgress) / (1 - this.cfg.minigame.startProgress));
+    const d = lerp(this._from, Math.min(this._from, this.cfg.minigame.landDistance), t);
+    const a = this._angle + Math.sin(g.time * 1.9) * 0.1;
+    const x = ctx.player.x + Math.sin(a) * d, z = ctx.player.z + Math.cos(a) * d;
+    if (this.depthAt(x, z) > this.cfg.cast.minDepth) { this.distance = d; this.bob.x = x; this.bob.z = z; }
+    this.bob.y = this.world.waterAt(this.bob.x, this.bob.z) - 0.04 - Math.min(0.08, Math.abs(g.fishVel) * 0.2);
 
-    let step = reeling ? -F.reelSpeed * (this.pulling ? 1 - 0.7 * power : 1) : 0;
-    if (this.pulling) step += F.runSpeed * power * (reeling ? 0.4 : 1);
-    const a = this._angle + (this.pulling ? Math.sin(this._time * 1.9) * 0.14 : 0);
-    let d = Math.min(F.maxLine, Math.max(0, this.distance + step * dt));
-    const at = (r) => ({ x: ctx.player.x + Math.sin(a) * r, z: ctx.player.z + Math.cos(a) * r });
-    let p = at(d);
-    // a running fish cannot climb out of the lake
-    if (step > 0 && this.depthAt(p.x, p.z) <= F.shoreDepth) { d = this.distance; p = at(d); }
-    this.distance = d;
-    this.bob.x = p.x; this.bob.z = p.z;
-    this.bob.y = this.world.waterAt(p.x, p.z) - (this.pulling ? 0.09 : 0.03);
+    if (g.result === 'escaped') { this._end('O peixe escapou.'); ev.push('escaped'); }
+    else if (g.result === 'caught') { this._land(); ev.push('caught'); }
+  }
 
-    this._over = this.tension >= F.snapAt ? this._over + dt : 0;
-    this._slack = this.tension <= F.slackAt ? this._slack + dt : 0;
-    if (this._over >= F.snapTime) { this._end('A linha arrebentou!'); ev.push('snapped'); }
-    else if (this._slack >= F.slackTime) { this._end('Linha frouxa: o peixe escapou.'); ev.push('escaped'); }
-    else if (d <= F.landDistance || (reeling && this.depthAt(p.x, p.z) <= F.shoreDepth)) {
-      this.state = 'caught'; this.tension = 0; this._t = this.cfg.bite.cardDelay; ev.push('caught');
-    }
+  _land() {
+    const f = this.fish, s = f.species, g = this.game, X = this.cfg.xp, before = this.level;
+    f.perfect = g.perfect;
+    f.quality = qualityOf(f.size, g.perfect, this.cfg.quality.cuts);
+    f.first = !this.caughtIds.has(s.id);
+    this.caughtIds.add(s.id);
+    f.chest = g.gotChest;
+    if (f.chest) this.chests++;
+    // XP uses the size tier alone; the perfect bonus is its own multiplier
+    const tier = qualityOf(f.size, false, this.cfg.quality.cuts);
+    this.xp += Math.round(((tier + 1) * X.perTier + s.difficulty / X.difficultyDivisor) * (g.perfect ? X.perfect : 1));
+    f.levelUp = this.level > before ? this.level : 0;
+    this.state = 'caught'; this.game = null; this._t = this.cfg.bite.cardDelay;
   }
 }

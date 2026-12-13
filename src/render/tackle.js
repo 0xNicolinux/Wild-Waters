@@ -87,6 +87,12 @@ export function makeTackle(scene) {
   for (const z of [-0.065, 0.065]) mesh(new THREE.SphereGeometry(0.024, 8, 6).translate(0.34, 0.035, z), eye, fish);
   scene.add(fish);
 
+  const bubbles = new THREE.Group();
+  const foam = material('#e8f6f2', 0.9);
+  const ball = new THREE.SphereGeometry(1, 8, 6);
+  for (let i = 0; i < 9; i++) mesh(ball, foam, bubbles);
+  scene.add(bubbles);
+
   const tip = new THREE.Vector3(), dir = new THREE.Vector3(), end = new THREE.Vector3();
 
   return {
@@ -118,6 +124,20 @@ export function makeTackle(scene) {
         a.setXYZ(i, THREE.MathUtils.lerp(tip.x, end.x, t), THREE.MathUtils.lerp(tip.y, end.y, t) - slack * 4 * t * (1 - t), THREE.MathUtils.lerp(tip.z, end.z, t));
       }
       a.needsUpdate = true;
+    },
+    /**
+     * The patch of bubbles where fish bite faster.
+     * @param {{x,y,z}|null} at water surface point, or null to hide
+     */
+    showBubbles(at, t) {
+      bubbles.visible = !!at;
+      if (!at) return;
+      bubbles.position.set(at.x, at.y, at.z);
+      bubbles.children.forEach((b, i) => {
+        const life = (t * (0.7 + (i % 3) * 0.25) + i * 0.37) % 1, a = i * 2.4, r = 0.12 + (i % 4) * 0.14;
+        b.position.set(Math.cos(a) * r, life * 0.12, Math.sin(a) * r);
+        b.scale.setScalar(0.03 + 0.05 * Math.sin(life * Math.PI));
+      });
     },
     /** show the caught fish under the rod tip, or hide it with null */
     showFish(caught, yaw, t) {
