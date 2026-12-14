@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
-import { makePaintedMaterial } from './painted.js';
+import { makePaintedMaterial, makeTexturedPaint } from './painted.js';
 
 /** Tuning (spring stiffness / damping / response to head acceleration, blink timing). */
 export const FISHERMAN_TUNING = {
@@ -19,8 +19,46 @@ const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.
  * @returns {Promise<Fisherman>}
  */
 export async function loadFisherman(body = 'm') {
-  const gltf = await new GLTFLoader().loadAsync(`/assets/fisher_${body}.glb`);
+  const gltf = await new GLTFLoader().loadAsync(FISHER_MODELS[body] ?? FISHER_MODELS.m);
   return new Fisherman(gltf.scene, body, gltf.userData?.hidden ?? gltf.parser.json.extras?.hidden ?? []);
+}
+
+/** The model of each body: fisher3_* are the textured Blender + MPFB2 builds (tools/character/blender). */
+export const FISHER_MODELS = { m: '/assets/fisher3_m.glb', f: '/assets/fisher3_f.glb' };
+
+/**
+ * Textured pieces are recognised by their material name (set in tools/character/blender/fisher_mpfb.py):
+ * how each is painted and which modular part it belongs to.
+ */
+const PIECES = [
+  [/^skin/, 'skin', 'body'], [/eyebrow|eyelash/, 'card', 'face'], [/high-poly|low-poly|eye/, 'eye', 'face'],
+  [/teeth|tongue/, 'mouth', 'face'], [/short|ponytail|bob|braid|long|hair/, 'hair', 'hair'],
+  [/shoes|boot/, 'rubber', 'feet'], [/hat|fedora|cap/, 'cloth', 'hat'], [/vest/, 'cloth', 'torso'],
+  [/suit|shirt|pants/, 'cloth', 'torso'],
+];
+
+/**
+ * Give every bone an identity rest rotation (keeping where it is), as the clips and hand-made poses expect:
+ * they were written for a skeleton whose bones are not turned at rest. The bind inverses are rebuilt so the
+ * mesh does not move.
+ * @param {THREE.Skeleton} skeleton
+ */
+export function zeroRestRotations(skeleton) {
+  const root = skeleton.bones[0].parent;
+  root?.updateWorldMatrix(true, true);
+  const world = new Map(skeleton.bones.map((b) => [b, new THREE.Vector3().setFromMatrixPosition(b.matrixWorld)]));
+  const all = [];
+  skeleton.bones[0].traverse((o) => { if (o.isBone) all.push(o); });
+  for (const b of all) if (!world.has(b)) world.set(b, new THREE.Vector3().setFromMatrixPosition(b.matrixWorld));
+  const rootInv = root ? new THREE.Matrix4().copy(root.matrixWorld).invert() : new THREE.Matrix4();
+  for (const b of all) {
+    const p = world.get(b).clone().applyMatrix4(rootInv);
+    const pp = b.parent?.isBone ? world.get(b.parent).clone().applyMatrix4(rootInv) : new THREE.Vector3();
+    b.quaternion.identity(); b.scale.set(1, 1, 1);
+    b.position.copy(p.sub(pp));
+  }
+  root?.updateWorldMatrix(true, true);
+  skeleton.calculateInverses();
 }
 
 export class Fisherman {
@@ -38,12 +76,29 @@ export class Fisherman {
     this.meshes = [];
     root.traverse((o) => {
       if (!o.isSkinnedMesh) return;
-      o.material = this.paint.material;
-      o.userData.shadow = this.paint.depth;
+      if (!o.geometry.attributes._aux && o.material?.map) {            // textured build
+        const name = o.material.name ?? '';
+        const [, kind, part] = PIECES.find(([re]) => re.test(name)) ?? [null, 'cloth', 'torso'];
+        const tp = makeTexturedPaint(o.material.map, kind);
+        o.material = tp.material;
+        o.userData.shadow = tp.depth;
+        o.userData.part = part;
+        o.userData.textured = true;
+        o.name = name;
+      } else {
+        o.material = this.paint.material;
+        o.userData.shadow = this.paint.depth;
+      }
       o.frustumCulled = false;
       this.meshes.push(o);
     });
     this.skeleton = this.meshes[0].skeleton;
+    this.textured = this.meshes.some((m) => m.userData.textured);
+    if (this.textured) {
+      zeroRestRotations(this.skeleton);
+      // each mesh may hold its own Skeleton over the same bones: all of them need the new inverses
+      for (const m of this.meshes) if (m.skeleton !== this.skeleton) m.skeleton.calculateInverses();
+    }
     this.bone = Object.fromEntries(this.skeleton.bones.map((b) => [b.name, b]));
     for (const p of hidden) this.setPart(p, false);
     this.mixer = new THREE.AnimationMixer(root);
@@ -63,6 +118,18 @@ export class Fisherman {
   setPart(part, visible) {
     for (const m of this.meshes) if (m.userData.part === part) m.visible = visible;
     this.paint.setCover(part, visible);
+  }
+
+  /**
+   * Debug view: draw only these pieces (mesh names from tools/character/fisherman.py, e.g. 'head', 'vest').
+   * A covering part counts as shown only if one of its pieces is, so what lies under a hidden one is drawn.
+   * @param {string[]} names
+   */
+  isolate(names) {
+    for (const m of this.meshes) m.visible = names.includes(m.name);
+    for (const part of ['hat', 'hair', 'beard', 'torso', 'legs', 'feet']) {
+      this.paint.setCover(part, this.meshes.some((m) => m.visible && m.userData.part === part));
+    }
   }
 
   /** Re-tint a palette slot (see painted.js SLOTS) or 'lining'/'stripe', any CSS colour. */

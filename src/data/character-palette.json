@@ -1,13 +1,16 @@
 {
-  "_doc": "Character palette slots (ids written into the GLB by tools/character) and default sRGB colours. Shared by the build (Mixamo OBJ colours) and src/character/painted.js.",
-  "slots": { "skin": 0, "eye": 1, "mouth": 2, "hair": 3, "beanie": 4, "jacket": 5, "cuff": 6, "collar": 7, "shirt": 8,
-             "pants": 9, "belt": 10, "buckle": 11, "boots": 12, "sole": 13 },
+  "_doc": "Character palette slots (ids written into the GLB by tools/character/fisherman.py SLOTS) and default sRGB colours. Shared by the build (Mixamo OBJ colours) and src/character/painted.js. lining: inside of the vest; stripe: the dark lines of the flannel plaid; check: its thin light lines.",
+  "slots": { "skin": 0, "eye": 1, "mouth": 2, "hair": 3, "hat": 4, "vest": 5, "cuff": 6, "collar": 7, "shirt": 8,
+             "pants": 9, "belt": 10, "buckle": 11, "boots": 12, "sole": 13, "sclera": 14, "iris": 15, "patch": 16,
+             "pocket": 17, "hatband": 18, "button": 19 },
   "bodies": {
-    "m": { "skin": "#e8a27a", "eye": "#15110f", "mouth": "#1e0a08", "hair": "#b0532a", "beanie": "#3f5560", "jacket": "#e0a51c",
-           "cuff": "#2f8f86", "collar": "#d9d2c2", "shirt": "#d8dde0", "pants": "#3a4048", "belt": "#2a1c14", "buckle": "#d6a23a",
-           "boots": "#e7b31d", "sole": "#3b2f28", "lining": "#8c2a22", "stripe": "#2d4a66" },
-    "f": { "skin": "#f0b38e", "eye": "#15110f", "mouth": "#3a0f0c", "hair": "#2b1a12", "beanie": "#b8463a", "jacket": "#2f6f8f",
-           "cuff": "#e0a51c", "collar": "#e8e2d4", "shirt": "#eef0ee", "pants": "#3b4a3a", "belt": "#3a2418", "buckle": "#c9cdd2",
-           "boots": "#c43c2c", "sole": "#2a2420", "lining": "#e0a51c", "stripe": "#b8463a" }
+    "m": { "skin": "#dc9a74", "eye": "#0e0b09", "mouth": "#3a1210", "hair": "#6a4126", "hat": "#9c8a5c", "vest": "#6d7443",
+           "cuff": "#b5402c", "collar": "#b5402c", "shirt": "#b5402c", "pants": "#8b7554", "belt": "#33241a", "buckle": "#c9a24a",
+           "boots": "#2f4d3c", "sole": "#1e1916", "sclera": "#efebe3", "iris": "#4c6f8c", "patch": "#6b5a3c", "pocket": "#646b3c",
+           "hatband": "#463526", "button": "#e9e2cf", "lining": "#3a3d26", "stripe": "#24242e", "check": "#e6cf9a" },
+    "f": { "skin": "#eeb08b", "eye": "#0e0b09", "mouth": "#4a1512", "hair": "#7a3a1f", "hat": "#2f6f8f", "vest": "#c4ae82",
+           "cuff": "#3a6f94", "collar": "#3a6f94", "shirt": "#3a6f94", "pants": "#41503d", "belt": "#3a2418", "buckle": "#c9cdd2",
+           "boots": "#d9a21f", "sole": "#2a2420", "sclera": "#f1ede6", "iris": "#5f7f3a", "patch": "#33402f", "pocket": "#b39d72",
+           "hatband": "#e7e2d6", "button": "#f1ede4", "lining": "#8a3a2a", "stripe": "#1c2433", "check": "#e9e4d2" }
   }
 }

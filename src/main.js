@@ -152,7 +152,9 @@ async function boot() {
     fisher = await loadFisherman(qs.get('body') ?? 'm');
     for (const p of (qs.get('hide') ?? '').split(',').filter(Boolean)) fisher.setPart(p, false);
     for (const p of (qs.get('show') ?? '').split(',').filter(Boolean)) fisher.setPart(p, true);
-    const y = P.terrain.heightAt(s.x, s.z);
+    // ?only=head,hands : just these pieces; ?float=150 : lifted into the sky, a plain backdrop (judging one piece)
+    if (qs.get('only')) fisher.isolate(qs.get('only').split(','));
+    const y = P.terrain.heightAt(s.x, s.z) + Number(qs.get('float') ?? 0);
     fisher.root.position.set(s.x, y, s.z);
     fisher.root.rotation.y = Number(qs.get('char') || 0) * Math.PI / 180;
     P.scene.add(fisher.root);
@@ -509,7 +511,7 @@ async function boot() {
       audio.loop(v.def.engine, ride?.v === v ? sound.level : 0, { rate: sound.rate, fx: true });
     }
     // the rod and what is on it
-    const VOICE = { cast: 'cast', splash: 'plop', ground: 'step', reeled: 'plop', nibble: 'plop', bite: 'bite', hooked: 'hooked', run: 'wade', caught: 'caught', escaped: 'escaped', missed: 'escaped', chest: 'coin' };
+    const VOICE = { cast: 'cast', splash: 'plop', ground: 'step', reeled: 'plop', nibble: 'plop', bite: 'bite', hooked: 'hooked', run: 'wade', caught: 'caught', escaped: 'escaped', missed: 'escaped', chest: 'coin', chestShow: 'plop', chestLost: 'escaped' };
     for (const e of fishing.events.splice(0)) if (VOICE[e]) audio.play(VOICE[e]);
     heard.reel -= dt;
     // the reel clicks faster the nearer the fish is to the bank
