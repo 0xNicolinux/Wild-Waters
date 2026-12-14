@@ -31,6 +31,17 @@ const howto = () => `<h2>${STR.howto}</h2><div class="howto">${STR.howtoGroups.m
   `<section><h3>${name}</h3><dl>${rows.map(([k, what]) => `<dt>${k}</dt><dd>${what}</dd>`).join('')}</dl></section>`).join('')}</div><p><small>${STR.padNote}</small></p>`;
 
 /**
+ * Enters or leaves full screen. Never throws: a refusal, or a browser without the API (iPhone Safari), changes nothing.
+ * @param {Document} doc
+ * @returns {Promise<void>}
+ */
+export function toggleFullscreen(doc) {
+  // called at once, inside the click, so the browser still counts it as the player's gesture
+  const asked = doc.fullscreenElement ? doc.exitFullscreen?.() : doc.documentElement.requestFullscreen?.();
+  return Promise.resolve(asked).then(() => {}, () => {});
+}
+
+/**
  * @param {HTMLElement} root
  * @param {{version:string, settings:object, onPlay:()=>void, onSetting:(id:string,v:number|string)=>void,
  *   hasSave:()=>boolean, onNewGame:()=>void, diary:()=>object[]}} opts diary: one entry per species
@@ -98,7 +109,7 @@ export function makeMenu(root, { version, settings, onPlay, onSetting, hasSave, 
     const a = b.dataset.action;
     if (b.dataset.setting) cycle(b);
     else if (b.dataset.tab) tab(b.dataset.tab);
-    else if (a === 'fullscreen') Promise.resolve(document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+    else if (a === 'fullscreen') toggleFullscreen(document);
     else if (a === 'erase') onNewGame();
     else if (a === 'play') play();
     else if (a === 'back') back();

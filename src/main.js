@@ -193,6 +193,8 @@ async function boot() {
   let boat = null, boatView = null, rower = null, schools = null, schoolsView = null, flora = null, fauna = null, faunaView = null, hooked = null;
   let hands = null, hotbar = null, worldItems = null, handsNow = { action: null, searching: null, event: null };
   let intro = null, redraw = false;
+  // a new size (full screen on or off) clears the canvas: behind a menu the frozen frame must be drawn again
+  addEventListener('resize', () => { redraw = true; });
   const ui = document.getElementById('ui');
   await loadStep(2);
   if (!qs.has('cam') && !qs.has('char')) {
