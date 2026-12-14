@@ -4,13 +4,9 @@ import { pose, JOINTS } from '../../../src/character/poses.js';
 import { rodPose } from '../../../src/character/rodPose.js';
 import { holdAt } from '../../../src/character/ik.js';
 import { fist } from '../../../src/character/grip.js';
-import { sample } from '../../../src/character/mocap.js';
 import CFG from '../../../src/data/animation.json';
 import ROD from '../../../src/data/rodPose.json';
-import MOCAP from '../../../src/data/mocap.json';
 
-const clip = (name, phase) => sample(MOCAP, name, phase, 1, { rot: {}, hips: [0, 0] });
-const forward = (q) => new THREE.Vector3(0, -1, 0).applyQuaternion(q).z;   // how far a hanging thigh points ahead
 const fish = (s) => rodPose(ROD, { t: 0, state: 'waiting', charge: 0, since: 1, cast: 9, reeling: false, ...s });
 
 describe('fisher poses', () => {
@@ -39,26 +35,6 @@ describe('fishing motion', () => {
     const at = new THREE.Vector3(-0.1, 0.95, 0.36);
     holdAt({ arm, fore, hand, socket }, at, new THREE.Vector3(0, 0.6, 0.8), new THREE.Vector3(-0.75, -0.6, -0.25), new THREE.Vector3(1, 0, 0), -1);
     expect(socket.getWorldPosition(new THREE.Vector3()).distanceTo(at)).toBeLessThan(0.03);
-  });
-});
-
-describe('captured motion', () => {
-  it('has whole frames of unit rotations in every clip', () => {
-    for (const name of Object.keys(MOCAP.clips)) {
-      expect(MOCAP.clips[name].rot.length % (MOCAP.bones.length * 4)).toBe(0);
-      for (const q of Object.values(clip(name, 0.37).rot)) expect(q.length()).toBeCloseTo(1, 2);
-    }
-  });
-  it('walks with the legs going opposite ways', () => {
-    let apart = 0;
-    for (let p = 0; p < 1; p += 0.05) {
-      const { rot } = clip('walk', p);
-      apart = Math.max(apart, Math.abs(forward(rot.LeftUpLeg) - forward(rot.RightUpLeg)));
-    }
-    expect(apart).toBeGreaterThan(0.5);
-  });
-  it('covers more ground per stride running than walking', () => {
-    expect(MOCAP.clips.run.stride).toBeGreaterThan(MOCAP.clips.walk.stride);
   });
 });
 

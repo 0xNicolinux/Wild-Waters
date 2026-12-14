@@ -167,6 +167,18 @@ async function boot() {
       camera.lookAt(s.x, y + Number(qs.get('lookh') ?? 0.95), s.z);
     }
     window.__fisher = fisher;
+    // ?gait=speed[,swim] : the fisher walks / runs on the spot at this speed (m/s), for judging the motion
+    if (qs.has('gait')) {
+      const [speed, swim] = qs.get('gait').split(',').map(Number), anim = new Animator(fisher, ANIMATION);
+      const g = y;
+      let last = performance.now();
+      const step = (now) => {
+        const dt = Math.min(0.05, (now - last) / 1000); last = now;
+        anim.update(dt, { speed, walkSpeed: PLAYER.walkSpeed, runSpeed: PLAYER.runSpeed, state: 'idle', camp: qs.get('camp') ?? 'free', yaw: fisher.root.rotation.y, swim: !!swim, ground: () => g });
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
     // ?anim=idle plays public/assets/anim/<body>/idle.fbx, or anim/idle.fbx (see docs/mixamo-guide.md)
     if (qs.get('anim')) {
       const n = qs.get('anim');
@@ -467,7 +479,7 @@ async function boot() {
     menu.pause = pause;
     if (['nomenu', 'at', 'move', 'look'].some((k) => qs.has(k))) start();
     else {
-      intro = new PierIntro(fisher, { pier: LANDMARKS.pier, cfg: MENU.title, armSpread: ANIMATION.armSpread });
+      intro = new PierIntro(fisher, { pier: LANDMARKS.pier, cfg: MENU.title, motion: ANIMATION.motion });
       player.pos.copy(intro.seat);
       ui.hidden = true; menu.open(false);
     }

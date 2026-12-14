@@ -1,22 +1,27 @@
 // The opening on the village pier: the fisher sits on the end with the legs over the water while the title menu
 // is up; on play they swing the legs back onto the deck, get up through one knee, and the camera comes round to
-// its place behind them. Sitting is written here; the kneel and the standing are captured motion (mocap.js).
+// its place behind them. Sitting is written here; the kneel and the standing come from character/motion.js.
 import * as THREE from 'three';
-import MOCAP from '../data/mocap.json';
-import { sample } from './mocap.js';
+import { idlePose, kneelPose, measure } from './motion.js';
 import { reach } from './ik.js';
 
 const V = () => new THREE.Vector3();
-const _e = new THREE.Euler(), _q = new THREE.Quaternion(), _z = new THREE.Vector3(0, 0, 1);
+const _e = new THREE.Euler(), _q = new THREE.Quaternion();
+/** a motion.js pose with its euler angles as quaternions */
+const quats = (p) => ({ rot: Object.fromEntries(Object.entries(p.rot).map(([n, r]) => [n, new THREE.Quaternion().setFromEuler(new THREE.Euler(...r))])), hips: [...p.hips] });
 const smooth = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 
 export class PierIntro {
   /**
    * @param {import('./fisherman.js').Fisherman} fisher
-   * @param {{pier:{x1:number,y:number,z:number}, cfg:object, armSpread:number}} opts cfg: menu.json "title"
+   * @param {{pier:{x1:number,y:number,z:number}, cfg:object, motion:object}} opts cfg: menu.json "title";
+   *   motion: animation.json "motion"
    */
-  constructor(fisher, { pier, cfg, armSpread }) {
-    this.fisher = fisher; this.cfg = cfg; this.armSpread = armSpread; this.deck = pier.y;
+  constructor(fisher, { pier, cfg, motion }) {
+    this.fisher = fisher; this.cfg = cfg; this.motion = motion; this.deck = pier.y;
+    fisher.root.updateMatrixWorld(true);
+    const base = fisher.root.getWorldPosition(V());
+    this.body = measure((n) => fisher.bone['mixamorig' + n].getWorldPosition(V()).sub(base));
     this.seat = V().set(pier.x1 - cfg.seatBack, pier.y, pier.z);
     this.stood = V().set(pier.x1 - cfg.standBack, pier.y, pier.z);
     this.rest = fisher.bone.mixamorigHips.position.clone();
@@ -59,8 +64,7 @@ export class PierIntro {
   }
 
   _pose(u, swing, up) {
-    const c = this.cfg.rise, sit = { rot: {}, hips: [0, 0] };
-    sample(MOCAP, 'idle', this.t / MOCAP.clips.idle.duration, 1, sit);
+    const c = this.cfg.rise, sit = quats(idlePose(this.motion, this.t, this.body));
     sit.hips = [0, this.cfg.hipsAboveDeck - this.rest.y];         // on the planks, not at standing height
     const set = (n, x, y = 0, z = 0) => { sit.rot[n] = new THREE.Quaternion().setFromEuler(_e.set(x, y, z)); };
     const breath = Math.sin(this.t * 1.5) * 0.015;
@@ -75,12 +79,7 @@ export class PierIntro {
       set(`${side}UpLeg`, thigh, 0, s * 0.07); set(`${side}Leg`, knee); set(`${side}Foot`, 0.15);
     }
     // swinging round onto one knee, then up
-    const kneel = { rot: {}, hips: [0, 0] }, stand = { rot: {}, hips: [0, 0] };
-    sample(MOCAP, 'kneel', 0, 1, kneel);
-    sample(MOCAP, 'idle', this.t / MOCAP.clips.idle.duration, 1, stand);
-    for (const [n, s] of [['LeftArm', 1], ['RightArm', -1]]) {
-      for (const p of [sit, kneel, stand]) p.rot[n]?.premultiply(_q.setFromAxisAngle(_z, s * this.armSpread));
-    }
+    const kneel = quats(kneelPose(this.motion, this.t, this.body, 0)), stand = quats(idlePose(this.motion, this.t, this.body));
     const low = smooth(c.swing * 0.55, c.swing + c.kneel * 0.4, u);
     for (const [n, q] of Object.entries(sit.rot)) {
       if (n.endsWith('Hand') || !this.fisher.bone['mixamorig' + n]) continue;

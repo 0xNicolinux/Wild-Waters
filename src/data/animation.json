@@ -1,13 +1,96 @@
 {
-  "_doc": "Fisher animation (src/character/animator.js). blend: how fast a joint chases its target (1/s). castTime: seconds of the forward swing after letting go. landTime: seconds the knees take to absorb a jump. armSpread: radians the arms are held out from the captured motion, for the wide coat. rodSway: swing of the rod arm while moving. mocapLeg: hips-over-ankle (m) of the body the clips in mocap.json were baked for (old fisher_m.glb: hips 0.70, ankle 0.10); strides and hip travel are scaled by the real leg over this. strideFit: per clip, the baked stride times this is the ground one cycle really covers (measured 2026-12-14 with tools/steps.mjs: the planted toe slides least at walk 0.89, run 1.9 of the leg scale). footIK: feet on slopes - limit: biggest step up/down the legs absorb (m), blend: how fast hips and feet follow (1/s), tilt: 0..1 how much the sole follows the slope.",
+  "_doc": "Fisher animation (src/character/animator.js). blend: how fast a joint chases its target (1/s). castTime: seconds of the forward swing after letting go. landTime: seconds the knees take to absorb a jump. rodSway: swing of the rod arm while moving. footIK: feet on slopes - limit: biggest step up/down the legs absorb (m), blend: how fast hips and feet follow (1/s), tilt: 0..1 how much the sole follows the slope. motion: the hand-written motion (src/character/motion.js) - refLeg: leg length the numbers are written for (m); armDown: how far the arms hang from the T (rad); elbowSwing: extra elbow bend on the forward swing; startSpeed: m/s by which standing has become walking; speedFollow: how fast the stride follows the speed (1/s); reachEase: share of the step the leg must reach straight (heel and pelvis give the rest); walk/run: freq [base, per m/s] cycles per second, duty share of the cycle a foot is down, heel/toeOff sole pitch at strike/push-off (rad), lift swing foot height (m), kick/kickLift running heel kick (lag of the swing, extra heel height m), width feet apart (x hip width), ahead feet forward of the hips (m), bob/sway hips up-down/sideways (m, bob<0: lowest on the standing foot), pelvisYaw/Roll/Tilt (rad), lean/look chest forward and head down (rad), arm swing, elbow bend, flare arms out (rad); idle: breath/shift periods (s), roll pelvis, sway (m), knees bend (x leg), width, elbow; air: tuckTime (s), thigh/knee tucked (rad), armsOut; kneel: work hand speed, knee height of the hips over the knee (m); swim: treadSpeed, lie body forward when swimming (rad), strokes per second; land: how deep the knees give (x leg). footIK.ikBlend: how fast the legs go to and from IK (1/s).",
   "blend": 16,
   "castTime": 0.6,
   "landTime": 0.3,
   "swimSpeed": 1.3,
   "fallSpeed": 4.5,
-  "armSpread": 0.16,
   "rodSway": 0.12,
-  "mocapLeg": 0.60,
-  "strideFit": { "walk": 0.89, "run": 1.9 },
-  "footIK": { "limit": 0.3, "blend": 14, "tilt": 0.7 }
+  "footIK": {
+    "limit": 0.3,
+    "blend": 14,
+    "tilt": 0.7,
+    "ikBlend": 10
+  },
+  "motion": {
+    "refLeg": 0.88,
+    "armDown": 1.38,
+    "elbowSwing": 0.25,
+    "startSpeed": 0.6,
+    "speedFollow": 7,
+    "reachEase": 0.8,
+    "land": 0.14,
+    "walk": {
+      "freq": [
+        0.55,
+        0.26
+      ],
+      "duty": 0.6,
+      "heel": 0.25,
+      "toeOff": 0.55,
+      "lift": 0.11,
+      "width": 0.95,
+      "ahead": -0.05,
+      "bob": 0.022,
+      "sway": 0.025,
+      "pelvisYaw": 0.09,
+      "pelvisRoll": 0.05,
+      "pelvisTilt": 0.03,
+      "lean": 0.05,
+      "look": 0.05,
+      "arm": 0.4,
+      "elbow": 0.25,
+      "flare": 0.06,
+      "kick": 0,
+      "kickLift": 0
+    },
+    "run": {
+      "freq": [
+        1.15,
+        0.06
+      ],
+      "duty": 0.31,
+      "heel": 0.1,
+      "toeOff": 0.7,
+      "lift": 0.16,
+      "width": 0.7,
+      "ahead": -0.09,
+      "bob": -0.035,
+      "sway": 0.012,
+      "pelvisYaw": 0.14,
+      "pelvisRoll": 0.03,
+      "pelvisTilt": 0.08,
+      "lean": 0.2,
+      "look": 0.1,
+      "arm": 0.5,
+      "elbow": 1.2,
+      "flare": 0.12,
+      "kick": 0.8,
+      "kickLift": 0.4
+    },
+    "idle": {
+      "breath": 4.2,
+      "shift": 7,
+      "roll": 0.035,
+      "sway": 0.018,
+      "knees": 0.012,
+      "width": 1.05,
+      "elbow": 0.18
+    },
+    "air": {
+      "tuckTime": 0.25,
+      "thigh": 0.7,
+      "knee": 1.1,
+      "armsOut": 0.5
+    },
+    "kneel": {
+      "work": 5,
+      "knee": 0.06
+    },
+    "swim": {
+      "treadSpeed": 2.6,
+      "lie": 1.15,
+      "strokes": 0.8
+    }
+  }
 }
