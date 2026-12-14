@@ -196,7 +196,8 @@ void main(){
   col+=alb*hemi(N)*1.1;
   if(uKind==0) col+=alb*vec3(.9,.25,.15)*.10*smoothstep(.0,.4,wrap)*(1.-lit);   // warm light through the skin
   float fr=pow(1.-clamp(dot(N,V),0.,1.),3.);
-  col+=fr*uSkyCol*.8*(1.-uNight*.7)*(uKind==3 ? 0. : 1.);
+  // hair cards face every way, so a full sky rim turns dark hair blue: keep only a trace of it there
+  col+=fr*uSkyCol*.8*(1.-uNight*.7)*(uKind==3 ? 0. : uKind==2 ? .15 : 1.);
   vec3 H=normalize(V+uSun);
   col+=uSunCol*pow(max(dot(N,H),0.), mix(18.,90.,gloss))*gloss*.6*sh;
   if(uKind==4) col+=vec3(.7)*pow(max(dot(N,normalize(V+vec3(.25,.7,0))),0.),60.);

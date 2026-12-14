@@ -93,6 +93,25 @@ def main():
     sh = shading(MPFB + 'shoes03/shoes03_diffuse.png', 1.5)
     save('boots_m', np.broadcast_to(srgb('#2f4d3c'), (N, N, 3)), sh)
     save('boots_f', np.broadcast_to(srgb('#c8941c'), (N, N, 3)), sh)
+    # vest and hat canvas: the shirt's folds (same UVs: the vest is cut from the shirt) under a plain dye
+    src = MPFB + 'male_casualsuit03/male_casualsuit03_diffuse.png'
+    sh = np.clip(0.6 + 0.4 * shading(src, 6), 0.5, 1.2)
+    rng = np.random.default_rng(5)
+    grain = 1 + 0.07 * (np.asarray(Image.fromarray((rng.random((N, N)) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8)), np.float32) / 255 - 0.5)
+    # the vest has its own UVs (u round the body, v up): plain canvas, a darker edge band at hem and top
+    vv = (np.arange(N, dtype=np.float32) / N)[::-1][:, None]
+    edge = ((vv < 0.025) | (vv > 0.975)).astype(np.float32)
+    flat = np.ones((N, N), np.float32) * (1 - 0.25 * edge)
+    save('vest_m', srgb('#6d7443') * grain[..., None], flat)
+    save('vest_f', srgb('#c4ae82') * grain[..., None], flat)
+    # hats: lathed in fisher_mpfb.make_hat with v going up the profile; the band sits at v 0.30-0.42
+    v = (np.arange(N, dtype=np.float32) / N)[::-1][:, None, None]       # image rows run top-down, v bottom-up
+    band = ((v > 0.30) & (v < 0.42)).astype(np.float32)
+    stitch = (np.abs(((v * 34) % 1.0) - 0.5) < 0.06).astype(np.float32) * (v < 0.25)   # rows of stitching on the brim
+    for k, cloth, tape in (('m', '#a08f60', '#4a3a28'), ('f', '#2f6f8f', '#e7e2d6')):
+        col = srgb(cloth) * (1 - band) + srgb(tape) * band
+        col = col * (1 - 0.18 * stitch)
+        save('hat_' + k, col * grain[..., None], np.ones((N, N), np.float32))
     stubble('skin_m', 'young_caucasian_male/young_lightskinned_male_diffuse.png')
 
 
