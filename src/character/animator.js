@@ -3,7 +3,7 @@
 // (character/rodPose.js) with both arms reaching for the handle (character/ik.js).
 import * as THREE from 'three';
 import MOCAP from '../data/mocap.json';
-import { sample } from './mocap.js';
+import { sample, legScale, strideAt } from './mocap.js';
 import { pose, JOINTS } from './poses.js';
 import { rodPose } from './rodPose.js';
 import { holdAt, reach, wrap } from './ik.js';
@@ -27,6 +27,8 @@ export class Animator {
     fisher.root.updateMatrixWorld(true);
     this.ankle = fisher.bone.mixamorigRightFoot.getWorldPosition(V()).y - fisher.root.getWorldPosition(V()).y;
     this.rest = hips.position.clone(); this.offset = [0, 0];
+    // the clips were baked for a shorter body: their strides and hip travel grow with the legs
+    this.scale = legScale(hips.getWorldPosition(V()).y - fisher.root.getWorldPosition(V()).y, this.ankle, cfg.mocapLeg ?? 0);
     this.now = {};
     this.yaw = null; this.turn = 0; this.speed = 0; this.push = 0;
     this.cast = 9;                                        // seconds since the rod was swung forward
@@ -248,7 +250,7 @@ export class Animator {
     else {
       sample(MOCAP, 'idle', this.t / clips.idle.duration, 1, out);
       // the cycle follows the ground covered, so the feet do not skate
-      const stride = clips.walk.stride + (clips.run.stride - clips.walk.stride) * run;
+      const stride = strideAt(clips, run, this.scale, this.cfg.strideFit);
       this.phase = move > 0.02 ? this.phase + (s.speed * dt) / stride : 0;
       sample(MOCAP, 'walk', this.phase, walking ? move : 0, out);
       sample(MOCAP, 'run', this.phase, walking ? run : 0, out);
@@ -270,6 +272,7 @@ export class Animator {
       sample(MOCAP, 'land', (1 - k) * 0.4, k * (1 - (1 - this.hard) * 0.75 * move), out, false);
     }
     if (s.air) out.hips[1] = 0;
+    out.hips[0] *= this.scale; out.hips[1] *= this.scale;
     // a wide coat: the arms are held a little further out than the captured body's
     for (const [n, side] of [['LeftArm', 1], ['RightArm', -1]]) out.rot[n]?.premultiply(_q.setFromAxisAngle(_z, side * this.cfg.armSpread));
     if (s.fishing && s.state !== 'idle') this._stance(out, s);

@@ -472,6 +472,7 @@ async function boot() {
   }
 
   const animator = player && new Animator(fisher, ANIMATION);
+  if (animator) window.__animator = animator;     // for the scripted screenshots (tools/steps.mjs)
 
   /** the person in the boat: on the thwart at the oars, or standing up with the rod once the boat is still */
   function seatRower(dt, rowing) {

@@ -1,10 +1,12 @@
 {
-  "_doc": "Fisher animation (src/character/animator.js). blend: how fast a joint chases its target (1/s). castTime: seconds of the forward swing after letting go. landTime: seconds the knees take to absorb a jump. armSpread: radians the arms are held out from the captured motion, for the wide coat. rodSway: swing of the rod arm while moving.",
+  "_doc": "Fisher animation (src/character/animator.js). blend: how fast a joint chases its target (1/s). castTime: seconds of the forward swing after letting go. landTime: seconds the knees take to absorb a jump. armSpread: radians the arms are held out from the captured motion, for the wide coat. rodSway: swing of the rod arm while moving. mocapLeg: hips-over-ankle (m) of the body the clips in mocap.json were baked for (old fisher_m.glb: hips 0.70, ankle 0.10); strides and hip travel are scaled by the real leg over this. strideFit: per clip, the baked stride times this is the ground one cycle really covers (measured 2026-12-14 with tools/steps.mjs: the planted toe slides least at walk 0.89, run 1.9 of the leg scale).",
   "blend": 16,
   "castTime": 0.6,
   "landTime": 0.3,
   "swimSpeed": 1.3,
   "fallSpeed": 4.5,
   "armSpread": 0.16,
-  "rodSway": 0.12
+  "rodSway": 0.12,
+  "mocapLeg": 0.60,
+  "strideFit": { "walk": 0.89, "run": 1.9 }
 }

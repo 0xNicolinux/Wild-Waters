@@ -27,3 +27,29 @@ export function sample(data, name, phase, weight, out, loop = true) {
   }
   return out;
 }
+
+/**
+ * How much bigger the body playing the clips is than the one they were baked for, by leg length (hips over
+ * ankle at rest). Strides and hip travel in the clips are in the baked body's metres; multiply them by this.
+ * @param {number} hipsY rest height of the hips over the root, metres
+ * @param {number} ankleY rest height of the ankle over the root, metres
+ * @param {number} bakedLeg the baked body's hips-over-ankle, metres (animation.json mocapLeg)
+ */
+export function legScale(hipsY, ankleY, bakedLeg) {
+  const leg = hipsY - ankleY;
+  return leg > 0 && bakedLeg > 0 ? leg / bakedLeg : 1;
+}
+
+/**
+ * Ground covered by one full walk/run cycle, blended by how much of a run it is, for this body.
+ * The baked stride (twice the foot's reach) misses the time the foot spends on the ground and, running, in the
+ * air: `fit` corrects it per clip, measured as the value where the planted toe stops sliding.
+ * @param {object} clips mocap.json clips (walk.stride, run.stride)
+ * @param {number} run 0 walking .. 1 running
+ * @param {number} scale legScale()
+ * @param {{walk:number, run:number}} [fit] animation.json strideFit
+ */
+export function strideAt(clips, run, scale, fit = { walk: 1, run: 1 }) {
+  const walk = clips.walk.stride * fit.walk, jog = clips.run.stride * fit.run;
+  return (walk + (jog - walk) * run) * scale;
+}
