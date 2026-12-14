@@ -243,15 +243,6 @@ const MODELS = {
     }
     m.eyes(0.027, 0.035, 0.078, 0.006, BODY, [0, 0, 0]);
   },
-  strider(m) {
-    m.add(ball([0.007, 0.006, 0.02], [0, 0.008, 0], 8), '#2a2118');
-    for (const s of [-1, 1]) {
-      for (const [z, x, out] of [[0.012, 0.028, 0.035], [0, 0.05, -0.004], [-0.012, 0.045, -0.045]]) {
-        m.add(limb([0, 0.008, z * 0.5], [s * x * 0.55, 0.014, z + out * 0.4], 0.0016, 0.0012, 4), '#2a2118');
-        m.add(limb([s * x * 0.55, 0.014, z + out * 0.4], [s * x, 0.0, out], 0.0012, 0.001, 4), '#2a2118');
-      }
-    }
-  },
   leaper(m) {
     const at = [0, 0, 0.05];
     m.add(ball([0.042, 0.075, 0.19], [0, 0, 0.02], 18), '#5d7d80', TAIL, at, '#e9efe8');
@@ -334,7 +325,7 @@ export function makeFauna(scene, cfg) {
       fauna.each((a, type) => {
         const { mesh, anim, max } = meshes[type], c = cfg[type], n = mesh.count;
         if (n >= max) return;
-        const afloat = c.afloat || c.overWater || c.kind === 'swimmer' || c.kind === 'leaper' || c.kind === 'minnow';
+        const afloat = a.afloat || c.afloat || c.overWater || c.kind === 'swimmer' || c.kind === 'leaper' || c.kind === 'minnow';
         e.set(a.pitch, a.yaw, 0, 'YXZ');
         mesh.setMatrixAt(n, M.compose(p.set(a.x, a.y + (afloat ? waterAt(a.x, a.z) : 0), a.z), q.setFromEuler(e), s.setScalar(a.size)));
         mesh.setColorAt(n, c.colors ? color.setRGB(...c.colors[a.color]) : color.setRGB(1, 1, 1));

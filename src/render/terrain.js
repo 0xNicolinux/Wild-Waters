@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mat, loadRaw } from './lib.js';
 import { G, U, COMMON, SHADOW, TERRAIN_GLSL } from './common.js';
 import { shapeBed } from '../game/lakebed.js';
+import { heightOnGrid } from '../game/ground.js';
 import LAKEBED from '../data/lakebed.json';
 
 export async function loadTerrain() {
@@ -30,11 +31,8 @@ export async function loadTerrain() {
   G.uHZB.value = tex(hz.subarray(plane, plane * 2), THREE.RGBAFormat, THREE.UnsignedByteType, false);
   G.uTMin.value.set(meta.xmin, meta.zmin); G.uTSize.value.set(nx, nz); G.uTCell.value = meta.cell; G.uPlateau.value = meta.plateau;
   // CPU-side sampling for gameplay (player, fish, boats)
-  const at = (x, z) => {
-    const fx = Math.min(nx - 1.001, Math.max(0, (x - meta.xmin) / meta.cell)), fz = Math.min(nz - 1.001, Math.max(0, (z - meta.zmin) / meta.cell));
-    const i = fx | 0, j = fz | 0, tx = fx - i, tz = fz - j, k = j * nx + i;
-    return (relief[k] * (1 - tx) + relief[k + 1] * tx) * (1 - tz) + (relief[k + nx] * (1 - tx) + relief[k + nx + 1] * tx) * tz;
-  };
+  const grid = { relief, nx, nz, xmin: meta.xmin, zmin: meta.zmin, cell: meta.cell };
+  const at = (x, z) => heightOnGrid(grid, x, z);
   const mask = (arr, x, z, ch) => {
     const i = Math.round((x - meta.xmin) / meta.cell), j = Math.round((z - meta.zmin) / meta.cell);
     if (i < 0 || j < 0 || i >= nx || j >= nz) return 0;

@@ -14,9 +14,9 @@ describe('camp site', () => {
     expect(siteProblem({ heightAt: (x) => 5 + x }, CFG, [], at)).toBe('steep');
     expect(siteProblem({ ...flat, blocked: () => true }, CFG, [], at)).toBe('trees');
   });
-  it('allows one camp per region, spaced apart', () => {
-    expect(siteProblem(flat, CFG, [{ x: 500, z: 0, region: 'vila' }], at)).toBe('region');
-    expect(siteProblem(flat, CFG, [{ x: 20, z: 0, region: 'mata' }], at)).toBe('near');
+  it('allows many camps in one region, only not crowded', () => {
+    expect(siteProblem(flat, CFG, [{ x: CFG.minSpacing + 5, z: 0, region: 'vila' }], at)).toBe(null);
+    expect(siteProblem(flat, CFG, [{ x: CFG.minSpacing - 5, z: 0, region: 'vila' }], at)).toBe('near');
   });
 });
 

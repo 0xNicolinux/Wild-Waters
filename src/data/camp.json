@@ -1,11 +1,11 @@
 {
-  "_doc": "Camps the fisher builds (B). One per region. Metres and seconds. ahead = how far in front of the player the fire goes; maxStep = largest height difference under the camp; minHeight = ground height above the water; clear = radius cleared of bushes and stones; treeGap = no trunk within this radius. roast: heat 0..1 gained per second held; golden window between raw and burnt.",
+  "_doc": "Camps the fisher builds (B), as many as fit: only minSpacing keeps them apart. larder: species on the rack while the player has no fish of their own. upgrades: bought once at the market, every camp gets them (src/render/camp.js). Metres and seconds. ahead = how far in front of the player the fire goes; maxStep = largest height difference under the camp; minHeight = ground height above the water; clear = radius cleared of bushes and stones; treeGap = no trunk within this radius. roast: heat 0..1 gained per second held; golden window between raw and burnt.",
   "ahead": 4,
   "radius": 3.2,
   "maxStep": 0.9,
   "minHeight": 0.3,
-  "minSpacing": 150,
-  "clear": 4.4,
+  "minSpacing": 60,
+  "clear": 5,
   "treeGap": 4.2,
   "buildSeconds": 3.6,
   "buildHop": 0.5,
@@ -19,5 +19,13 @@
   ],
   "sitView": { "turn": 1.25, "pitch": 0.28 },
   "removeReach": 6,
+  "larder": ["truta", "carpa", "traira", "tilapia", "lambari"],
+  "upgrades": [
+    { "id": "lights", "name": "Varal de luzes", "price": 250, "note": "Lâmpadas em volta, acesas à noite." },
+    { "id": "furniture", "name": "Mesa e cadeiras", "price": 400, "note": "Um canto para sentar e comer." },
+    { "id": "kitchen", "name": "Cozinha de campo", "price": 700, "note": "Panela no tripé sobre o fogo e caixa térmica." },
+    { "id": "hammock", "name": "Rede de descanso", "price": 900, "note": "Entre dois mourões." },
+    { "id": "cabin", "name": "Barraca grande", "price": 2200, "note": "Mais alta e larga, com toldo e piso de tábuas." }
+  ],
   "roast": { "perSecond": 0.3, "golden": 0.55, "burnt": 0.82 }
 }

@@ -29,6 +29,7 @@ export class Progress {
     this.rodId = this.rods.has(s.rod) ? s.rod : shop.rods[0].id;
     this.boat = s.boat === true;            // the rowing boat is bought once
     this.vehicles = new Set(s.vehicles ?? []); // ids of the land vehicles owned (vehicles.json)
+    this.campUpgrades = new Set(s.camp ?? []);  // ids of the camp upgrades owned (camp.json)
     this.fishing = { xp: s.fishing?.xp ?? 0, chests: s.fishing?.chests ?? 0, caught: s.fishing?.caught ?? [] };
   }
 
@@ -36,7 +37,7 @@ export class Progress {
 
   save() {
     try {
-      this.storage?.setItem(this.key, JSON.stringify({ inv: this.inv, bag: { selected: this.bag.selected }, rods: [...this.rods], rod: this.rodId, boat: this.boat, vehicles: [...this.vehicles], fishing: this.fishing }));
+      this.storage?.setItem(this.key, JSON.stringify({ inv: this.inv, bag: { selected: this.bag.selected }, rods: [...this.rods], rod: this.rodId, boat: this.boat, vehicles: [...this.vehicles], camp: [...this.campUpgrades], fishing: this.fishing }));
     } catch { /* storage full or blocked: the game goes on unsaved */ }
   }
 
@@ -73,6 +74,13 @@ export class Progress {
   buyVehicle(wallet, def) {
     if (this.vehicles.has(def.id) || !wallet.spend(def.price)) return false;
     this.vehicles.add(def.id); this.save();
+    return true;
+  }
+
+  /** @param {{id:string, price:number}} def camp.json upgrade; @returns {boolean} false if owned or too dear */
+  buyCampUpgrade(wallet, def) {
+    if (this.campUpgrades.has(def.id) || !wallet.spend(def.price)) return false;
+    this.campUpgrades.add(def.id); this.save();
     return true;
   }
 

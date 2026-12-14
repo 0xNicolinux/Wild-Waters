@@ -41,12 +41,25 @@ describe('animals', () => {
     run(f, 1.5, { threats: [at] });
     expect(Math.hypot(a.x - at.x, a.z - at.z)).toBeGreaterThan(2.5);
   });
-  it('splash: fish leap out of the water and a startled frog dives in', () => {
-    const f = make();
-    expect(run(f, 30).length).toBeGreaterThan(4);
-    const frog = alive(f, 'frog')[0];
-    run(f, 1, { threats: [{ x: frog.x - 1, z: frog.z }] });
-    expect(alive(f, 'frog')).not.toContain(frog);
+  it('splash: fish leap out of the water', () => expect(run(make(), 60).length).toBeGreaterThan(4));
+  it('a startled frog hops to the water and floats there, never vanishing', () => {
+    const f = make(); run(f, 2);
+    const before = alive(f, 'frog').length, frog = alive(f, 'frog')[0];
+    const splashes = [];
+    for (let i = 0; i < 200; i++) {
+      splashes.push(...f.update(0.05, { focus: { x: 0, z: 0 }, night: false, threats: [{ x: frog.x - 1, z: frog.z }] }));
+      expect(alive(f, 'frog')).toContain(frog);
+      expect(frog.y).toBeGreaterThanOrEqual(Math.min(world.heightAt(frog.x), -CFG.frog.sink) - 1e-9);
+      if (frog.jump === undefined && world.heightAt(frog.x) < 0) break;
+    }
+    expect(frog.afloat).toBe(true);
+    expect(frog.y).toBeCloseTo(-CFG.frog.sink);          // head and back above the surface, not on the bed
+    expect(splashes.length).toBeGreaterThan(0);
+    expect(alive(f, 'frog').length).toBeGreaterThanOrEqual(before);
+  });
+  it('sits on dry ground until something comes', () => {
+    const f = make(); run(f, 20);
+    for (const a of alive(f, 'frog')) expect(world.heightAt(a.x)).toBeGreaterThan(0);
   });
   it('ducklings stay behind their mother', () => {
     const f = make(); run(f, 30);
@@ -54,5 +67,29 @@ describe('animals', () => {
     expect(brood).toBeTruthy();
     const mother = brood.mother.list[0], first = brood.list[0];
     expect(Math.hypot(mother.x - first.x, mother.z - first.z)).toBeLessThan(1.5);
+  });
+  it('stand along a slope instead of sinking their front into it', () => {
+    const f = make(); run(f, 20);
+    for (const type of ['rabbit', 'deer', 'capybara']) {
+      for (const a of alive(f, type)) {
+        expect(Math.tan(-a.pitch)).toBeCloseTo(-0.1 * Math.sin(a.yaw), 3);
+        expect(a.y).toBeGreaterThanOrEqual(world.heightAt(a.x) - 1e-9);
+      }
+    }
+  });
+  it('never put a frog into the ground, sitting or jumping', () => {
+    const bumpy = { ...world, heightAt: (x, z) => 0.09 + 0.06 * Math.sin(x * 9) * Math.sin(z * 9) };
+    const f = new Fauna(CFG, bumpy, seeded()), r = CFG.frog.foot;
+    const check = () => {
+      for (const a of alive(f, 'frog')) {
+        for (const [dx, dz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) {
+          if (a.jump === undefined) expect(a.y).toBeGreaterThanOrEqual(bumpy.heightAt(a.x + dx * a.size, a.z + dz * a.size) - 1e-9);
+          else expect(a.y).toBeGreaterThanOrEqual(bumpy.heightAt(a.x, a.z) - 1e-9);
+        }
+      }
+    };
+    run(f, 2); check();
+    const threats = alive(f, 'frog').map((a) => ({ x: a.x, z: a.z }));
+    for (let i = 0; i < 12; i++) { f.update(0.05, { focus: { x: 0, z: 0 }, night: false, threats }); check(); }
   });
 });

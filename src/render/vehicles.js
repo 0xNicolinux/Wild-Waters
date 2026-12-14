@@ -37,6 +37,7 @@ function wheel(parent, x, y, z, { r, tire, rim = STEEL, spokes = 0, disc = null 
   if (disc) for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; k.ball(r * 0.07, 1, 1, 1, rim, Math.sign(x) * tire * 0.62, Math.cos(a) * r * 0.3, Math.sin(a) * r * 0.3); }
   k.build(spin);
   spin.position.set(x, y, z);
+  spin.userData.wheel = r;                                   // its radius: a tyre, for the ground
   parent.add(spin);
   return { spin, r };
 }
@@ -165,13 +166,17 @@ function car(root) {
   }
   const spare = wheel(root, 0, 0.95, -1.66, { r: 0.34, tire: 0.1, disc: trim });
   spare.spin.rotation.y = Math.PI / 2;
+  delete spare.spin.userData.wheel;                           // it rides on the back, not on the ground
   return { wheels, steered, bar: helm, helm };
 }
 
 const BUILD = { bicycle, motorcycle, car };
 
-/** @param {THREE.Scene} scene @param {import('../game/vehicle.js').Vehicle} v */
-export function makeVehicleView(scene, v) {
+/**
+ * @param {THREE.Scene} scene @param {import('../game/vehicle.js').Vehicle} v
+ * @param {(x:number,z:number)=>number} heightAt the ground, for each wheel to reach
+ */
+export function makeVehicleView(scene, v, heightAt) {
   const root = new THREE.Group();
   root.rotation.order = 'YXZ';
   const size = v.def.scale ?? 1;
@@ -182,19 +187,32 @@ export function makeVehicleView(scene, v) {
   const rest = bar.matrix.clone().invert(), restTurn = bar.quaternion.clone().invert();
   const grips = v.def.grips.map((g) => ({ at: V(...g.at).applyMatrix4(rest), dir: V(...g.dir).normalize().applyQuaternion(restTurn) }));
   scene.add(root);
+  for (const w of wheels) w.rest = w.spin.position.y;
+  const hub = V(0, 0, 0);
   const view = {
     root,
     /** where the pedals are in their turn, 0..1 */
     phase: 0,
     update() {
       root.position.set(v.x, v.y, v.z);
-      root.rotation.set(-v.pitch, v.yaw, v.roll);
+      root.rotation.set(-v.pitch, v.yaw, v.roll + v.tilt);
       for (const w of wheels) w.spin.rotation.x = v.rolled / (w.r * size);
       for (const s of steered) s.rotation.y = -v.steer * v.def.steerAngle;
       if (helm) helm.rotation.z = v.steer * v.def.wheelTurn;
       view.phase = v.pedalled / 4.2;
       if (crank) crank.rotation.x = view.phase * Math.PI * 2;
       root.updateMatrixWorld(true);
+      // suspension: what the body's lie cannot follow (a hump, a hollow), each wheel takes up on its own
+      const travel = v.def.travel ?? 0;
+      const upright = Math.cos(v.pitch) * Math.cos(v.tilt);
+      for (const w of wheels) {
+        w.spin.position.y = w.rest;
+        w.spin.updateWorldMatrix(true, false);
+        w.spin.getWorldPosition(hub);
+        const lift = (heightAt(hub.x, hub.z) + (w.r * size) / upright - hub.y) / size;
+        w.spin.position.y = w.rest + Math.max(-travel, Math.min(travel, lift));
+        w.spin.updateWorldMatrix(false, true);
+      }
     },
     /** the rider's feet point and hands, in the world (character/animator.js) */
     rider() {

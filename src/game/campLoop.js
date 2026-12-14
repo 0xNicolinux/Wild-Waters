@@ -11,7 +11,7 @@ const LEGS = ['RightUpLeg', 'LeftUpLeg', 'RightLeg', 'LeftLeg'];
  * @param {{scene:THREE.Scene, terrain:{heightAt:Function}, veg:object, cfg:object, storage:Storage,
  *   regionOf:(x:number,z:number)=>{id:string}, hud:object, sounds?:{snap:()=>void}}} o
  */
-export function makeCampLoop({ scene, terrain, veg, cfg, storage, regionOf, hud, follow, tod }) {
+export function makeCampLoop({ scene, terrain, veg, cfg, storage, regionOf, hud, follow, tod, upgrades = new Set(), catches = () => [] }) {
   const camps = new Camps(storage), roast = new Roast(cfg.roast);
   const heightAt = (x, z) => terrain.heightAt(x, z);
   const world = { heightAt, blocked: (x, z, r) => veg.blocked(x, z, r) };
@@ -23,9 +23,12 @@ export function makeCampLoop({ scene, terrain, veg, cfg, storage, regionOf, hud,
   const hand = new THREE.Vector3(), rest = new THREE.Vector3(), tip = new THREE.Vector3();
 
   const clearPlants = () => veg.clear(camps.list.map((c) => ({ x: c.x, z: c.z, r: cfg.clear })));
-  const show = (camp, build) => built.set(camp, makeCamp(scene, heightAt, camp, cfg, build));
+  const show = (camp, build) => built.set(camp, makeCamp(scene, heightAt, camp, cfg, build, upgrades, catches()));
   for (const c of camps.list) show(c, false);
   clearPlants();
+  const larderKey = () => catches().map((f) => f.species.id + f.cm).join();
+  let shown = larderKey();
+  const rebuild = () => { for (const c of camps.list) { built.get(c)?.dispose(); show(c, false); } };
 
   const siteAt = (player, yaw) => {
     const x = player.pos.x + Math.sin(yaw) * cfg.ahead, z = player.pos.z + Math.cos(yaw) * cfg.ahead;
@@ -48,12 +51,13 @@ export function makeCampLoop({ scene, terrain, veg, cfg, storage, regionOf, hud,
   // a standing camp is solid: the tent and the fire ring (the log is for sitting on)
   let shapes = [], shaped = '';
   function solids() {
-    const key = camps.list.map((c) => `${c.x},${c.z},${c.yaw}`).join(';');
+    const big = upgrades.has('cabin'), key = camps.list.map((c) => `${c.x},${c.z},${c.yaw}`).join(';') + big;
     if (key !== shaped) {
       shaped = key;
       shapes = camps.list.flatMap((c) => {
         const s = Math.sin(c.yaw), co = Math.cos(c.yaw), y = heightAt(c.x, c.z);
-        return [{ x: c.x + s * 2.95, z: c.z + co * 2.95, hw: 1.15, hd: 0.95, yaw: c.yaw, y1: y + 1.8 }, { x: c.x, z: c.z, r: 0.55, y1: y + 0.6 }];
+        const deep = big ? 3.2 : 2.95;
+        return [{ x: c.x + s * deep, z: c.z + co * deep, hw: big ? 1.7 : 1.15, hd: big ? 1.2 : 0.95, yaw: c.yaw, y1: y + (big ? 2.4 : 1.8) }, { x: c.x, z: c.z, r: 0.55, y1: y + 0.6 }];
       });
     }
     return shapes;
@@ -62,6 +66,10 @@ export function makeCampLoop({ scene, terrain, veg, cfg, storage, regionOf, hud,
   return {
     camps,
     solids,
+    /** the standing camps as drawn */
+    views: () => [...built.values()],
+    /** builds every standing camp again, with whatever has been bought since */
+    refresh: rebuild,
     get mode() { return mode; },
     /** fishing and walking wait while this is true */
     get busy() { return mode !== 'free' && mode !== 'placing'; },
@@ -73,7 +81,7 @@ export function makeCampLoop({ scene, terrain, veg, cfg, storage, regionOf, hud,
     key(code, player, fisher, canBuild) {
       if (mode === 'sleeping') return true;
       if (mode === 'choosing') {
-        const pick = cfg.wake[['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code)];
+        const pick = cfg.wake[['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code.replace('Numpad', 'Digit'))];
         if (pick) { wake = pick; slept = 0; mode = 'sleeping'; }
         else if (code === 'KeyZ' || code === 'KeyE') { mode = 'free'; seatOf = null; }
         return true;
@@ -123,6 +131,9 @@ export function makeCampLoop({ scene, terrain, veg, cfg, storage, regionOf, hud,
      */
     update(dt, { player, fisher, camYaw, button, moving }) {
       confirmLeft -= dt;
+      // a fish caught or sold changes what hangs at the camps
+      const key = mode === 'building' ? shown : larderKey();
+      if (key !== shown) { shown = key; rebuild(); }
       let prompt = '', heat = null;
       if (mode === 'placing') {
         const site = siteAt(player, camYaw), problem = siteProblem(world, cfg, camps.list, site);

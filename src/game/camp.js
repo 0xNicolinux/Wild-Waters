@@ -8,10 +8,9 @@ const SAMPLES = 8;
  * @param {object} cfg src/data/camp.json
  * @param {{x:number,z:number,region:string}[]} camps already built
  * @param {{x:number,z:number,region:string}} at where the fire would go
- * @returns {null|'water'|'steep'|'trees'|'region'|'near'} why not, or null when it can be built
+ * @returns {null|'water'|'steep'|'trees'|'near'} why not, or null when it can be built
  */
 export function siteProblem(world, cfg, camps, at) {
-  if (camps.some((c) => c.region === at.region)) return 'region';
   if (camps.some((c) => Math.hypot(c.x - at.x, c.z - at.z) < cfg.minSpacing)) return 'near';
   let low = Infinity, high = -Infinity;
   for (const r of [0, cfg.radius / 2, cfg.radius]) {

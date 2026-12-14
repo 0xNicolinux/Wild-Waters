@@ -9,7 +9,7 @@ export class Vehicle {
   constructor(def, cfg) {
     this.def = def; this.cfg = cfg; this.id = def.id;
     this.x = def.park.x; this.z = def.park.z; this.yaw = def.park.yaw * Math.PI / 180;
-    this.y = 0; this.pitch = 0; this.roll = 0;
+    this.y = 0; this.pitch = 0; this.roll = 0; this.tilt = 0;   // roll: leaning into a turn; tilt: the ground's
     this.speed = 0; this.steer = 0; this.rolled = 0;
     this.pedalled = 0;                                // metres made under the rider's own legs
   }
@@ -22,12 +22,15 @@ export class Vehicle {
 
   distance(x, z) { return Math.hypot(x - this.x, z - this.z); }
 
-  /** sits on the ground: height and pitch from under both axles */
+  /** lies on the ground: height and pitch from under both axles, and with four wheels the side slope too */
   settle(heightAt) {
-    const half = this.def.wheelbase / 2, f = this.point(0, half), b = this.point(0, -half);
-    const hf = heightAt(f.x, f.z), hb = heightAt(b.x, b.z);
-    this.y = (hf + hb) / 2;
-    this.pitch = Math.atan2(hf - hb, this.def.wheelbase);
+    const { wheelbase, track = 0 } = this.def;
+    const at = (side, along) => { const p = this.point(side, along); return heightAt(p.x, p.z); };
+    const half = wheelbase / 2, w = track / 2;                     // +side is the rider's left
+    const fl = at(w, half), fr = at(-w, half), bl = at(w, -half), br = at(-w, -half);
+    this.y = (fl + fr + bl + br) / 4;
+    this.pitch = Math.atan2((fl + fr - bl - br) / 2, wheelbase);
+    this.tilt = track ? Math.atan2((fl + bl - fr - br) / 2, track) : 0;
   }
 
   /**

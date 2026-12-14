@@ -1,0 +1,959 @@
+{
+  "schemaVersion": 1,
+  "engine": "wav",
+  "sounds": {
+    "alpine-treeline-after-dusk-loop": {
+      "loopable": true,
+      "level": "balanced",
+      "masterSha256": "895139faccc15aadb7e6229a59b50c94234d46ec7b710e3c5bc7ac3ced5067c9",
+      "files": [
+        {
+          "path": "audio/alpine-treeline-after-dusk-loop-01.wav",
+          "sha256": "185e872602e303febe164df5112ccb32ff033bfa7ec8494793b6ad062283ed85",
+          "seed": 104729
+        },
+        {
+          "path": "audio/alpine-treeline-after-dusk-loop-02.wav",
+          "sha256": "125b221fb7fe64ea37f73134f56120ce5446fd078ac73c17bb85b9d0c3052f9b",
+          "seed": 112920
+        },
+        {
+          "path": "audio/alpine-treeline-after-dusk-loop-03.wav",
+          "sha256": "66dc08922238bd4aa0436bed7bc902518f0edf091ccd10a54eaf5fe31cee114a",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "wind medium brisk breeze through stiff dry corn stalks or grass gusty rustling.flac",
+          "author": "kyles",
+          "url": "https://freesound.org/people/kyles/sounds/454363/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "Night crickets",
+          "author": "Vrymaa",
+          "url": "https://freesound.org/people/Vrymaa/sounds/734642/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "bicycle-coasting-freewheel": {
+      "loopable": true,
+      "level": "balanced",
+      "masterSha256": "c9da54126129aac25b4c45e29ae0e96bb98de49ae46a2238b890bc178e0caee0",
+      "files": [
+        {
+          "path": "audio/bicycle-coasting-freewheel-01.wav",
+          "sha256": "df60e02be05f2ff61f966f1f81c0e7572788176dfca33a297128c21a369becbe",
+          "seed": 104729
+        },
+        {
+          "path": "audio/bicycle-coasting-freewheel-02.wav",
+          "sha256": "ac95ea09f5a05e65d03b1b0a0d8f2760a42c2a75fb4589a4f5892867f58207fe",
+          "seed": 112920
+        },
+        {
+          "path": "audio/bicycle-coasting-freewheel-03.wav",
+          "sha256": "023870f41750476e4ad8db499ab3352d4d639896e61ba108b559fcd3367f389a",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "freewheel.wav",
+          "author": "stib",
+          "url": "https://freesound.org/people/stib/sounds/494328/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-27"
+        }
+      ]
+    },
+    "canvas-kayak-in-a-cove-arrival-splash": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "c2cc5505e4da5213d346d7305e36b8dc8fac2c2572d56bc1c601345bd23a9159",
+      "files": [
+        {
+          "path": "audio/canvas-kayak-in-a-cove-arrival-splash-01.wav",
+          "sha256": "6b4813f08ffca5ea701e02e0045572838499d4dbe2d2fdffceb801ac7bacb5d6",
+          "seed": 104729
+        },
+        {
+          "path": "audio/canvas-kayak-in-a-cove-arrival-splash-02.wav",
+          "sha256": "c494725620a44912422668976bb34b73d2369a8a1f5cb97a18da1823d08600ed",
+          "seed": 112920
+        },
+        {
+          "path": "audio/canvas-kayak-in-a-cove-arrival-splash-03.wav",
+          "sha256": "b5c9edc37055936c4bfa89678a961b6c13656afebd803ca8bf863a50aaab6950",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Water Splash",
+          "author": "felix.blume",
+          "url": "https://freesound.org/people/felix.blume/sounds/434978/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "water splash",
+          "author": "audiosmedia",
+          "url": "https://freesound.org/people/audiosmedia/sounds/243519/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "canvas-kayak-in-a-cove-paddle-stroke": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "0ad20962d37f71f4bb8e826c5127a60c0a482ce9d0ee5ef65535514790300b9b",
+      "files": [
+        {
+          "path": "audio/canvas-kayak-in-a-cove-paddle-stroke-01.wav",
+          "sha256": "4997e2c13c6f313da83cd144a1d9c1d173e30088d56f577f4a83feffb768892b",
+          "seed": 104729
+        },
+        {
+          "path": "audio/canvas-kayak-in-a-cove-paddle-stroke-02.wav",
+          "sha256": "be3eab11fc9d3cce35f20abffa7f351647166273477f136c0b411b2ab253303b",
+          "seed": 112920
+        },
+        {
+          "path": "audio/canvas-kayak-in-a-cove-paddle-stroke-03.wav",
+          "sha256": "1811e2018ac8aabf532088c5f75bd8d30db4be770c433112cf002e803dc7b726",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "water splash",
+          "author": "audiosmedia",
+          "url": "https://freesound.org/people/audiosmedia/sounds/243519/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "rowing boat from inside.wav",
+          "author": "Fenodyrie",
+          "url": "https://freesound.org/people/Fenodyrie/sounds/588307/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "coin-pickup-chime": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "bc10419d4e4ac513d4a90b943b999c87ed1ee135c03d350a799942eb1da68160",
+      "files": [
+        {
+          "path": "audio/coin-pickup-chime-01.wav",
+          "sha256": "9a37d46242fb238bf17094fe9ab13de65c3cbd5f68aa4b29aba5bd6e0b39922e",
+          "seed": 104729
+        },
+        {
+          "path": "audio/coin-pickup-chime-02.wav",
+          "sha256": "3ee86b5649051302ccb1bc47115cdea34c6676e524a5cd32d00edac578e0081e",
+          "seed": 112920
+        },
+        {
+          "path": "audio/coin-pickup-chime-03.wav",
+          "sha256": "9232d7820f727286085c598c52215d36e9ede9888ed31739346be077c66d606d",
+          "seed": 121111
+        }
+      ],
+      "credits": []
+    },
+    "counter-ratchet-increments-once": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "d55ed1b8fa9685c00676fec87006dc8bd748d435b8dd6bedf97f585d720c045d",
+      "files": [
+        {
+          "path": "audio/counter-ratchet-increments-once-01.wav",
+          "sha256": "6c3fc3b22eafcd8119a66ad3f681ac2fb95534d6bd4d9da74bbe873a04168a6c",
+          "seed": 104729
+        },
+        {
+          "path": "audio/counter-ratchet-increments-once-02.wav",
+          "sha256": "ff74b4c4ee22b716c2cd5893f4581cbc4c6efa11fa5cb7da4a044f6d75d7f200",
+          "seed": 112920
+        },
+        {
+          "path": "audio/counter-ratchet-increments-once-03.wav",
+          "sha256": "1456fdc356f1446e0d63df0301360d91c42b250b98216ec2eeab3d9422b95657",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Ratchet Wrench Fast Multiple",
+          "author": "Rudmer_Rotteveel",
+          "url": "https://freesound.org/people/Rudmer_Rotteveel/sounds/591529/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "Normal click",
+          "author": "Breviceps",
+          "url": "https://freesound.org/people/Breviceps/sounds/448086/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "dry-sand-footstep": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "fcdb254fd9bf45afa7f41b6b8bd4c40929eab8915700cb128b089e4d2c9c2163",
+      "files": [
+        {
+          "path": "audio/dry-sand-footstep-01.wav",
+          "sha256": "4209f8fdf4377e6e0561a6b19377c609b5026013d6d7b58486e3d1eb81290171",
+          "seed": 104729
+        },
+        {
+          "path": "audio/dry-sand-footstep-02.wav",
+          "sha256": "d536436c9dae9d96d640ddadbb3ba09e16e60e8343c212ef4b5258b2bad520df",
+          "seed": 112920
+        },
+        {
+          "path": "audio/dry-sand-footstep-03.wav",
+          "sha256": "2ea4a25726f5c69d04482dbd85bf1c468a1c2fb3b00f59886aca31a135657b54",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Footsteps on Sand.wav",
+          "author": "BrendanSound12",
+          "url": "https://freesound.org/people/BrendanSound12/sounds/445155/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "duck-answers-across-a-pool": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "81b672856a20fde68c5e3d9fe7c4af7dbf138b1f7bb89625336e31ea659a4784",
+      "files": [
+        {
+          "path": "audio/duck-answers-across-a-pool-01.wav",
+          "sha256": "58878ca93432eda92d4be43780a335eb1f2ddcf257e20aea8cfbfca7d4d5b086",
+          "seed": 104729
+        },
+        {
+          "path": "audio/duck-answers-across-a-pool-02.wav",
+          "sha256": "fc31ecfdc47513c113407dce195756a7dfbd0d5b212b53c97a88cd8de4757636",
+          "seed": 112920
+        },
+        {
+          "path": "audio/duck-answers-across-a-pool-03.wav",
+          "sha256": "75c51f890b39d094f668a907410f733d6135763f72970718ff024e508065aedc",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Hundreds of ducks.wav",
+          "author": "spurioustransients",
+          "url": "https://freesound.org/people/spurioustransients/sounds/591702/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "duck-quacks": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "144f101132d90e29cdd7c3e5f8e7f778f153ccbfe3789d6b4d16af5407b4edfd",
+      "files": [
+        {
+          "path": "audio/duck-quacks-01.wav",
+          "sha256": "63a056aaf5b7b7b86f5808aeb0275fb14d5707e0f6a19a917ae9656bec002d53",
+          "seed": 104729
+        },
+        {
+          "path": "audio/duck-quacks-02.wav",
+          "sha256": "7f5d2febdeed45dea7df7adead012414d74510719738bc138d9f00e662ed7ca3",
+          "seed": 112920
+        },
+        {
+          "path": "audio/duck-quacks-03.wav",
+          "sha256": "ece8f18bb65d95408d1ca8a1698086e847e5605b85e1e4352e2051f20069e750",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Hundreds of ducks.wav",
+          "author": "spurioustransients",
+          "url": "https://freesound.org/people/spurioustransients/sounds/591702/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "frog-chorus-below-a-footbridge": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "b06d1bf2294f8eeb998501285e263d99364da2a3660adf7cd24a74c5d9e157aa",
+      "files": [
+        {
+          "path": "audio/frog-chorus-below-a-footbridge-01.wav",
+          "sha256": "38bcc4112dc30a0deda511ba488af1bdfa20f2a2c5fc7d0477f0826aeca56523",
+          "seed": 104729
+        },
+        {
+          "path": "audio/frog-chorus-below-a-footbridge-02.wav",
+          "sha256": "5752f90767c96764eb998c521b00a857bad315c6e95884386c298dfb6bc3c49c",
+          "seed": 112920
+        },
+        {
+          "path": "audio/frog-chorus-below-a-footbridge-03.wav",
+          "sha256": "75960c483aa91e8f5ab7a199b7d929407644862112cbd82fc0865a31994637ba",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Many Frogs at Night in Marsh.wav",
+          "author": "bmacphail",
+          "url": "https://freesound.org/people/bmacphail/sounds/569543/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "Small brook, stream, water sound",
+          "author": "SamsterBirdies",
+          "url": "https://freesound.org/people/SamsterBirdies/sounds/584269/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "grass-footstep": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "849565c14c1ec897179c7bd6d856504fdded4afbc04a9bac0e0df829a21cf8a1",
+      "files": [
+        {
+          "path": "audio/grass-footstep-01.wav",
+          "sha256": "20974fd0e07513e955f1633a3642360e347d6efa08cfc7e559c7b7179892e778",
+          "seed": 104729
+        },
+        {
+          "path": "audio/grass-footstep-02.wav",
+          "sha256": "22f076772d7f66673012cb26c66ed150d54c0c74469e056dc38a4a248e17dd18",
+          "seed": 112920
+        },
+        {
+          "path": "audio/grass-footstep-03.wav",
+          "sha256": "8bef7a1d38c13e6a529515b3b740364c33c84d902bd7857b0ce298b41570f40e",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Footsteps_Mountain_Boots_Grass_Mono.wav",
+          "author": "Nox_Sound",
+          "url": "https://freesound.org/people/Nox_Sound/sounds/556042/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "hardwood-footstep": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "007f82b0e8f29368d2fd5e3d1762506f772d4749054fc71463883af9144ac6ee",
+      "files": [
+        {
+          "path": "audio/hardwood-footstep-01.wav",
+          "sha256": "002d267dcfc19f64b19bca7560214c3a4b3a0827a1d135fbea241c9355838989",
+          "seed": 104729
+        },
+        {
+          "path": "audio/hardwood-footstep-02.wav",
+          "sha256": "b18f7deee9dd01e6c60cc722bb70107cfea652713b0a3d8947fc50dd14856044",
+          "seed": 112920
+        },
+        {
+          "path": "audio/hardwood-footstep-03.wav",
+          "sha256": "52936e1448a9fd05315e3de60a1aa479b096c6719d4e8c328124fbc924afb64c",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Footsteps on wood floor",
+          "author": "IENBA",
+          "url": "https://freesound.org/people/IENBA/sounds/485421/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "house-sparrow-contact-call": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "bd97b8a2405b68f3c6fbaa89827de667a57fd8a8d5e9fd5bd32d64bba1698a2f",
+      "files": [
+        {
+          "path": "audio/house-sparrow-contact-call-01.wav",
+          "sha256": "0701eca1c080598e9412ee3652bd0987fed975b88486363dbb427a562031408a",
+          "seed": 104729
+        },
+        {
+          "path": "audio/house-sparrow-contact-call-02.wav",
+          "sha256": "719edd96e3b32bf963074b9fd76f3d4673b22432b285c391ddb426fe8eabd998",
+          "seed": 112920
+        },
+        {
+          "path": "audio/house-sparrow-contact-call-03.wav",
+          "sha256": "3ee45967156a5c0bda73fa00e49df16b370743dcd425f9b2cc8cc5aa760d58c9",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "House sparrow.wav",
+          "author": "straget",
+          "url": "https://freesound.org/people/straget/sounds/404663/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "light-rain-loop": {
+      "loopable": true,
+      "level": "balanced",
+      "masterSha256": "aa9ffdafca5ef69bdffebcf5d9c81f31100faf3ed1e1e9adc232883060193ce3",
+      "files": [
+        {
+          "path": "audio/light-rain-loop-01.wav",
+          "sha256": "fbb5876067b2e9071fc8db8f35bfeb2f0430cb4b6f12f6ded74bf49c4de37712",
+          "seed": 104729
+        },
+        {
+          "path": "audio/light-rain-loop-02.wav",
+          "sha256": "47528b6db9c6d9ea57c877bc67ec3bccd805ecaf26c5e4e252b5ed2f5a8c8755",
+          "seed": 112920
+        },
+        {
+          "path": "audio/light-rain-loop-03.wav",
+          "sha256": "65e9898af68b9777332a438778b47e745c3f06c7701679e6a489bc609f6bea5c",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "08-24-rain-car-windscreen",
+          "author": "DanielHren",
+          "url": "https://freesound.org/people/DanielHren/sounds/750219/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "linen-match-cut": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "845bbc488d148adb9ceb34a8df53ed636fb41cb58049c07793931ba3501bab88",
+      "files": [
+        {
+          "path": "audio/linen-match-cut-01.wav",
+          "sha256": "66c7dedeeea8ba295bed9278fde965a6a639218367b9932b9999259082fd3c12",
+          "seed": 104729
+        },
+        {
+          "path": "audio/linen-match-cut-02.wav",
+          "sha256": "6a6d744bda8c171cb57474fecd66565fc91795d8d6e021bd18901a07692a09a9",
+          "seed": 112920
+        },
+        {
+          "path": "audio/linen-match-cut-03.wav",
+          "sha256": "5ce48eabade446d46f28e808ce91f26c4e5295882a83506163def1ed06d34a02",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Foley_Clothes_Jacket_Whoosh_Sequence_Stereo.wav",
+          "author": "Nox_Sound",
+          "url": "https://freesound.org/people/Nox_Sound/sounds/495390/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "mechanical-ui-click": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "a8d84f17c9d6e1f5a8750cc89ea7acebc4833efd736985643fb06e3090b02d18",
+      "files": [
+        {
+          "path": "audio/mechanical-ui-click-01.wav",
+          "sha256": "75308484dc2bb2da53509ec1038a54facffb9585879b7505e5bd6c34c712ce91",
+          "seed": 104729
+        },
+        {
+          "path": "audio/mechanical-ui-click-02.wav",
+          "sha256": "c6241a566f427455dd586bba3d7766919900dad451df70b8b2c343b6bb1a00c0",
+          "seed": 112920
+        },
+        {
+          "path": "audio/mechanical-ui-click-03.wav",
+          "sha256": "7ed86e46c3c0c901d4bb5f21ed29347bf3e1b234b968624fad49144b8337f8fd",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Light Switch ON / OFF",
+          "author": "FillSoko",
+          "url": "https://freesound.org/people/FillSoko/sounds/257958/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "motorcycle-steady-engine-loop": {
+      "loopable": true,
+      "level": "balanced",
+      "masterSha256": "9b7b7b3ceae99506bbd41c54b4503b708350039246656234c3378e279f540a5a",
+      "files": [
+        {
+          "path": "audio/motorcycle-steady-engine-loop-01.wav",
+          "sha256": "5be1f910d6e431a5011abfb638c367415d6465ac24e8eb73f9942fc5e5cbbeb5",
+          "seed": 104729
+        },
+        {
+          "path": "audio/motorcycle-steady-engine-loop-02.wav",
+          "sha256": "9d12101913a26f87838eb64e3161744955b5c6dd6f3cd4df28b6a1d7fa8632ec",
+          "seed": 112920
+        },
+        {
+          "path": "audio/motorcycle-steady-engine-loop-03.wav",
+          "sha256": "d29ee4dc7676a28f9c41e4358c9aba6e85e55fd72489b8c9cbce8e5afce53226",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Single Cylinder Motorcycle",
+          "author": "richwise",
+          "url": "https://freesound.org/people/richwise/sounds/361407/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "pasture-breeze-stalks-loop": {
+      "loopable": true,
+      "level": "balanced",
+      "masterSha256": "325f4d7de73ff87be8bbf6809ca51eb187053440df82fb1b00079266cdec4bfe",
+      "files": [
+        {
+          "path": "audio/pasture-breeze-stalks-loop-01.wav",
+          "sha256": "ec92a330ca2d9440c019ab04fb369e26dd34017e50c72227a3f948a7f00f24ed",
+          "seed": 104729
+        },
+        {
+          "path": "audio/pasture-breeze-stalks-loop-02.wav",
+          "sha256": "a02acce2c945cabf5fc549b5a18aacb7fe6e222f10432a1c3dbaa08dfe45de5a",
+          "seed": 112920
+        },
+        {
+          "path": "audio/pasture-breeze-stalks-loop-03.wav",
+          "sha256": "a289be60c9856862d56c1a905c9005b4c47f16f3f22ce8da16a4cd96eb95a10f",
+          "seed": 121111
+        }
+      ],
+      "credits": []
+    },
+    "quest-accepted-chime": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "0378336fb286b1a24e6356a0b93446ea647e53433fd72d12a2b4a1de559ef872",
+      "files": [
+        {
+          "path": "audio/quest-accepted-chime-01.wav",
+          "sha256": "18bdff1cdf5e6f29e57bda32ed61e81baab24ae412062c5a5721263651dd6379",
+          "seed": 104729
+        },
+        {
+          "path": "audio/quest-accepted-chime-02.wav",
+          "sha256": "ea99ebfb542206d2ee702faef9756738f0999dd01a5bb937a2bd25b7e1e7566a",
+          "seed": 112920
+        },
+        {
+          "path": "audio/quest-accepted-chime-03.wav",
+          "sha256": "e98d3ebeffdca3a3e32c95c9e89f90605c2361f4e0294ddde5c697b277661a63",
+          "seed": 121111
+        }
+      ],
+      "credits": []
+    },
+    "quest-completed-chime": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "f363a7861927ea428afa35075ec66bdb150a3267d4f4e0c33928ad30c9e0d8db",
+      "files": [
+        {
+          "path": "audio/quest-completed-chime-01.wav",
+          "sha256": "638bbf25decc4930d25c823f52747d245339b56f420bc9eab548a3d295d842c3",
+          "seed": 104729
+        },
+        {
+          "path": "audio/quest-completed-chime-02.wav",
+          "sha256": "86f354795f077763e9d1b57cc78041752efe716f9233293f4a033f6e74e9eb3a",
+          "seed": 112920
+        },
+        {
+          "path": "audio/quest-completed-chime-03.wav",
+          "sha256": "32fb80cd7ccd389fe6cb258fc1168f29105393f7aba120c9850c60b2dc66db5b",
+          "seed": 121111
+        }
+      ],
+      "credits": []
+    },
+    "robin-on-a-nearby-fence": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "11e5669cca9917d3e955595ff272785aeb240ba2cfae33df37e123b8045eed31",
+      "files": [
+        {
+          "path": "audio/robin-on-a-nearby-fence-01.wav",
+          "sha256": "0a898e1a04ba6c9844575e66cbf1a872e57b4d184244761e856e2bfa128b9125",
+          "seed": 104729
+        },
+        {
+          "path": "audio/robin-on-a-nearby-fence-02.wav",
+          "sha256": "06b962d7a57d7126136071a7bbb812693d1d9cd1019f207b94727705750fb383",
+          "seed": 112920
+        },
+        {
+          "path": "audio/robin-on-a-nearby-fence-03.wav",
+          "sha256": "93f2ba212026eee0bf24c6e3d94bdf1b520711f93ed880456775c13ee7e6822e",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Robin singing",
+          "author": "naturenotesuk",
+          "url": "https://freesound.org/people/naturenotesuk/sounds/418425/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "robin-sings-then-changes-branch": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "1085310e5460b7a0709dd51bd2e46a3cdf36d38beebd1d352ca5149cac9d23f4",
+      "files": [
+        {
+          "path": "audio/robin-sings-then-changes-branch-01.wav",
+          "sha256": "5e4d37094d4e58fd8c0719a460533d4b163ec51f0ae9520ad6d4d94ae3090a1c",
+          "seed": 104729
+        },
+        {
+          "path": "audio/robin-sings-then-changes-branch-02.wav",
+          "sha256": "acd2df6e3e0713c2ecd0e23e3722295957149d96e1e5e39a81e75f1d957d6c1f",
+          "seed": 112920
+        },
+        {
+          "path": "audio/robin-sings-then-changes-branch-03.wav",
+          "sha256": "e180c6e29c4dc414053bcfa6b8a17ef0d2835c1d42b6be39ae068e932452f7cb",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Robin singing",
+          "author": "naturenotesuk",
+          "url": "https://freesound.org/people/naturenotesuk/sounds/418425/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "Bird chirps then takes off flapping wings .wav",
+          "author": "Ambient-X",
+          "url": "https://freesound.org/people/Ambient-X/sounds/682534/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "Rustling Leaves.wav",
+          "author": "FunWithSound",
+          "url": "https://freesound.org/people/FunWithSound/sounds/406099/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "shallow-water-burst": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "93096338254f41afaea5ef11dd37a48502aec167efb79abfbc3ac7ddd42f2c93",
+      "files": [
+        {
+          "path": "audio/shallow-water-burst-01.wav",
+          "sha256": "bc8ecd32ceb455caac02555f1ecc06d9342c6095f69f4a69f6b167e6cd479977",
+          "seed": 104729
+        },
+        {
+          "path": "audio/shallow-water-burst-02.wav",
+          "sha256": "37b51c5c9366e428619e2a5b85c0313580a16dba8e5810e52850bf694af3bb70",
+          "seed": 112920
+        },
+        {
+          "path": "audio/shallow-water-burst-03.wav",
+          "sha256": "fa806e8ffc2d4cefdadfa13099932d624068c7241d77a0736e50af41e2c475cd",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Firecracker Explosion",
+          "author": "unfa",
+          "url": "https://freesound.org/people/unfa/sounds/609588/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "Splashing Footsteps Shallow Water",
+          "author": "ChristopherJngs",
+          "url": "https://freesound.org/people/ChristopherJngs/sounds/861369/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "shallow-water-footstep": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "49ce15c4ddb09d6399d2fa789a3a81a15622b4de0b2356c283471cc92857426d",
+      "files": [
+        {
+          "path": "audio/shallow-water-footstep-01.wav",
+          "sha256": "2c589375fb45a2ff77b4b3178b3d105ff4dbbfa5ba1de86ca34cd34c232a9681",
+          "seed": 104729
+        },
+        {
+          "path": "audio/shallow-water-footstep-02.wav",
+          "sha256": "2624d26c71a6d9ea766a8bdac9f945683a8708972e8635528e69071b0fea37fb",
+          "seed": 112920
+        },
+        {
+          "path": "audio/shallow-water-footstep-03.wav",
+          "sha256": "1692099674054ba99914078638d6552c9bda675df65b4ddea4893a5fcb02bfc7",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Splashing Footsteps Shallow Water",
+          "author": "ChristopherJngs",
+          "url": "https://freesound.org/people/ChristopherJngs/sounds/861369/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "soft-air-match-cut": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "11fc8da7346b0a9d68dea298a048a1a9a7791462ed95b9fed6383b1ee1455aac",
+      "files": [
+        {
+          "path": "audio/soft-air-match-cut-01.wav",
+          "sha256": "52e049065da8191911db0bcba053196bfb7b294605cc9e659d99ed0c4ff18913",
+          "seed": 104729
+        },
+        {
+          "path": "audio/soft-air-match-cut-02.wav",
+          "sha256": "4ee7daad3eb579fc77f665bed58baf6d41de6a809b5ff1019e4d29f7f48ad8e0",
+          "seed": 112920
+        },
+        {
+          "path": "audio/soft-air-match-cut-03.wav",
+          "sha256": "f7a4b6b91d9dcf375c5ddeb81e7543a7ed426d1eedd793ef3f688e3b896d12a2",
+          "seed": 121111
+        }
+      ],
+      "credits": []
+    },
+    "thunder-across-a-reed-lake-long-rolling-front": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "3a0c2cfbb40a4a19c185fd3b21992829f88a4aad48cf9353c2b3a16bdbbcfd0d",
+      "files": [
+        {
+          "path": "audio/thunder-across-a-reed-lake-long-rolling-front-01.wav",
+          "sha256": "2ce42d896265e43af497df641998dd8fddd467b52a01c73414de5c84a9f9bb45",
+          "seed": 104729
+        },
+        {
+          "path": "audio/thunder-across-a-reed-lake-long-rolling-front-02.wav",
+          "sha256": "5b8e20fb5f50825a7383e4eff1edc5720095752fc32d75e2dccba7f85277e4e2",
+          "seed": 112920
+        },
+        {
+          "path": "audio/thunder-across-a-reed-lake-long-rolling-front-03.wav",
+          "sha256": "ebc8c86e8ece42d2db4395ff56d1153696045e8206a6f4f72daa3908c531f286",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Thunderclap",
+          "author": "Fission9",
+          "url": "https://freesound.org/people/Fission9/sounds/534023/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "thunder-across-a-reed-lake-sharp-clap-and-return": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "cf389e336143cb4805b8df2713051bc0cddee6a695e40179ac621751844ff0e0",
+      "files": [
+        {
+          "path": "audio/thunder-across-a-reed-lake-sharp-clap-and-return-01.wav",
+          "sha256": "c86397f2cb6afdb703571a8c1552a7adb2268d5a87a2d64e741da773833db7c7",
+          "seed": 104729
+        },
+        {
+          "path": "audio/thunder-across-a-reed-lake-sharp-clap-and-return-02.wav",
+          "sha256": "5f561b0b10ec324473ff1827f4ecc5f00b6087c228a66d4281a43b98ad1932d7",
+          "seed": 112920
+        },
+        {
+          "path": "audio/thunder-across-a-reed-lake-sharp-clap-and-return-03.wav",
+          "sha256": "3927ab9d1c794f8dccf00708bf98b538ba39c9cd17cb2538dde338aaac6b505a",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Thunderclap",
+          "author": "Fission9",
+          "url": "https://freesound.org/people/Fission9/sounds/534023/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "thunder-across-a-reed-lake-split-peal-crossing-overhead": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "006f427fa67f289f654e62f2b6b0a9f7a9809fc0e96bace1f39886294fc4d7e0",
+      "files": [
+        {
+          "path": "audio/thunder-across-a-reed-lake-split-peal-crossing-overhead-01.wav",
+          "sha256": "a667c2322e6ace696cba3b77f43fd89c2d341ecf6823339624cdf57618513286",
+          "seed": 104729
+        },
+        {
+          "path": "audio/thunder-across-a-reed-lake-split-peal-crossing-overhead-02.wav",
+          "sha256": "4f78f6e06496ad6fd880b5d843272923b6ab5475324247a9c4a34a247596dc6b",
+          "seed": 112920
+        },
+        {
+          "path": "audio/thunder-across-a-reed-lake-split-peal-crossing-overhead-03.wav",
+          "sha256": "b1aad52607580801b0d26505ffa3946bf3687567a771392f3d4415a5332afb5a",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Thunderclap",
+          "author": "Fission9",
+          "url": "https://freesound.org/people/Fission9/sounds/534023/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "tractor-diesel-steady-emitter": {
+      "loopable": true,
+      "level": "balanced",
+      "masterSha256": "18a6e6792d4f6398a05bcd5eb720a8e6d08e20e9efd5511bc925cf061e829756",
+      "files": [
+        {
+          "path": "audio/tractor-diesel-steady-emitter-01.wav",
+          "sha256": "43f73985794213a2cf2abb0b6191360f40a467760acea07d948f17829f63f371",
+          "seed": 104729
+        },
+        {
+          "path": "audio/tractor-diesel-steady-emitter-02.wav",
+          "sha256": "ec8af3b0198b3c5469959b6ad4aa8a318a88a9c0305f1b1250cfc84c64fe41ae",
+          "seed": 112920
+        },
+        {
+          "path": "audio/tractor-diesel-steady-emitter-03.wav",
+          "sha256": "567e4a3f53caa1b5abb72ef935f9486cbbfe62d46b83f55fb989a873621c4fca",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Tractor Engine",
+          "author": "lucasfuchs",
+          "url": "https://freesound.org/people/lucasfuchs/sounds/518294/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        },
+        {
+          "title": "Diesel engine idle and gas",
+          "author": "Iridiuss",
+          "url": "https://freesound.org/people/Iridiuss/sounds/399773/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    },
+    "water-drops-from-spout": {
+      "loopable": false,
+      "level": "balanced",
+      "masterSha256": "e5623ea91639244b18cacad8ab1d156bb22c51c92a755933af2e0d328a23ae0a",
+      "files": [
+        {
+          "path": "audio/water-drops-from-spout-01.wav",
+          "sha256": "29caea731d7ee456d5bf12c37b87e5cfbd2ff246c3c0f31f1f9d3271db7f1d0d",
+          "seed": 104729
+        },
+        {
+          "path": "audio/water-drops-from-spout-02.wav",
+          "sha256": "c3ad0657db7a4c2185ea6088bc3ad4bf4b2acd265c39ca6fe135e378f52155b7",
+          "seed": 112920
+        },
+        {
+          "path": "audio/water-drops-from-spout-03.wav",
+          "sha256": "29caea731d7ee456d5bf12c37b87e5cfbd2ff246c3c0f31f1f9d3271db7f1d0d",
+          "seed": 121111
+        }
+      ],
+      "credits": [
+        {
+          "title": "Waterdrop falling on water surface",
+          "author": "damarlo",
+          "url": "https://freesound.org/people/damarlo/sounds/736528/",
+          "license": "CC0-1.0",
+          "verifiedOn": "2026-11-21"
+        }
+      ]
+    }
+  }
+}

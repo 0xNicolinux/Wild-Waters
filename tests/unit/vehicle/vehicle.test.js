@@ -45,6 +45,13 @@ describe('land vehicles', () => {
       expect(Math.hypot(hip.y - y, hip.z - z)).toBeLessThan(LEG);
     }
   });
+  it('lie over on a side slope, the car by its four wheels', () => {
+    const slope = { heightAt: (x) => 1 + x * 0.3 };                // higher to the left (+x, heading +z)
+    const car = make(); car.settle(slope.heightAt);
+    expect(car.tilt).toBeCloseTo(Math.atan(0.3), 3);
+    const bike = make('bicycle'); bike.settle(slope.heightAt);
+    expect(bike.tilt).toBe(0);                                     // two wheels in line stay upright
+  });
   it('stop at the water and at a bank too steep', () => {
     const lake = { heightAt: (x, z) => (z > 10 ? -1 : 1) };
     const v = make(); drive(v, 8, { forward: 1 }, lake);
@@ -68,6 +75,14 @@ describe('land vehicles', () => {
     const v = make();
     expect(nearestVehicle([v], 1, 0)).toBe(v);
     expect(nearestVehicle([v], 30, 0)).toBeNull();
+  });
+  it('keep camp upgrades bought at the market', () => {
+    const store = new Map(), storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+    const wallet = { coins: 300, spend(n) { if (n > this.coins) return false; this.coins -= n; return true; } };
+    const p = new Progress(storage, SHOP, BAITS, ITEMS);
+    expect(p.buyCampUpgrade(wallet, { id: 'lights', price: 250 })).toBe(true);
+    expect(p.buyCampUpgrade(wallet, { id: 'cabin', price: 2200 })).toBe(false);
+    expect([...new Progress(storage, SHOP, BAITS, ITEMS).campUpgrades]).toEqual(['lights']);
   });
   it('are bought once and stay bought', () => {
     const store = new Map(), storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };

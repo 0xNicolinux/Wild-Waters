@@ -1,7 +1,9 @@
 {
-  "_doc": "The village stall (src/game/progress.js, src/ui/market.js). stall: where it stands; reach: metres to open it with key. baits: how many come in a pack and its price (baits.json ids). rods: barBonus widens the minigame bar (track is 0..1), castBonus adds metres to the longest cast; the first rod is the one a new game has.",
+  "_doc": "The village market (src/game/progress.js, src/ui/market.js, src/render/market.js). stall: where it stands; reach: metres to open it with key; named: metres within which the place panel says Mercado. clear: circles where no plants grow. keeper: how far forward of the centre the seller stands; keeperStep: the step behind the counter; keeperSide: along the counter. baits: how many come in a pack and its price (baits.json ids). rods: barBonus widens the minigame bar (track is 0..1), castBonus adds metres to the longest cast; the first rod is the one a new game has.",
   "key": "KeyE",
-  "stall": { "x": -856, "z": -250, "yaw": 90, "reach": 4.5 },
+  "stall": { "x": -856, "z": -250, "yaw": 90, "reach": 4.5, "named": 16 },
+  "keeper": 0.9, "keeperStep": 0.34, "keeperSide": -0.45,
+  "clear": [ { "x": -856, "z": -250, "r": 5 }, { "x": -852, "z": -250, "r": 4.5 }, { "x": -856, "z": -260.5, "r": 5 } ],
   "boat": { "price": 1200, "name": "Bote a remo", "note": "Fica no píer da vila." },
   "baits": [
     { "id": "minhoca", "pack": 10, "price": 40 },

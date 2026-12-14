@@ -56,6 +56,7 @@ import { makeCampLoop } from './game/campLoop.js';
 import { makeCampHud } from './ui/campHud.js';
 import CAMP from './data/camp.json';
 import { makeLandmarks } from './render/landmarks.js';
+import { marketFloor } from './render/market.js';
 import { Vehicle, nearestVehicle } from './game/vehicle.js';
 import { makeVehicleView } from './render/vehicles.js';
 import VEHICLES from './data/vehicles.json';
@@ -110,7 +111,7 @@ async function boot() {
   const audio = new GameAudio(AUDIO, window);
   const calls = new Calls(AUDIO), steps = new Steps(AUDIO);
   // what was true last frame, to hear the changes
-  const heard = { coins: null, splash: 0, throttle: 0, reel: 0, fishY: -1 };
+  const heard = { upgrades: 0, coins: null, splash: 0, throttle: 0, reel: 0, fishY: -1 };
   /** plays something that happens at a place in the world */
   const playAt = (voice, at, yaw, range = AUDIO.range) => { const s = spatial(at.x - player.pos.x, at.z - player.pos.z, yaw, range); audio.play(voice, s); };
   const splashAt = qs.get('splash')?.split(',').map(Number);
@@ -166,7 +167,7 @@ async function boot() {
 
   // play mode
   let player = null, follow = null, input = null, move = null, fishing = null, hud = null, menu = null, wallet = null, map = null, discovery = null, camp = null, market = null, progress = null, stallPrompt = null;
-  let garage = [], ride = null, ridePrompt = null, rideWorld = null;
+  let keeper = null, garage = [], ride = null, ridePrompt = null, rideWorld = null;
   let openBucket = null;
   let boat = null, boatView = null, rower = null, schools = null, schoolsView = null, flora = null, fauna = null, faunaView = null, hooked = null;
   let hands = null, hotbar = null, worldItems = null, handsNow = { action: null, searching: null, event: null };
@@ -182,7 +183,7 @@ async function boot() {
     discovery = new Discovery(localStorage, MAP);
     progress = new Progress(localStorage, SHOP, BAITS, ITEMS);
     fishing = makeFishingLoop(P, fisher, tod, weather, progress, (x, z, r) => schools?.at(x, z, r) ?? null);
-    hud = makeHud(ui, P.terrain, { ...MENU.minimap, village: WORLD.village });
+    hud = makeHud(ui, P.terrain, { ...MENU.minimap, village: SHOP.stall });
     const look = (qs.get('look') ?? '').split(',').filter(Boolean).map((v) => Number(v) * Math.PI / 180);
     if (look.length) { follow.yaw = look[0]; if (look.length > 1) follow.pitch = look[1]; }
     player.yaw = follow.yaw;
@@ -202,11 +203,21 @@ async function boot() {
       const [px, pz] = solids.move(x, z, x, z, 0.1);
       return Math.abs(px - x) + Math.abs(pz - z) < 1e-4;
     });
+    // whoever minds the counter, standing behind it and facing out
+    loadFisherman('f').then((woman) => {
+      const yaw = SHOP.stall.yaw * Math.PI / 180;
+      const x = SHOP.stall.x + Math.sin(yaw) * SHOP.keeper + Math.cos(yaw) * SHOP.keeperSide;
+      const z = SHOP.stall.z + Math.cos(yaw) * SHOP.keeper - Math.sin(yaw) * SHOP.keeperSide;
+      woman.root.position.set(x, marketFloor(P.terrain, SHOP.stall) + SHOP.keeperStep, z);
+      woman.root.rotation.y = yaw;
+      P.scene.add(woman.root);
+      keeper = { root: woman.root, body: woman, animator: new Animator(woman, ANIMATION) };
+    });
     rideWorld = { heightAt: (x, z) => P.terrain.heightAt(x, z), move: (x, z, nx, nz, r) => solids.move(x, z, nx, nz, r) };
     garage = VEHICLES.list.map((def) => {
       const v = new Vehicle(def, VEHICLES);
       v.settle(rideWorld.heightAt);
-      const view = makeVehicleView(P.scene, v);
+      const view = makeVehicleView(P.scene, v, rideWorld.heightAt);
       view.update();
       return { v, view };
     });
@@ -224,7 +235,7 @@ async function boot() {
     flora = makeFlora(P.scene, FLORA, {
       heightAt: (x, z) => P.terrain.heightAt(x, z), biome: (x, z) => P.terrain.biome(x, z),
       free: (x, z) => !marks.blocked(x, z, 0.2) && deckAt(LANDMARKS.pier, x, z) === null
-        && Math.hypot(x - SHOP.stall.x, z - SHOP.stall.z) > 2.5 && !camp.camps.list.some((c) => Math.hypot(x - c.x, z - c.z) < FLORA.camps),
+        && !SHOP.clear.some((c) => Math.hypot(x - c.x, z - c.z) < c.r) && !camp.camps.list.some((c) => Math.hypot(x - c.x, z - c.z) < FLORA.camps),
     });
     rower = { aboard: false, stand: 0, wake: 0, since: 0, prompt: document.createElement('div') };
     rower.prompt.className = 'stall-prompt'; rower.prompt.hidden = true;
@@ -275,14 +286,22 @@ async function boot() {
       onPlay: () => { start(); Promise.resolve(canvas.requestPointerLock?.()).catch(() => {}); },
       onSetting: (id, v) => { settings[id] = v; apply(id, v); saveSettings(localStorage, settings); },
     });
-    camp = makeCampLoop({ scene: P.scene, terrain: P.terrain, veg: { clear: P.veg.clear, blocked: (x, z, r) => P.veg.blocked(x, z, r) || marks.blocked(x, z, r) }, cfg: CAMP, storage: localStorage, regionOf, hud: makeCampHud(ui, CAMP.roast), follow, tod });
+    // what hangs at the camps: the biggest fish the player has, or a few common ones while there are none
+    const species = new Map(FISHING.species.map((f) => [f.id, f]));
+    const campCatches = () => {
+      const own = progress.basket.filter((f) => species.has(f.id)).sort((a, b) => b.cm - a.cm).map((f) => ({ species: species.get(f.id), cm: f.cm }));
+      return own.length ? own : CAMP.larder.map((id) => ({ species: species.get(id), cm: 45 }));
+    };
+    camp = makeCampLoop({ scene: P.scene, terrain: P.terrain, veg: { clear: (list) => P.veg.clear([...list, ...SHOP.clear]), blocked: (x, z, r) => P.veg.blocked(x, z, r) || marks.blocked(x, z, r) }, cfg: CAMP, storage: localStorage, regionOf, upgrades: progress.campUpgrades, catches: campCatches, hud: makeCampHud(ui, CAMP.roast), follow, tod });
+    heard.upgrades = progress.campUpgrades.size;
     stallPrompt = document.createElement('div');
     stallPrompt.className = 'stall-prompt'; stallPrompt.textContent = STR.market.open; stallPrompt.hidden = true;
     ui.appendChild(stallPrompt);
     ridePrompt = document.createElement('div');
     ridePrompt.className = 'stall-prompt'; ridePrompt.hidden = true;
     ui.appendChild(ridePrompt);
-    market = makeMarket(document.body, { progress, wallet, species: FISHING.species, qualities: FISHING.quality.names, vehicles: VEHICLES.list, onClose: () => {
+    market = makeMarket(document.body, { progress, wallet, species: FISHING.species, qualities: FISHING.quality.names, vehicles: VEHICLES.list, upgrades: CAMP.upgrades, onClose: () => {
+      if (progress.campUpgrades.size !== heard.upgrades) { heard.upgrades = progress.campUpgrades.size; camp.refresh(); }
       ui.hidden = false;
       input.reset();
       Promise.resolve(canvas.requestPointerLock?.()).catch(() => {});
@@ -373,8 +392,8 @@ async function boot() {
         return;                                                     // no bucket, camp or rod from the saddle
       } else if (e.code === BOAT.key && !e.repeat && !menu.isOpen && !map.isOpen && !market.isOpen && boardOrLeave()) {
         e.stopImmediatePropagation();
-      } else if (digit && !menu.isOpen && !map.isOpen && !market.isOpen) {
-        if (fishing.state.state === 'idle' && !camp.busy) { inv.select(Number(digit[1]) - 1); progress.save(); }
+      } else if (digit && !camp.busy && !menu.isOpen && !map.isOpen && !market.isOpen) {       // at the camp the digits pick the hour to wake
+        if (fishing.state.state === 'idle') { inv.select(Number(digit[1]) - 1); progress.save(); }
       } else if (e.code === 'KeyE' && !e.repeat && !menu.isOpen && !map.isOpen && !market.isOpen && !camp.busy && !rower.aboard && !nearStall() && inv.groundAt(player.pos.x, player.pos.z)?.item.type === 'bucket') {
         openBucket();
       } else if (market.isOpen) {
@@ -543,6 +562,13 @@ async function boot() {
       }
       listen(dt, one);
       faunaView.update(fauna, fishing.waterAt);
+      if (keeper) {
+        keeper.root.visible = Math.hypot(player.pos.x - SHOP.stall.x, player.pos.z - SHOP.stall.z) < 90;
+        if (keeper.root.visible) {
+          keeper.animator.update(dt, { speed: 0, walkSpeed: PLAYER.walkSpeed, runSpeed: PLAYER.runSpeed, state: 'idle', camp: 'free', yaw: keeper.root.rotation.y });
+          keeper.body.update(dt);
+        }
+      }
       flora.update(player.pos, camp.camps.list.length);
       const look = input.takeLook();
       // under way the camera swings round behind, unless the mouse is looking about
@@ -606,7 +632,7 @@ async function boot() {
       rower.since += dt;
       rower.prompt.hidden = fishing.state.busy || camp.busy || !(beside || (rower.aboard && rower.stand < 0.5 && rower.since < BOAT.hintSeconds));   // not over the rod's prompts
       rower.prompt.textContent = rower.aboard ? STR.boat.aboard : progress.boat ? STR.boat.board : STR.boat.forSale;
-      hud.update({ pos: player.pos, yaw: player.yaw, cameraYaw: follow.yaw, coins: wallet.coins, region: region.name, spot: fishing.state.bubbles, camps: camp.camps.list });
+      hud.update({ pos: player.pos, yaw: player.yaw, cameraYaw: follow.yaw, coins: wallet.coins, region: Math.hypot(player.pos.x - SHOP.stall.x, player.pos.z - SHOP.stall.z) < SHOP.stall.named ? STR.market.title : region.name, spot: fishing.state.bubbles, camps: camp.camps.list });
     }
     marks.update(dt, camera, (...a) => P.water.splash(...a));
     if (splashAt && (splashT += dt) > 0.7) { splashT = 0; P.water.splash(splashAt[0], splashAt[1], 0.16, 0.35); }

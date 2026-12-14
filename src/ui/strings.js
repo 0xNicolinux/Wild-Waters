@@ -18,7 +18,7 @@ export const STR = {
   camp: {
     place: 'Clique para montar o acampamento · B cancela', building: 'Montando o acampamento...', ready: 'Acampamento pronto!',
     water: 'Muito perto da água', steep: 'O chão é inclinado demais', trees: 'Há algo no caminho',
-    region: 'Você já tem um acampamento nesta região', near: 'Muito perto de outro acampamento',
+    near: 'Muito perto de outro acampamento',
     sit: 'E senta · Z dorme · X desmonta', roast: 'Segure para assar o marshmallow · E levanta · Z dorme',
     sleep: 'Dormir até: 1 Amanhecer · 2 Meio-dia · 3 Entardecer · 4 Noite · Z cancela',
     woke_dawn: 'Bom dia! O sol está nascendo', woke_noon: 'Você acordou ao meio-dia', woke_dusk: 'Você acordou no fim da tarde', woke_night: 'A noite chegou',
@@ -34,7 +34,7 @@ export const STR = {
   },
   market: {
     title: 'Mercado da Vila', close: 'Fechar', sell: 'Vender peixes', sellAll: 'Vender tudo', empty: 'Você não tem peixes',
-    baits: 'Iscas', rods: 'Varas', transport: 'Transporte', name: 'Mercado', owned: 'Já tem', inHand: 'Em uso', use: 'Usar', open: 'E abre o mercado',
+    baits: 'Iscas', rods: 'Varas', transport: 'Transporte', camp: 'Acampamento', tabSell: 'Vender', tabFish: 'Pesca', campNote: 'Comprou uma vez, todos os seus acampamentos ganham.', name: 'Mercado', owned: 'Já tem', inHand: 'Em uso', use: 'Usar', open: 'E abre o mercado',
   },
   boat: {
     board: 'E embarca', forSale: 'Bote à venda no mercado', aboard: 'W/S rema · A/D vira · E desce (perto da margem)',

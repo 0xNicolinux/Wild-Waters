@@ -7,9 +7,9 @@ const kg = (v) => (v < 1 ? `${Math.round(v * 1000)} g` : `${v.toFixed(2).replace
 
 /**
  * @param {HTMLElement} root
- * @param {{progress:import('../game/progress.js').Progress, wallet:{coins:number}, species:object[], qualities:string[], vehicles:object[], onClose:()=>void}} o
+ * @param {{progress:import('../game/progress.js').Progress, wallet:{coins:number}, species:object[], qualities:string[], vehicles:object[], upgrades:object[], onClose:()=>void}} o
  */
-export function makeMarket(root, { progress, wallet, species, qualities, vehicles, onClose }) {
+export function makeMarket(root, { progress, wallet, species, qualities, vehicles, upgrades, onClose }) {
   const S = STR.market;
   const el = document.createElement('div');
   el.className = 'market'; el.hidden = true;
@@ -17,6 +17,8 @@ export function makeMarket(root, { progress, wallet, species, qualities, vehicle
   const name = (id) => species.find((s) => s.id === id)?.name ?? id;
   const button = (action, id, label, on = true) => `<button type="button" data-do="${action}" data-id="${id}"${on ? '' : ' disabled'}>${label}</button>`;
   const price = (v) => `${coinSvg()} ${num(v)}`;
+
+  let tab = 'sell';
 
   function draw() {
     const fish = progress.basket.map((f, i) => `<li><span><b>${name(f.id)}</b><small>${kg(f.kg)} · ${Math.round(f.cm)} cm · ${qualities[f.quality]}</small></span>
@@ -40,21 +42,32 @@ export function makeMarket(root, { progress, wallet, species, qualities, vehicle
       return `<li><span><b>${v.name}</b><small>${v.note}</small></span>
         ${button('vehicle', v.id, owned ? S.owned : price(v.price), !owned && wallet.coins >= v.price)}</li>`;
     }).join('');
+    const gear = upgrades.map((u) => {
+      const owned = progress.campUpgrades.has(u.id);
+      return `<li><span><b>${u.name}</b><small>${u.note}</small></span>
+        ${button('camp', u.id, owned ? S.owned : price(u.price), !owned && wallet.coins >= u.price)}</li>`;
+    }).join('');
     const scroll = el.querySelector('.fish-list')?.scrollTop ?? 0;
+    const pages = {
+      sell: [S.tabSell, `<section class="wide"><h3>${S.sell}</h3><ul class="fish-list">${fish || `<li class="empty">${S.empty}</li>`}</ul>
+        ${button('all', '', `${S.sellAll} · ${price(progress.basketValue)}`, progress.basket.length > 0)}</section>`],
+      fish: [S.tabFish, `<section><h3>${S.baits}</h3><ul>${baits}</ul></section><section><h3>${S.rods}</h3><ul>${rods}</ul></section>`],
+      rides: [S.transport, `<section class="wide"><h3>${S.transport}</h3><ul>${rides}${boat}</ul></section>`],
+      camp: [S.camp, `<section class="wide"><h3>${S.campNote}</h3><ul>${gear}</ul></section>`],
+    };
+    const tabs = Object.entries(pages).map(([id, [label]]) => `<button type="button" class="tab${id === tab ? ' on' : ''}" data-do="tab" data-id="${id}">${label}</button>`).join('');
     el.innerHTML = `<div class="market-box">
       <header><h2>${S.title}</h2><p>${price(wallet.coins)}</p>${button('close', '', S.close)}</header>
-      <section><h3>${S.sell}</h3><ul class="fish-list">${fish || `<li class="empty">${S.empty}</li>`}</ul>
-        ${button('all', '', `${S.sellAll} · ${price(progress.basketValue)}`, progress.basket.length > 0)}</section>
-      <section><h3>${S.baits}</h3><ul>${baits}</ul></section>
-      <section><h3>${S.rods}</h3><ul>${rods}</ul></section>
-      <section><h3>${S.transport}</h3><ul>${rides}${boat}</ul></section>
+      <nav>${tabs}</nav>
+      <div class="page">${pages[tab][1]}</div>
     </div>`;
-    el.querySelector('.fish-list').scrollTop = scroll;
+    const list = el.querySelector('.fish-list');
+    if (list) list.scrollTop = scroll;
   }
 
   const market = {
     get isOpen() { return !el.hidden; },
-    open() { draw(); el.hidden = false; },
+    open() { tab = progress.basket.length ? 'sell' : 'fish'; draw(); el.hidden = false; },
     close() { if (el.hidden) return; el.hidden = true; onClose(); },
   };
   el.addEventListener('click', (e) => {
@@ -62,6 +75,8 @@ export function makeMarket(root, { progress, wallet, species, qualities, vehicle
     if (!b) return;
     const { do: action, id } = b.dataset;
     if (action === 'close') return market.close();
+    if (action === 'tab') tab = id;
+    if (action === 'camp') progress.buyCampUpgrade(wallet, upgrades.find((u) => u.id === id));
     if (action === 'sell') progress.sell(wallet, Number(id));
     if (action === 'all') progress.sell(wallet);
     if (action === 'bait') progress.buyBait(wallet, id);

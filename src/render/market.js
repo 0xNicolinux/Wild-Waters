@@ -4,8 +4,9 @@
 import * as THREE from 'three';
 import { frame, V } from './cluster.js';
 import { rng } from './lib.js';
+import { flowerParts } from './flora.js';
 
-const W = 6.4, D = 3.6, H = 2.75, RISE = 1.35, OVER = 0.55;
+const W = 7.4, D = 4.2, H = 2.75, RISE = 1.35, OVER = 0.55;
 const WOOD = '#8a6a45', DARK = '#5a3f2a', PALE = '#c29459', CREAM = '#f1ead8', RED = '#c2453a';
 const LETTERS = {
   M: [[0, 0, 0, 1, 0.5, 0.45, 1, 1, 1, 0]],
@@ -20,23 +21,25 @@ const LETTERS = {
 const lathe = (profile, sides = 14) => new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), sides);
 
 /** the level of the plank floor: over the highest ground under it */
-function floorAt(T, s) {
+export function marketFloor(T, s) {
   const at = frame(s.x, 0, s.z, s.yaw * Math.PI / 180);
   return Math.max(...[[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]].map(([i, j]) => { const p = at(i * W / 2, 0, j * D / 2); return T.heightAt(p.x, p.z); })) + 0.1;
 }
 
 /** what the walker and the camera cannot go through */
 export function marketShapes(T, s) {
-  const yaw = s.yaw * Math.PI / 180, y = floorAt(T, s), mast = frame(s.x, y, s.z, yaw)(W / 2 + 0.9, 0, D / 2);
+  const yaw = s.yaw * Math.PI / 180, y = marketFloor(T, s), mast = frame(s.x, y, s.z, yaw)(W / 2 + 0.9, 0, D / 2);
   return [
     { x: s.x, z: s.z, hw: W / 2 + 0.1, hd: D / 2 + 0.05, yaw, y1: y + H + RISE },
     { x: mast.x, z: mast.z, r: 0.2, noCam: true },
+    ...[[-W / 2 - 0.9, D / 2 + 2.6], [W / 2 + 0.9, D / 2 + 2.6]].map(([side, front]) => ({ ...frame(s.x, 0, s.z, yaw)(side, 0, front), r: 0.15, noCam: true })),
+    ...[-1, 1].map((k) => ({ ...frame(s.x, 0, s.z, yaw)(k * (W / 2 + 0.55), 0, 0), hw: 0.3, hd: 0.85, yaw, noCam: true })),
   ];
 }
 
 /** @param {ReturnType<import('./cluster.js').cluster>} c @param {{heightAt:(x:number,z:number)=>number}} T */
 export function marketHouse(c, T, s) {
-  const yaw = s.yaw * Math.PI / 180, y = floorAt(T, s), at = frame(s.x, y, s.z, yaw), R = rng(77);
+  const yaw = s.yaw * Math.PI / 180, y = marketFloor(T, s), at = frame(s.x, y, s.z, yaw), R = rng(77);
   const put = (geo, side, up, front, color, grain = 0.3, glow = 0) => { const p = at(side, up, front); c.add(geo.rotateY(yaw).translate(p.x, p.y, p.z), color, grain, glow); };
   const box = (side, up, front, w, h, d, color, grain, glow) => put(new THREE.BoxGeometry(w, h, d), side, up, front, color, grain, glow);
   const rod = (a, b, r, color, sides) => c.rod(at(...a), at(...b), r, color, sides);
@@ -112,11 +115,11 @@ export function marketHouse(c, T, s) {
     put(new THREE.ConeGeometry(0.085, 0.16, 6).scale(1, 1, 0.3).rotateX(Math.PI / 2), side, 1.17, cf + 0.23, color, 0.2);
   }
   // baskets and bait jars
-  for (const [side, color] of [[-0.55, '#b4493a'], [0.05, '#d99a1e']]) {
+  for (const [side, color] of [[1.3, '#b4493a'], [1.8, '#d99a1e']]) {
     put(lathe([[0, 0], [0.2, 0], [0.27, 0.19], [0.24, 0.19]]), side, 1.05, cf, '#9c7443', 0.6);
     for (let k = 0; k < 14; k++) put(new THREE.SphereGeometry(0.065, 8, 6), side + (R() - 0.5) * 0.3, 1.2 + R() * 0.07, cf + (R() - 0.5) * 0.3, color, 0.25);
   }
-  for (let k = 0; k < 4; k++) put(lathe([[0, 0], [0.09, 0], [0.1, 0.17], [0.06, 0.22], [0.07, 0.26], [0, 0.26]], 10), 0.55 + k * 0.26, 1.05, cf + (k % 2) * 0.12, k % 2 ? '#6c7040' : '#7a4a2f', 0.3);
+  for (let k = 0; k < 4; k++) put(lathe([[0, 0], [0.09, 0], [0.1, 0.17], [0.06, 0.22], [0.07, 0.26], [0, 0.26]], 10), 0.15 + k * 0.26, 1.05, cf + (k % 2) * 0.12, k % 2 ? '#6c7040' : '#7a4a2f', 0.3);
   // a rail of hung fish and two lanterns
   rod([-2.9, H - 0.35, D / 2 - 0.2], [-0.9, H - 0.35, D / 2 - 0.2], 0.035, DARK);
   for (let k = 0; k < 4; k++) {
@@ -160,5 +163,38 @@ export function marketHouse(c, T, s) {
   for (let i = 0; i < 260; i++) {
     const p = at((R() - 0.5) * (W + 0.4), 0, D / 2 + 0.2 + R() * 2.6), size = 0.13 + R() * 0.12;
     c.add(new THREE.SphereGeometry(size, 8, 5).scale(1, 0.22, 0.85).rotateY(R() * 6.283).translate(p.x, T.heightAt(p.x, p.z) + 0.01, p.z), ['#8d877c', '#77726a', '#9d968a'][i % 3], 0.5);
+  }
+
+  // two lamp posts at the corners of the forecourt, with little flags strung from the roof to them
+  const flags = [RED, '#e9b52c', '#2f6f5e', CREAM, '#3d6890'];
+  const string = (a, b, sag) => {
+    const line = (k) => { const p = a.map((v, i) => v + (b[i] - v) * k); p[1] -= Math.sin(k * Math.PI) * sag; return p; };
+    for (let i = 0; i < 14; i++) rod(line(i / 14), line((i + 1) / 14), 0.008, '#3b332c', 3);
+    for (let i = 1; i < 14; i++) {
+      const [x, h, z] = line(i / 14), [x2, h2, z2] = line((i + 0.55) / 14);
+      tri([x, h, z], [x2, h2, z2], [(x + x2) / 2, h - 0.24, (z + z2) / 2], flags[i % flags.length], 0.1);
+    }
+  };
+  const posts = [[-W / 2 - 0.9, D / 2 + 2.6], [W / 2 + 0.9, D / 2 + 2.6]];
+  for (const [side, front] of posts) {
+    const g = T.heightAt(at(side, 0, front).x, at(side, 0, front).z) - y;
+    rod([side, g - 0.3, front], [side, 2.75, front], 0.08, DARK, 8);
+    put(new THREE.CylinderGeometry(0.13, 0.1, 0.26, 8), side, 2.9, front, '#e8b45a', 0.1, 0.9);
+    put(new THREE.ConeGeometry(0.19, 0.14, 8), side, 3.1, front, '#2c2a28', 0.1);
+    string([Math.sign(side) * (W / 2 + 0.3), H, D / 2 + OVER], [side, 2.65, front], 0.28);
+  }
+  string([posts[0][0], 2.7, posts[0][1]], [posts[1][0], 2.7, posts[1][1]], 0.45);
+  // a bench and a flower planter at each end
+  for (const k of [-1, 1]) {
+    const side = k * (W / 2 + 0.55), g = T.heightAt(at(side, 0, 0).x, at(side, 0, 0).z) - y;
+    box(side, g + 0.42, -0.2, 0.42, 0.08, 1.2, PALE, 0.45);
+    box(side - k * 0.18, g + 0.72, -0.2, 0.06, 0.3, 1.2, PALE, 0.45);
+    for (const front of [-0.7, 0.3]) box(side, g + 0.2, front, 0.36, 0.4, 0.09, DARK);
+    box(side, g + 0.18, 0.72, 0.46, 0.36, 0.46, '#7d5e3c', 0.45);
+    for (let i = 0; i < 9; i++) {
+      const parts = flowerParts(), size = 0.3 + R() * 0.14, turn = R() * 6.283;
+      const p = at(side + (R() - 0.5) * 0.3, g + 0.34, 0.72 + (R() - 0.5) * 0.3);
+      for (const [geo, color] of [[parts.green, '#3f7a35'], [parts.petals, k < 0 ? '#d8364f' : '#8f57b4'], [parts.heart, '#d99a1e']]) c.add(geo.scale(size, size, size).rotateY(turn).translate(p.x, p.y, p.z), color, 0.25);
+    }
   }
 }

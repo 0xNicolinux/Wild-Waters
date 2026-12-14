@@ -181,7 +181,8 @@ shots/
 test-results/
 .venv/
 work/
-public/assets/
+# the game assets are committed so a clone can be played; Mixamo files may not be redistributed
+public/assets/anim/
 exports/
 
 # saved reference pages (third-party content)

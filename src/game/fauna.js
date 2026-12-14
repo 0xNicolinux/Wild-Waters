@@ -130,6 +130,19 @@ export class Fauna {
     return true;
   }
 
+  /** on the ground, along its slope: front and back are `foot` metres from the middle (level: stays upright) */
+  _stand(c, a) {
+    const s = Math.sin(a.yaw), co = Math.cos(a.yaw), l = c.foot * a.size, h = (k) => this.world.heightAt(a.x + s * k, a.z + co * k);
+    const front = h(l), back = h(-l);
+    a.pitch = c.level ? 0 : -Math.atan2(front - back, 2 * l);
+    a.y = Math.max(h(0), c.level ? h(0) : (front + back) / 2);
+  }
+
+  /** the highest ground under a small animal */
+  _floor(x, z, r) {
+    return Math.max(...[[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([dx, dz]) => this.world.heightAt(x + dx, z + dz)));
+  }
+
   _walker(dt, c, g, threats) {
     for (const a of g.list) {
       const away = this._scare(a, threats, c.flee.radius);
@@ -146,7 +159,8 @@ export class Fauna {
       a.gait += ((moved ? (a.fear ? 1 : 0.55) : 0) - a.gait) * Math.min(1, dt * 6);
       // standing still they graze, looking up now and then
       a.head += ((!moved && !a.fear && Math.sin(this.t * 0.45 + a.size * 40) > -0.2 ? 1 : 0) - a.head) * Math.min(1, dt * 2.5);
-      a.y = this.world.heightAt(a.x, a.z) + Math.abs(Math.sin(a.phase)) * c.hop * a.gait;
+      this._stand(c, a);
+      a.y += Math.abs(Math.sin(a.phase)) * c.hop * a.gait;
     }
     g.x = g.list[0].x; g.z = g.list[0].z;
   }
@@ -186,27 +200,36 @@ export class Fauna {
     }
   }
 
+  /** frogs sit, hop toward the water when someone comes, and float there; they are never taken away in sight */
   _frog(dt, c, g, threats, splashes) {
     for (const a of g.list) {
       if (a.jump === undefined) {
-        a.y = this.world.heightAt(a.x, a.z);
         a.phase += dt * 4;
-        if (this._scare(a, threats, c.flee.radius) === null) continue;
-        // away to wherever the water is
-        let low = Infinity;
+        a.y = a.afloat ? -c.sink : this._floor(a.x, a.z, c.foot * a.size);
+        a.pitch = 0; a.gait = 0;
+        a.rest = Math.max(0, (a.rest ?? 0) - dt);
+        if (a.afloat || a.rest || this._scare(a, threats, c.flee.radius) === null) continue;
+        // away to wherever the water is; on flat ground, simply away
+        const away = this._scare(a, threats, c.flee.radius), ground = (yaw) => this.world.heightAt(a.x + Math.sin(yaw) * c.hop, a.z + Math.cos(yaw) * c.hop);
+        let low = ground(away) - 0.05;
+        a.yaw = away;
         for (let k = 0; k < 8; k++) {
-          const yaw = (k / 8) * TAU, h = this.world.heightAt(a.x + Math.sin(yaw) * 1.5, a.z + Math.cos(yaw) * 1.5);
+          const yaw = (k / 8) * TAU, h = ground(yaw);
           if (h < low) { low = h; a.yaw = yaw; }
         }
         a.jump = 0; a.from = { x: a.x, z: a.z, y: a.y };
       }
-      a.jump = Math.min(1, a.jump + dt * c.flee.speed / 1.5);
-      a.x = a.from.x + Math.sin(a.yaw) * 1.5 * a.jump; a.z = a.from.z + Math.cos(a.yaw) * 1.5 * a.jump;
-      a.y = lerp(a.from.y, Math.max(0, this.world.heightAt(a.x, a.z)), a.jump) + Math.sin(a.jump * Math.PI) * 0.5;
+      a.jump = Math.min(1, a.jump + dt * c.flee.speed / c.hop);
+      a.x = a.from.x + Math.sin(a.yaw) * c.hop * a.jump; a.z = a.from.z + Math.cos(a.yaw) * c.hop * a.jump;
+      const under = this.world.heightAt(a.x, a.z), land = under < 0 ? -c.sink : under;
+      a.y = Math.max(Math.min(under, -c.sink), lerp(a.from.y, land, a.jump) + Math.sin(a.jump * Math.PI) * c.arc);
+      if (under > 0) a.y = Math.max(a.y, under);
       a.pitch = (a.jump - 0.5) * 1.2; a.gait = 1;
-      if (a.jump === 1) { a.gone = true; if (this._depth(a.x, a.z) > 0) splashes.push({ x: a.x, z: a.z, depth: 0.04, radius: 0.2 }); }
+      if (a.jump < 1) continue;
+      a.jump = undefined; a.rest = c.rest; a.pitch = 0;
+      if (under < 0) { a.afloat = true; a.y = -c.sink; splashes.push({ x: a.x, z: a.z, depth: 0.04, radius: 0.2 }); }
+      else a.y = this._floor(a.x, a.z, c.foot * a.size);
     }
-    g.list = g.list.filter((a) => !a.gone);
   }
 
   _leapers(dt, type, focus, splashes) {
