@@ -1,6 +1,8 @@
 {
-  "_doc": "Coins paid for each catch (src/game/wallet.js): round(pricePerKg[species] * kg * qualityMultiplier[quality]), never below minimum. Quality: normal, silver, gold, iridium.",
+  "_doc": "Coins paid for each catch (src/game/wallet.js): round(pricePerKg[species] * kg * qualityMultiplier[quality]), never below minimum. Quality is the size tier (miúdo, bom, graúdo, troféu). The total is then raised by 1 + fightBonus x (difficulty/100)^2, and by perfectMultiplier if the meter never emptied.",
   "pricePerKg": { "lambari": 150, "truta": 60, "traira": 55, "bagre": 45, "lua": 120, "carpa": 45, "tilapia": 55, "piapara": 75, "cascudo": 90, "pintado": 60, "jacunda": 110, "tucunare": 70, "corvina": 60 },
-  "qualityMultiplier": [1, 1.25, 1.5, 2],
+  "qualityMultiplier": [1, 1.15, 1.35, 1.7],
+  "fightBonus": 0.6,
+  "perfectMultiplier": 1.2,
   "minimum": 1
 }

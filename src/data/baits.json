@@ -1,11 +1,11 @@
 {
-  "_doc": "Baits (src/game/bait.js). likes multiplies a species' spawn weight; species not listed use other. waitScale multiplies the wait for a bite. start: how many a new game has (-1 = never runs out). One is used up each time a fish bites, unless reusable. key cycles them.",
+  "_doc": "Baits (src/game/bait.js). likes multiplies a species' spawn weight; species not listed use other. waitScale multiplies the wait for a bite. start: how many a new game has (-1 = never runs out). Better bait, better fish: rarityBoost multiplies the spawn weight once per rarity step above common, sizeBonus is added to the size roll (0..1); tier 1..4 is what the player is shown. One is used up each time a fish bites, unless reusable. key cycles them.",
   "key": "KeyQ",
   "list": [
-    { "id": "massa", "name": "Massa de pão", "start": -1, "waitScale": 1, "other": 0.35, "likes": { "lambari": 1.4, "carpa": 1.8, "tilapia": 1.8 } },
-    { "id": "minhoca", "name": "Minhoca", "start": 15, "waitScale": 0.85, "other": 0.4, "likes": { "bagre": 2.2, "cascudo": 2.2, "corvina": 2, "jacunda": 1.2, "lambari": 0.8, "traira": 1 } },
-    { "id": "grilo", "name": "Grilo", "start": 8, "waitScale": 0.8, "other": 0.3, "likes": { "truta": 2.4, "piapara": 2.4, "jacunda": 2, "tilapia": 0.8, "lambari": 0.6 } },
-    { "id": "peixinho", "name": "Peixinho vivo", "start": 5, "waitScale": 1.15, "other": 0.15, "likes": { "traira": 2.6, "tucunare": 2.6, "pintado": 2.8, "lua": 3, "lambari": 0 } },
-    { "id": "colher", "name": "Colher de metal", "start": 0, "reusable": true, "waitScale": 1.3, "other": 0.25, "likes": { "tucunare": 2.4, "truta": 2, "traira": 1.6, "corvina": 1.2, "lambari": 0.1 } }
+    { "id": "massa", "name": "Massa de pão", "start": -1, "waitScale": 1, "tier": 1, "sizeBonus": 0, "rarityBoost": 1, "other": 0.35, "likes": { "lambari": 1.4, "carpa": 1.8, "tilapia": 1.8 } },
+    { "id": "minhoca", "name": "Minhoca", "start": 15, "waitScale": 0.85, "tier": 2, "sizeBonus": 0.06, "rarityBoost": 1.2, "other": 0.4, "likes": { "bagre": 2.2, "cascudo": 2.2, "corvina": 2, "jacunda": 1.2, "lambari": 0.8, "traira": 1 } },
+    { "id": "grilo", "name": "Grilo", "start": 8, "waitScale": 0.8, "tier": 2, "sizeBonus": 0.1, "rarityBoost": 1.3, "other": 0.3, "likes": { "truta": 2.4, "piapara": 2.4, "jacunda": 2, "tilapia": 0.8, "lambari": 0.6 } },
+    { "id": "peixinho", "name": "Peixinho vivo", "start": 5, "waitScale": 1.15, "tier": 4, "sizeBonus": 0.22, "rarityBoost": 2, "other": 0.15, "likes": { "traira": 2.6, "tucunare": 2.6, "pintado": 2.8, "lua": 3, "lambari": 0 } },
+    { "id": "colher", "name": "Colher de metal", "start": 0, "reusable": true, "waitScale": 1.3, "tier": 3, "sizeBonus": 0.16, "rarityBoost": 1.6, "other": 0.25, "likes": { "tucunare": 2.4, "truta": 2, "traira": 1.6, "corvina": 1.2, "lambari": 0.1 } }
   ]
 }

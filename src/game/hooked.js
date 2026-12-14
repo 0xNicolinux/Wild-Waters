@@ -5,10 +5,11 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => t * t * (3 - 2 * t);
 
 export class Hooked {
-  /** @param {{from:number, depth:number, lift:number, leapEvery:number, leapTime:number, leapHeight:number, leapClear:number}} cfg src/data/fishing.json "hooked" */
+  /** @param {{from:number, depth:number, rise:number, circle:number, lift:number, leapEvery:number, leapTime:number, leapHeight:number, leapClear:number}} cfg src/data/fishing.json "hooked" */
   constructor(cfg, rand = Math.random) {
     this.cfg = cfg; this.rand = rand;
     this.t = 0; this._clock = 0; this._side = 0; this._landed = 0; this._last = null;
+    this.pos = null;                    // where it was last drawn while coming to the bait, so nothing jumps
   }
 
   /**
@@ -33,14 +34,13 @@ export class Hooked {
     }
     if (f.state !== 'caught') this._landed = 0;
     if (f.state !== 'minigame') this._clock = this.cfg.leapEvery - 0.5;          // the first leap comes soon after the hook
-    if (!fish) { this._last = null; this._side = this.rand() * Math.PI * 2; return null; }
-    if (f.state === 'waiting') {
-      // in from the side it came from; between nibbles it backs off a little and comes again
-      const near = ease(f.approach), poke = f.sink > 0.01 ? 0 : 0.18 + 0.12 * Math.sin(this.t * 3);
-      const r = lerp(C.from, 0.25 + poke, near), a = this._side + (1 - near) * 1.4;
-      return this._pose(fish, { x: b.x + Math.sin(a) * r, y: -lerp(C.depth * 2, C.depth, near), z: b.z + Math.cos(a) * r, heading: a + Math.PI, pitch: -0.25 * near, hurry: 0.2 });
+    if (!fish) { this._last = this.pos = null; this._side = this.rand() * Math.PI * 2; return null; }
+    if (f.state === 'waiting') return this._pose(fish, this._glide(dt, this._coming(f), 3.5));
+    if (f.state === 'bite') {
+      // the strike: straight onto the float and shaking it
+      return this._pose(fish, this._glide(dt, { x: b.x, y: -C.depth * 0.6, z: b.z, heading: this._side + Math.PI + Math.sin(this.t * 14) * 0.5, pitch: -0.5, hurry: 1 }, 14));
     }
-    if (f.state === 'bite') return this._pose(fish, { x: b.x, y: -C.depth * 0.6, z: b.z, heading: this._side + Math.PI + Math.sin(this.t * 14) * 0.5, pitch: -0.5, hurry: 1 });
+    this.pos = null;
     if (f.state === 'minigame') {
       // head away from the fisher, thrashing; it comes to the top as it is reeled close
       const away = Math.atan2(b.x - player.x, b.z - player.z), fight = Math.min(1, 0.3 + Math.abs(f.game?.fishVel ?? 0) * 2);
@@ -53,6 +53,42 @@ export class Hooked {
         pitch: leap === null ? Math.sin(this.t * 9) * 0.2 * fight : (leap - 0.5) * 2, hurry: leap === null ? fight : 1 });
     }
     return null;
+  }
+
+  /**
+   * The way to the bait: up out of the deep, a wary turn round the float, then nosing in.
+   * @returns {{x:number,y:number,z:number,heading:number,pitch:number,hurry:number}}
+   */
+  _coming(f) {
+    const C = this.cfg, b = f.bob, k = f.approach, s = this._side;
+    const RISE = 0.45, ROUND = 0.8;
+    let r, a, deep, pitch = 0, hurry = 0.15;
+    if (k < RISE) {
+      const t = ease(k / RISE);
+      r = lerp(C.from, C.circle, t); a = s - (1 - t) * 0.6; deep = lerp(C.rise, C.depth * 3, t); pitch = -0.45 * (1 - t) - 0.1;
+    } else if (k < ROUND) {
+      const t = (k - RISE) / (ROUND - RISE);
+      r = lerp(C.circle, C.circle * 0.65, t); a = s + t * 3.6; deep = lerp(C.depth * 3, C.depth * 1.6, t);
+    } else {
+      // nosing the bait: a dart in while the float dips, then back off to look again
+      const t = ease((k - ROUND) / (1 - ROUND));
+      a = s + 3.6; r = lerp(C.circle * 0.65, f.sink > 0.01 ? 0.2 : 0.55 + 0.1 * Math.sin(this.t * 3), t); deep = lerp(C.depth * 1.6, C.depth, t);
+      pitch = -0.25 * t; hurry = f.sink > 0.01 ? 0.9 : 0.2;
+    }
+    const x = b.x + Math.sin(a) * r, z = b.z + Math.cos(a) * r;
+    // round the float it swims along the circle; otherwise nose first to the bait
+    const turn = k >= RISE && k < ROUND ? ease(Math.min(1, (k - RISE) / 0.08)) * ease(Math.min(1, (ROUND - k) / 0.08)) : 0;
+    const floor = Math.max(C.depth, (f.depthAt?.(x, z) ?? Infinity) - 0.1);
+    return { x, y: -Math.min(deep, floor), z, heading: a + Math.PI - turn * Math.PI / 2, pitch, hurry };
+  }
+
+  /** follows `to` smoothly, turning the short way round */
+  _glide(dt, to, rate) {
+    if (!this.pos || dt <= 0) return (this.pos = { ...to });
+    const k = 1 - Math.exp(-rate * dt), p = this.pos;
+    for (const key of ['x', 'y', 'z', 'pitch', 'hurry']) p[key] += (to[key] - p[key]) * k;
+    p.heading += Math.atan2(Math.sin(to.heading - p.heading), Math.cos(to.heading - p.heading)) * k;
+    return { ...p };
   }
 
   _pose(fish, p) { return { ...p, length: Math.max(0.8, (fish.cm / 100) * 1.35), species: fish.species }; }

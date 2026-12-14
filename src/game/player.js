@@ -111,7 +111,7 @@ export class FollowCamera {
   update(dt, player, look, wheel) {
     const c = this.cfg;
     this.yaw -= look[0] * c.sensitivity;
-    this.pitch = THREE.MathUtils.clamp(this.pitch + look[1] * c.sensitivity, c.minPitch, c.maxPitch);
+    this.pitch = THREE.MathUtils.clamp(this.pitch + look[1] * c.sensitivity * (c.invertY ? -1 : 1), c.minPitch, c.maxPitch);
     this.dist = THREE.MathUtils.clamp(this.dist * Math.pow(1.12, wheel), c.minDistance, c.maxDistance);
     const side = c.shoulder ?? 0;
     const goal = _v.set(player.pos.x - Math.cos(this.yaw) * side, player.pos.y + c.targetHeight, player.pos.z + Math.sin(this.yaw) * side);

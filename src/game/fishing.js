@@ -16,9 +16,12 @@ export const STATES = ['idle', 'charging', 'flying', 'waiting', 'bite', 'minigam
 
 const lerp = (a, b, t) => a + (b - a) * t;
 
-/** spawn weight of a species with this bait on the hook (src/data/baits.json) */
+/** steps above common (fishing.json species rarity) */
+const RARITY = { Comum: 0, Incomum: 1, Raro: 2, 'Lendário': 3 };
+
+/** spawn weight of a species with this bait on the hook (src/data/baits.json): a better bait favours the rare */
 export function speciesWeight(s, bait) {
-  return s.weight * (bait ? bait.likes[s.id] ?? bait.other : 1);
+  return s.weight * (bait ? (bait.likes[s.id] ?? bait.other) * (bait.rarityBoost ?? 1) ** (RARITY[s.rarity] ?? 0) : 1);
 }
 
 /**
@@ -45,9 +48,25 @@ export function rollFish(s, rand, bonus = 0) {
   return { species: s, size: t, kg: lerp(s.kg[0], s.kg[1], t), cm: lerp(s.cm[0], s.cm[1], Math.cbrt(t)) };
 }
 
-/** 0 normal, 1 silver, 2 gold, 3 iridium: from the size factor; a perfect catch is one tier better */
-export function qualityOf(size, perfect, cuts) {
-  return cuts.filter((c) => size >= c).length + (perfect ? 1 : 0);
+/** how big it is for its kind, 0..3, from the size factor */
+export function qualityOf(size, cuts) {
+  return cuts.filter((c) => size >= c).length;
+}
+
+/**
+ * What this one fish is like on the line: heavier is harder and longer.
+ * @param {object} cfg fishing.json fight
+ * @returns {{difficulty:number, stamina:number, heft:number, weightClass:number}} heft: 0.6..1.6, for how hard it jolts
+ */
+export function fightOf(cfg, species, kg, size) {
+  const raw = species.difficulty * lerp(...cfg.sizeScale, size) + Math.min(cfg.kgMax, cfg.perKg * kg);
+  const difficulty = Math.min(cfg.max, Math.max(cfg.min, raw));
+  return {
+    difficulty,
+    stamina: 1 + cfg.stamina * Math.log2(1 + kg),
+    heft: 0.6 + difficulty / 100,
+    weightClass: cfg.classes.filter((from) => difficulty >= from).length - 1,
+  };
 }
 
 export class Fishing {
@@ -158,7 +177,7 @@ export class Fishing {
   /** what is about to take the float */
   _pick(ctx) {
     const Q = this.cfg.quality;
-    const bonus = (Q.shoreBonus * this.shoreDistance(this.bob.x, this.bob.z)) / Q.farShore + Q.levelBonus * this.level;
+    const bonus = (Q.shoreBonus * this.shoreDistance(this.bob.x, this.bob.z)) / Q.farShore + Q.levelBonus * this.level + (this.bait?.sizeBonus ?? 0);
     const school = this._school();
     const species = school && this.rand() < this.cfg.school.chance ? school
       : pickSpecies(this.cfg.species, ctx.night, this.rand, this.world.regionAt?.(this.bob.x, this.bob.z), this.bait);
@@ -166,7 +185,10 @@ export class Fishing {
   }
 
   /** 0 = out of sight, 1 = at the float: how close the fish that will bite has come */
-  get approach() { return this.state === 'waiting' && this.fish ? Math.max(0, Math.min(1, 1 - this._t / this.cfg.bite.approach)) : 0; }
+  get approach() {
+    if (this.state === 'waiting' && this.nibbling) return 1;
+    return this.state === 'waiting' && this.fish ? Math.max(0, Math.min(1, 1 - this._t / this.cfg.bite.approach)) : 0;
+  }
 
   /** now and then a patch of bubbles shows up in front of the player: fish bite much faster there */
   _bubble(dt, ctx) {
@@ -193,7 +215,9 @@ export class Fishing {
         if (this.bubbles && Math.hypot(b.x - this.bubbles.x, b.z - this.bubbles.z) <= this.cfg.bubbles.radius) this._t /= this.cfg.bubbles.speedup;
         if (this._school()) this._t /= this.cfg.school.speedup;
         this._nibbles = Math.round(this._range(this.cfg.bite.nibbles));
-        this.fish = null;
+        this.fish = null; this.nibbling = false;
+        // the wait is until the fish shows; then it takes its whole time coming up, so it is seen
+        this._t += B.approach;
         ev.push('splash');
       }
     } else if (b.y <= Math.max(this.world.groundAt(b.x, b.z), 0)) {
@@ -211,7 +235,7 @@ export class Fishing {
     if (!this.fish && this._t <= B.approach) { this.fish = this._pick(ctx); ev.push('approach'); }
     if (this._t > 0) return;
     if (this._nibbles > 0) {
-      this._nibbles--; this._t = this._range(B.nibbleGap);
+      this._nibbles--; this.nibbling = true; this._t = this._range(B.nibbleGap);
       this.sink = B.nibbleSink; ev.push('nibble');
     } else {
       this.fish ??= this._pick(ctx);
@@ -223,8 +247,10 @@ export class Fishing {
     const dx = this.bob.x - ctx.player.x, dz = this.bob.z - ctx.player.z;
     this.state = 'minigame';
     this.distance = Math.hypot(dx, dz); this._angle = Math.atan2(dx, dz); this._from = this.distance;
-    const mg = this.cfg.minigame;
-    this.game = new Minigame({ ...mg, barSize: mg.barSize + (this.rod?.barBonus ?? 0) }, this.fish.species, this.level, this.rand);
+    const mg = this.cfg.minigame, f = this.fish;
+    Object.assign(f, fightOf(this.cfg.fight, f.species, f.kg, f.size));
+    this.game = new Minigame({ ...mg, barSize: mg.barSize + (this.rod?.barBonus ?? 0), gain: mg.gain / f.stamina },
+      { ...f.species, difficulty: f.difficulty }, this.level, this.rand);
   }
 
   _play(dt, input, ctx, ev) {
@@ -246,14 +272,13 @@ export class Fishing {
   _land() {
     const f = this.fish, s = f.species, g = this.game, X = this.cfg.xp, before = this.level;
     f.perfect = g.perfect;
-    f.quality = qualityOf(f.size, g.perfect, this.cfg.quality.cuts);
+    f.quality = qualityOf(f.size, this.cfg.quality.cuts);
     f.first = !this.caughtIds.has(s.id);
     this.caughtIds.add(s.id);
     f.chest = g.gotChest;
     if (f.chest) this.chests++;
-    // XP uses the size tier alone; the perfect bonus is its own multiplier
-    const tier = qualityOf(f.size, false, this.cfg.quality.cuts);
-    this.xp += Math.round(((tier + 1) * X.perTier + s.difficulty / X.difficultyDivisor) * (g.perfect ? X.perfect : 1));
+    // the harder the fight, the more it teaches; a clean one more still
+    this.xp += Math.round(((f.quality + 1) * X.perTier + f.difficulty / X.difficultyDivisor) * (g.perfect ? X.perfect : 1));
     f.levelUp = this.level > before ? this.level : 0;
     this.state = 'caught'; this.game = null; this._t = this.cfg.bite.cardDelay;
   }

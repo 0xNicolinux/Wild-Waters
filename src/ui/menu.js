@@ -1,52 +1,76 @@
-// Title and pause menu over the painted backgrounds. Mouse, keyboard (arrows/WS, Enter, Esc) and gamepad
+// Title and pause menu: the title over the live lake, the pause over the frozen frame. Mouse, keyboard (arrows/WS, Enter, Esc) and gamepad
 // (d-pad/stick, A, B, Start). It only asks for things through the callbacks; it never touches game state.
 import { STR } from './strings.js';
 import { logoSvg } from './logo.js';
-import { SETTINGS } from './settings.js';
-import { backgroundFor } from './geo.js';
+import { SETTINGS, TABS } from './settings.js';
 
 const ICONS = {
   play: '<path d="M7 4L20 12L7 20Z"/>',
   settings: '<path d="M10 2h4l.6 3 2 .9 2.7-1.7 2.8 2.8-1.7 2.6.8 2 3.1.7v4l-3.1.6-.8 2 1.7 2.7-2.8 2.8-2.7-1.7-2 .8-.6 3h-4l-.7-3-2-.8-2.6 1.7-2.8-2.8 1.7-2.6-.9-2-3-.7v-4l3-.7.9-2-1.7-2.6 2.8-2.8 2.6 1.7 2-.9ZM12 8.5a3.5 3.5 0 1 0 .01 0Z" fill-rule="evenodd"/>',
   credits: '<circle cx="12" cy="8" r="4"/><path d="M4 21q1-8 8-8t8 8Z"/><circle cx="4" cy="10" r="2.5"/><circle cx="20" cy="10" r="2.5"/>',
-  quit: '<path d="M4 2h11v5h-3V5H8v14h4v-2h3v5H4ZM13 10.5h5V7l5 5-5 5v-3.5h-5Z"/>',
+  newGame: '<path d="M12 4a8 8 0 1 0 8 8h-3a5 5 0 1 1-5-5v3.500L18 5.500 12 1Z"/>',
+  diary: '<path d="M4 3h7q1 0 1 1v17q-1-2-4-2H4ZM20 3h-7q-1 0-1 1v17q1-2 4-2h4Z"/>',
+  howto: '<path d="M12 2a10 10 0 1 0 .01 0ZM8.500 9a3.500 3.500 0 1 1 5 3.200q-.5.300-.5 1.300h-2q0-2.300 1.500-3a1.500 1.500 0 1 0-2-1.500ZM10.700 15.500h2.600v2.600h-2.600Z" fill-rule="evenodd"/>',
   back: '<path d="M14 4L5 12l9 8v-5h6V9h-6Z"/>',
 };
 const button = (id, label) => `<button type="button" data-action="${id}"><svg viewBox="0 0 24 24">${ICONS[id]}</svg><span>${label}</span></button>`;
 
-const percent = (v) => `${Math.round(v * 100)}%`;
+const written = (id, v) => (SETTINGS[id].unit ? `${v}${SETTINGS[id].unit}` : `${Math.round(v * 100)}%`);
 const choiceLabel = (id, v) => `${STR[id]}: ${STR[`${id}Names`][v]}`;
 const control = (id, v) => {
   const d = SETTINGS[id];
   if (d.options) return `<button type="button" class="choice" data-setting="${id}" data-value="${v}"><span>${choiceLabel(id, v)}</span></button>`;
-  return `<label><span>${STR[id]}</span><input type="range" data-setting="${id}" min="${d.min}" max="${d.max}" step="${d.step}" value="${v}"><output>${percent(v)}</output></label>`;
+  return `<label><span>${STR[id]}</span><input type="range" data-setting="${id}" min="${d.min}" max="${d.max}" step="${d.step}" value="${v}"><output>${written(id, v)}</output></label>`;
 };
+const fishCard = (f) => {
+  const where = `${STR.diaryWhen[f.when]}${f.region ? `, ${STR.diaryOnly(f.region)}` : ''}`;
+  const best = f.record ? `${f.record.kg.toFixed(2).replace('.', ',')} kg · ${Math.round(f.record.cm)} cm · ${STR.diaryTimes(f.record.n)}` : STR.diaryNoRecord;
+  return `<li class="${f.caught ? '' : 'unknown'}"><img src="${f.picture}" alt=""><b>${f.caught ? f.name : STR.diaryUnknown}</b><small>${f.rarity} · ${where}</small><small>${f.caught ? best : ''}</small></li>`;
+};
+const howto = () => `<h2>${STR.howto}</h2><div class="howto">${STR.howtoGroups.map(([name, rows]) =>
+  `<section><h3>${name}</h3><dl>${rows.map(([k, what]) => `<dt>${k}</dt><dd>${what}</dd>`).join('')}</dl></section>`).join('')}</div><p><small>${STR.padNote}</small></p>`;
 
 /**
  * @param {HTMLElement} root
- * @param {{bands:object[], version:string, settings:object, onPlay:()=>void, onSetting:(id:string,v:number|string)=>void}} opts
+ * @param {{version:string, settings:object, onPlay:()=>void, onSetting:(id:string,v:number|string)=>void,
+ *   hasSave:()=>boolean, onNewGame:()=>void, diary:()=>object[]}} opts diary: one entry per species
  */
-export function makeMenu(root, { bands, version, settings, onPlay, onSetting }) {
+export function makeMenu(root, { version, settings, onPlay, onSetting, hasSave, onNewGame, diary }) {
   const el = document.createElement('div');
   el.className = 'menu'; el.hidden = true;
+  const tabs = TABS.map((t) => `<button type="button" role="tab" data-tab="${t}">${STR.tabs[t]}</button>`).join('');
+  const bodies = TABS.map((t) => `<div class="tab-body" data-body="${t}">${Object.keys(SETTINGS).filter((k) => SETTINGS[k].tab === t).map((k) => control(k, settings[k])).join('')}${
+    t === 'graphics' ? `<button type="button" class="full" data-action="fullscreen">${STR.fullscreen}</button>` : ''}</div>`).join('');
   el.innerHTML = `<div class="menu-bg"></div>
     <div class="menu-center">
       ${logoSvg()}
-      <div class="page" data-page="main">${button('play', STR.play)}${button('settings', STR.settings)}${button('credits', STR.credits)}${button('quit', STR.quit)}</div>
-      <div class="page panel" data-page="settings">${Object.keys(SETTINGS).map((k) => control(k, settings[k])).join('')}${button('back', STR.back)}</div>
+      <div class="page" data-page="main">${button('play', STR.play)}${button('newGame', STR.newGame)}${button('diary', STR.diary)}${button('howto', STR.howto)}${button('settings', STR.settings)}${button('credits', STR.credits)}</div>
+      <div class="page panel" data-page="settings"><h2>${STR.settings}</h2><div class="tabs" role="tablist">${tabs}</div>${bodies}${button('back', STR.back)}</div>
+      <div class="page panel wide" data-page="diary"><h2>${STR.diary}</h2><p class="count"></p><ul class="diary"></ul>${button('back', STR.back)}</div>
+      <div class="page panel wide" data-page="howto">${howto()}${button('back', STR.back)}</div>
       <div class="page panel" data-page="credits">${STR.creditsLines.map((l) => `<p>${l}</p>`).join('')}${button('back', STR.back)}</div>
-      <div class="page panel" data-page="quit"><h2>${STR.goodbye}</h2><p>${STR.goodbyeNote}</p>${button('back', STR.back)}</div>
+      <div class="page panel" data-page="newGame"><h2>${STR.confirmNew}</h2><p>${STR.confirmNewNote}</p><button type="button" class="full" data-action="back">${STR.confirmNo}</button><button type="button" class="full" data-action="erase">${STR.confirmYes}</button></div>
     </div>
     <div class="menu-version">v${version}</div>
     <div class="menu-tag">${STR.tagline}</div>`;
   root.appendChild(el);
 
   let page = 'main';
-  const controls = () => [...el.querySelectorAll(`[data-page="${page}"] :is(button,input)`)];
+  const controls = () => [...el.querySelectorAll(`[data-page="${page}"] :is(button,input)`)].filter((c) => !c.closest('[hidden]'));
+  const tab = (name) => {
+    for (const b of el.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === name);
+    for (const d of el.querySelectorAll('[data-body]')) d.hidden = d.dataset.body !== name;
+  };
+  tab(TABS[0]);
   const show = (name, focus) => {
-    page = name;
+    page = el.dataset.view = name;
     for (const p of el.querySelectorAll('.page')) p.hidden = p.dataset.page !== name;
-    (focus ?? controls()[0]).focus();
+    if (name === 'diary') {
+      const fish = diary();
+      el.querySelector('.count').textContent = STR.diaryCount(fish.filter((f) => f.caught).length, fish.length);
+      el.querySelector('.diary').innerHTML = fish.map(fishCard).join('');
+    }
+    (focus ?? controls()[0]).focus({ preventScroll: true });
   };
   const play = () => { el.hidden = true; document.activeElement?.blur(); onPlay(); };
   const back = () => {
@@ -73,6 +97,9 @@ export function makeMenu(root, { bands, version, settings, onPlay, onSetting }) 
     if (!b) return;
     const a = b.dataset.action;
     if (b.dataset.setting) cycle(b);
+    else if (b.dataset.tab) tab(b.dataset.tab);
+    else if (a === 'fullscreen') Promise.resolve(document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+    else if (a === 'erase') onNewGame();
     else if (a === 'play') play();
     else if (a === 'back') back();
     else show(a);
@@ -81,7 +108,7 @@ export function makeMenu(root, { bands, version, settings, onPlay, onSetting }) 
   el.addEventListener('pointerover', (e) => e.target.closest('button')?.focus());
   el.addEventListener('input', (e) => {
     const id = e.target.dataset.setting, v = Number(e.target.value);
-    e.target.nextElementSibling.textContent = percent(v);
+    e.target.nextElementSibling.textContent = written(id, v);
     onSetting(id, v);
   });
   addEventListener('keydown', (e) => {
@@ -94,11 +121,12 @@ export function makeMenu(root, { bands, version, settings, onPlay, onSetting }) 
   let held = {};
   return {
     get isOpen() { return !el.hidden; },
-    /** @param {boolean} paused true when a game is under way @param {number} hour picks the painting */
-    open(paused, hour) {
+    /** @param {boolean} paused true when a game is under way */
+    open(paused) {
       el.dataset.paused = paused ? '1' : '';
-      el.querySelector('[data-action="play"] span').textContent = paused ? STR.resume : STR.play;
-      el.querySelector('.menu-bg').style.backgroundImage = `url(/ui/${backgroundFor(bands, hour)}.jpg)`;
+      const saved = hasSave();
+      el.querySelector('[data-action="play"] span').textContent = paused || saved ? STR.resume : STR.play;
+      el.querySelector('[data-action="newGame"]').hidden = !(paused || saved);
       el.hidden = false;
       show('main');
     },

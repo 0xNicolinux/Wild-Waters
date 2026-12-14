@@ -31,14 +31,21 @@ export class Progress {
     this.vehicles = new Set(s.vehicles ?? []); // ids of the land vehicles owned (vehicles.json)
     this.campUpgrades = new Set(s.camp ?? []);  // ids of the camp upgrades owned (camp.json)
     this.fishing = { xp: s.fishing?.xp ?? 0, chests: s.fishing?.chests ?? 0, caught: s.fishing?.caught ?? [] };
+    this.records = { ...s.records };         // per species id: {n, kg, cm}, the biggest by weight
   }
 
   get rod() { return this.shop.rods.find((r) => r.id === this.rodId); }
 
   save() {
     try {
-      this.storage?.setItem(this.key, JSON.stringify({ inv: this.inv, bag: { selected: this.bag.selected }, rods: [...this.rods], rod: this.rodId, boat: this.boat, vehicles: [...this.vehicles], camp: [...this.campUpgrades], fishing: this.fishing }));
+      this.storage?.setItem(this.key, JSON.stringify({ inv: this.inv, bag: { selected: this.bag.selected }, rods: [...this.rods], rod: this.rodId, boat: this.boat, vehicles: [...this.vehicles], camp: [...this.campUpgrades], fishing: this.fishing, records: this.records }));
     } catch { /* storage full or blocked: the game goes on unsaved */ }
+  }
+
+  /** counts a catch for the diary and keeps the heaviest of its kind; saved with the next save() */
+  record({ species, kg, cm }) {
+    const r = this.records[species.id] ?? { n: 0, kg: 0, cm: 0 };
+    this.records[species.id] = kg > r.kg ? { n: r.n + 1, kg, cm } : { ...r, n: r.n + 1 };
   }
 
   /** a catch goes into a free square (or the bucket); @returns {boolean} false with no room: it swims away */

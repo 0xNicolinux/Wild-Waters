@@ -1,8 +1,9 @@
 // The player's coins: what a catch is worth (src/data/economy.json) and a balance that survives reloads.
 
-/** @returns {number} coins paid for a fish {species:{id}, kg, quality} */
+/** @returns {number} coins paid for a fish {species:{id}, kg, quality, difficulty?, perfect?}: a hard fight pays more */
 export function fishValue(cfg, fish) {
-  const raw = (cfg.pricePerKg[fish.species.id] ?? 0) * fish.kg * (cfg.qualityMultiplier[fish.quality] ?? 1);
+  const raw = (cfg.pricePerKg[fish.species.id] ?? 0) * fish.kg * (cfg.qualityMultiplier[fish.quality] ?? 1)
+    * (1 + (cfg.fightBonus ?? 0) * ((fish.difficulty ?? 0) / 100) ** 2) * (fish.perfect ? cfg.perfectMultiplier ?? 1 : 1);
   return Math.max(cfg.minimum, Math.round(raw));
 }
 

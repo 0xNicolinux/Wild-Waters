@@ -11,21 +11,20 @@ const ICONS = {
   peixinho: svg('<path d="M9 16 3 10v12Z M7 16Q17 5 29 16 17 27 7 16Z" fill="#9fc3d6" stroke="#3a2618" stroke-width="1.4"/><circle cx="23" cy="14" r="1.6" fill="#14110e"/>'),
   colher: svg('<ellipse cx="21" cy="11" rx="6" ry="8" transform="rotate(45 21 11)" fill="#cfd6da" stroke="#3a2618" stroke-width="1.4"/><path d="M17 15 6 27" stroke="#cfd6da" stroke-width="3.5" stroke-linecap="round"/>'),
 };
-const fishIcon = (s) => svg(`<path d="M9 16 2 9v14Z" fill="${s.fin}"/><path d="M6 16Q17 3 30 16 17 29 6 16Z" fill="${s.color}" stroke="#3a2618" stroke-width="1.2"/><path d="M8 17Q18 21 29 17 18 28 8 17Z" fill="${s.belly}"/><circle cx="24" cy="13" r="1.7" fill="#14110e"/>`);
 const kg = (v = 0) => (v < 1 ? `${Math.round(v * 1000)} g` : `${v.toFixed(2).replace('.', ',')} kg`);
 
 const div = (cls, parent) => { const d = document.createElement('div'); d.className = cls; parent.appendChild(d); return d; };
 
 /**
  * @param {HTMLElement} hud the #ui layer  @param {HTMLElement} body where the bucket window goes
- * @param {{inv:import('../game/inventory.js').Inventory, species:object[], baits:object[], onChange:()=>void, onPlace:()=>void, onClose:()=>void}} o
+ * @param {{inv:import('../game/inventory.js').Inventory, species:object[], baits:object[], onChange:()=>void, onPlace:()=>void, onClose:()=>void, portrait:(id:string)=>string}} o
  */
-export function makeHotbar(hud, body, { inv, species, baits, onChange, onPlace, onClose }) {
+export function makeHotbar(hud, body, { inv, species, baits, onChange, onPlace, onClose, portrait }) {
   const S = STR.items;
   const fishOf = new Map(species.map((s) => [s.id, s])), baitOf = new Map(baits.map((b) => [b.id, b]));
   const name = (item) => (!item ? '' : item.type === 'fish' ? `${fishOf.get(item.fish.id).name} · ${kg(item.fish.kg)}`
     : item.type === 'bait' ? `${baitOf.get(item.id).name} ×${item.n}` : S[item.type]);
-  const icon = (item) => (!item ? '' : item.type === 'fish' ? fishIcon(fishOf.get(item.fish.id))
+  const icon = (item) => (!item ? '' : item.type === 'fish' ? `<img class="fish" src="${portrait(item.fish.id)}" alt="">`
     : item.type === 'bait' ? `${ICONS[item.id]}<i>${item.n}</i>` : ICONS[item.type]);
 
   const wrap = div('hotbar', hud), label = div('hotbar-name', wrap), bar = div('hotbar-slots', wrap);

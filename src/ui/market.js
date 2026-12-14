@@ -26,7 +26,7 @@ export function makeMarket(root, { progress, wallet, species, qualities, vehicle
     const baits = progress.shop.baits.map((b) => {
       const def = progress.bag.list.find((d) => d.id === b.id), owned = b.once && progress.bag.has(b.id);
       const have = b.once ? '' : ` <small>você tem ${progress.bag.count(b.id)}</small>`;
-      return `<li><span><b>${def.name}${b.pack > 1 ? ` ×${b.pack}` : ''}</b>${have}</span>
+      return `<li><span><b>${def.name}${b.pack > 1 ? ` ×${b.pack}` : ''}</b>${have}<small>${STR.fishing.appeal(def.tier)}</small></span>
         ${button('bait', b.id, owned ? S.owned : price(b.price), !owned && wallet.coins >= b.price)}</li>`;
     }).join('');
     const rods = progress.shop.rods.map((r) => {

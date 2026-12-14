@@ -1,6 +1,9 @@
 // Fishing loop rules (src/game/fishing.js). World is a fake: land for z < 5, a 2 m deep lake beyond.
 import { describe, it, expect } from 'vitest';
-import { Fishing, pickSpecies, qualityOf, rollFish } from '../../../src/game/fishing.js';
+import { Fishing, pickSpecies, qualityOf, rollFish, fightOf, speciesWeight } from '../../../src/game/fishing.js';
+import { fishValue } from '../../../src/game/wallet.js';
+import BAITS from '../../../src/data/baits.json';
+import ECONOMY from '../../../src/data/economy.json';
 import CFG from '../../../src/data/fishing.json';
 
 const world = { groundAt: (x, z) => (z > 5 ? -2 : 0.5), waterAt: () => 0 };
@@ -128,12 +131,22 @@ describe('catch', () => {
 });
 
 describe('progression', () => {
-  it('rates quality by size, one tier better when perfect', () => {
-    const cuts = CFG.quality.cuts;
-    expect(qualityOf(0.1, false, cuts)).toBe(0);
-    expect(qualityOf(0.5, false, cuts)).toBe(1);
-    expect(qualityOf(0.9, false, cuts)).toBe(2);
-    expect(qualityOf(0.9, true, cuts)).toBe(3);
+  it('rates quality by size alone', () => {
+    const [a, b, c] = CFG.quality.cuts;
+    expect(qualityOf(a - 0.01, CFG.quality.cuts)).toBe(0);
+    expect(qualityOf(a, CFG.quality.cuts)).toBe(1);
+    expect(qualityOf(b, CFG.quality.cuts)).toBe(2);
+    expect(qualityOf(c, CFG.quality.cuts)).toBe(3);
+  });
+
+  it('makes a heavier fish of a kind harder, longer and better paid', () => {
+    const s = CFG.species.find((x) => x.id === 'tucunare');
+    const small = fightOf(CFG.fight, s, s.kg[0], 0), big = fightOf(CFG.fight, s, s.kg[1], 1);
+    expect(big.difficulty).toBeGreaterThan(small.difficulty + 20);
+    expect(big.stamina).toBeGreaterThan(small.stamina);
+    expect(big.weightClass).toBeGreaterThan(small.weightClass);
+    const paid = (f) => fishValue(ECONOMY, { species: s, kg: 3, quality: 1, ...f });
+    expect(paid(big)).toBeGreaterThan(paid(small));
   });
 
   it('measures a longer shore distance further out', () => {
@@ -187,7 +200,7 @@ describe('species', () => {
 describe('casting onto a school', () => {
   const species = CFG.species.find((s) => s.id === 'traira');
   const over = (found) => new Fishing(CFG, { ...world, schoolAt: () => found }, () => 0.5);
-  const waitFor = (f) => { cast(f); until(f, 'waiting'); const wait = f._t; until(f, 'bite'); return wait; };
+  const waitFor = (f) => { cast(f); until(f, 'waiting'); const wait = f._t - CFG.bite.approach; until(f, 'bite'); return wait; };
 
   it('bites sooner and is the fish that swims there', () => {
     const plain = over(null), on = over(species);
@@ -217,5 +230,24 @@ describe('the fish coming to the float', () => {
     }
     expect(f.state).toBe('bite');
     expect(f.fish).toBe(seen);
+  });
+});
+
+describe('bait and the coming fish', () => {
+  it('a better bait brings rarer and bigger fish', () => {
+    const [plain, live] = ['massa', 'peixinho'].map((id) => BAITS.list.find((b) => b.id === id));
+    const rare = CFG.species.find((s) => s.rarity === 'Raro'), common = CFG.species.find((s) => s.id === 'truta');
+    const share = (b) => speciesWeight(rare, { ...b, likes: {} }) / speciesWeight(common, { ...b, likes: {} });
+    expect(share(live)).toBeGreaterThan(share(plain) * 2);
+    expect(live.sizeBonus).toBeGreaterThan(plain.sizeBonus);
+  });
+
+  it('gives the fish its whole approach, however keen the bite', () => {
+    const f = new Fishing({ ...CFG, bite: { ...CFG.bite, wait: [0.1, 0.2] } }, world, () => 0.5);
+    cast(f); until(f, 'waiting');
+    let seen = 0;
+    while (f.state === 'waiting' && !f.fish) f.update(DT, none, ctx);
+    for (; f.state === 'waiting'; seen += DT) f.update(DT, none, ctx);
+    expect(seen).toBeGreaterThanOrEqual(CFG.bite.approach - 0.1);
   });
 });

@@ -1,13 +1,20 @@
-// Player preferences, kept in localStorage. A setting is a slider (min/max) or a choice (options).
+// Player preferences, kept in localStorage. A setting is a slider (min/max) or a choice (options); `tab` is where
+// the menu shows it, `unit` how a slider is written (percent when absent).
 
 export const SETTINGS = {
-  quality: { options: ['auto', 'low', 'medium', 'high'], value: 'auto' },
-  volume: { min: 0, max: 1, step: 0.05, value: 0.8 },
-  ambientVolume: { min: 0, max: 1, step: 0.05, value: 0.8 },
-  fxVolume: { min: 0, max: 1, step: 0.05, value: 0.8 },
-  sensitivity: { min: 0.3, max: 2.5, step: 0.1, value: 1 },
-  uiScale: { min: 0.8, max: 1.4, step: 0.1, value: 1 },
+  quality: { tab: 'graphics', options: ['auto', 'low', 'medium', 'high'], value: 'auto' },
+  fov: { tab: 'graphics', min: 45, max: 75, step: 5, value: 55, unit: '°' },
+  uiScale: { tab: 'graphics', min: 0.8, max: 1.4, step: 0.1, value: 1 },
+  hud: { tab: 'graphics', options: ['on', 'off'], value: 'on' },
+  shake: { tab: 'graphics', options: ['on', 'off'], value: 'on' },
+  volume: { tab: 'audio', min: 0, max: 1, step: 0.05, value: 0.8 },
+  ambientVolume: { tab: 'audio', min: 0, max: 1, step: 0.05, value: 0.8 },
+  fxVolume: { tab: 'audio', min: 0, max: 1, step: 0.05, value: 0.8 },
+  sensitivity: { tab: 'controls', min: 0.3, max: 2.5, step: 0.1, value: 1 },
+  invertY: { tab: 'controls', options: ['off', 'on'], value: 'off' },
 };
+
+export const TABS = ['graphics', 'audio', 'controls'];
 
 const KEY = 'wildwaters.settings';
 

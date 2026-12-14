@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { U, COMMON, SHADOW, TERRAIN_GLSL } from './common.js';
+import { fishPieces } from './tackle.js';
 import { makeFire } from './fire.js';
 
 const VS = `
@@ -71,18 +72,12 @@ const soft = (w, h, d) => new RoundedBoxGeometry(w, h, d, 2, Math.min(w, h, d) *
 
 /**
  * A fish of a species, its middle at `at`: nose toward `nose`, back toward `back`.
- * @param {{color:string, belly:string, fin:string}} species src/data/fishing.json
+ * @param {{id:string}} species src/data/fishing.json
  */
 function fish(add, species, at, nose, back, len) {
   const x = nose.clone().normalize(), z = new THREE.Vector3().crossVectors(x, back).normalize(), y = new THREE.Vector3().crossVectors(z, x);
   const place = new THREE.Matrix4().makeBasis(x, y, z).setPosition(at);
-  const skin = material(species.color, 0.25), belly = material(species.belly, 0.15), fin = material(species.fin, 0.2), eye = material('#14110e', 0);
-  const put = (g, mat) => add(g.scale(len, len, len).applyMatrix4(place), mat);
-  put(new THREE.SphereGeometry(0.5, 18, 8, 0, Math.PI * 2, 0, Math.PI * 0.55).scale(1, 0.34, 0.17), skin);
-  put(new THREE.SphereGeometry(0.5, 18, 6, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45).scale(1, 0.34, 0.17), belly);
-  put(new THREE.ConeGeometry(0.16, 0.24, 4).rotateZ(-Math.PI / 2).scale(1, 1, 0.1).translate(-0.57, 0, 0), fin);
-  put(new THREE.ConeGeometry(0.09, 0.15, 4).scale(1.5, 1, 0.1).translate(-0.04, 0.2, 0), fin);
-  for (const side of [-1, 1]) put(new THREE.SphereGeometry(0.028, 8, 6).translate(0.34, 0.045, side * 0.064), eye);
+  for (const [geometry, mat] of fishPieces(species.id)) add(geometry.clone().scale(len, len, len).applyMatrix4(place), mat);
 }
 
 /** places a flat shape or a geometry drawn round the origin: +x toward `x`, +y toward `up` */
@@ -543,10 +538,11 @@ function upgrades({ at, yaw }, has, add, { bark, wood, canvas, trim, rope, blank
 function settle(group, meshes) {
   const looks = new Map();
   for (const mesh of meshes) {
-    const u = mesh.material.uniforms, key = `${u.uColor.value.getHexString()}|${u.uGrain.value}|${u.uGlow.value}`;
+    // the fish keep their own materials, and the painted ones their uv
+    const u = mesh.material.uniforms, key = u.uGrain ? `${u.uColor.value.getHexString()}|${u.uGrain.value}|${u.uGlow.value}` : mesh.material.uuid;
     if (!looks.has(key)) looks.set(key, { material: mesh.material, list: [] });
     const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
-    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal' && !(name === 'uv' && u.uPainted?.value)) g.deleteAttribute(name);
     g.clearGroups();
     looks.get(key).list.push(g.translate(mesh.position.x, mesh.position.y, mesh.position.z));
     group.remove(mesh);
