@@ -67,3 +67,40 @@ describe('treasure and perfect', () => {
     expect(g.perfect).toBe(false);
   });
 });
+
+describe('treasure chest (appears near the fish, shows, expires)', () => {
+  const always = { ...C, chest: { ...C.chest, chance: 1 } };
+  const hold = (g, until) => {
+    const ev = [];
+    for (let i = 0; i < 1200 && !until(g, ev); i++) { g.progress = 0.5; ev.push(...g.update(DT, false)); }
+    return ev;
+  };
+
+  it('appears within reach of the fish, so a short detour grabs it', () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const g = new Minigame(always, species('lambari'), 0, seeded(seed * 131));
+      let fishAt = null;
+      hold(g, (m) => { if (m.chest && fishAt === null) fishAt = m.fish; return !!m.chest; });
+      expect(g.chest, `seed ${seed}`).not.toBeNull();
+      const gap = Math.abs(g.chest.y - fishAt);
+      expect(gap).toBeGreaterThanOrEqual(C.chest.near[0] - 0.05);
+      expect(gap).toBeLessThanOrEqual(C.chest.near[1] + 0.05);
+    }
+  });
+
+  it('announces itself and, if ignored, is lost after its time', () => {
+    const g = new Minigame(always, species('lambari'), 0, seeded(7));
+    const ev = hold(g, (m) => m.time > C.chest.appear[1] + C.chest.life + 0.5);
+    expect(ev).toContain('chestShow');
+    expect(ev).toContain('chestLost');
+    expect(g.chest).toBeNull();
+    expect(g.gotChest).toBe(false);
+    expect(g.chestLost).toBe(true);
+  });
+
+  it('shows only once per fight', () => {
+    const g = new Minigame(always, species('lambari'), 0, seeded(9));
+    const ev = hold(g, (m) => m.time > 15);
+    expect(ev.filter((e) => e === 'chestShow')).toHaveLength(1);
+  });
+});

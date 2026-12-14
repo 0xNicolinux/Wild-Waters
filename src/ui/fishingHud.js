@@ -15,8 +15,29 @@ const el = (cls, parent) => {
 
 const kg = (v) => (v < 1 ? `${Math.round(v * 1000)} g` : `${v.toFixed(2).replace('.', ',')} kg`);
 
-const chestSvg = `<svg viewBox="0 0 24 20" aria-hidden="true"><path d="M2 8Q2 2 12 2T22 8V18H2Z" fill="#8a5a2b" stroke="#3a2618" stroke-width="2"/><path d="M2 9H22" stroke="#e0b64a" stroke-width="3"/><rect x="10" y="8" width="4" height="5" fill="#f4d675"/></svg>`;
-const miniFish = `<svg viewBox="0 0 24 16" aria-hidden="true"><path d="M7 8L1 2V14Z M5 8Q12 -1 23 8Q12 17 5 8Z" fill="#f29a45" stroke="#3a2618" stroke-width="1.3"/><circle cx="18" cy="7" r="1.6" fill="#14110e"/></svg>`;
+const chestSvg = `<svg viewBox="0 0 40 34" aria-hidden="true">
+  <defs><linearGradient id="cw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c98a45"/><stop offset="1" stop-color="#7a4620"/></linearGradient>
+  <linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff0a8"/><stop offset="1" stop-color="#d9a02c"/></linearGradient></defs>
+  <path d="M3 15Q3 3 20 3T37 15V31H3Z" fill="url(#cw)" stroke="#2f1b0c" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M3 15H37" stroke="#2f1b0c" stroke-width="2.4"/>
+  <path d="M10 5Q9 15 10 31M30 5Q31 15 30 31" stroke="#e8b24a" stroke-width="3" fill="none"/>
+  <path d="M10 5Q9 15 10 31M30 5Q31 15 30 31" stroke="#2f1b0c" stroke-width=".8" fill="none" opacity=".6"/>
+  <rect x="16" y="12" width="8" height="10" rx="2" fill="url(#cg)" stroke="#2f1b0c" stroke-width="1.8"/>
+  <circle cx="20" cy="16.5" r="1.4" fill="#2f1b0c"/><path d="M20 17.5v2.6" stroke="#2f1b0c" stroke-width="1.4"/>
+  <path d="M7 9Q10 5 15 4" stroke="#fff3c8" stroke-width="2" stroke-linecap="round" fill="none" opacity=".7"/>
+</svg>`;
+/** the fish on the track: its body colours come from the species (CSS --fish, --belly, --fin) */
+const miniFish = `<svg viewBox="0 0 48 30" aria-hidden="true">
+  <path d="M10 15L1 5Q-1 15 1 25Z" fill="var(--fin)" stroke="#1c120a" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M18 5Q24 -1 31 5Z" fill="var(--fin)" stroke="#1c120a" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M16 24Q20 30 26 25Z" fill="var(--fin)" stroke="#1c120a" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M6 15Q14 1 32 3Q44 6 47 15Q44 24 32 27Q14 29 6 15Z" fill="var(--fish)" stroke="#1c120a" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M7 17Q16 26 32 26Q43 24 46 16Q34 22 7 17Z" fill="var(--belly)" opacity=".95"/>
+  <path d="M14 7Q17 3 22 3.4" stroke="#fff" stroke-opacity=".5" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  <path d="M30 6Q33 15 30 25" stroke="#1c120a" stroke-opacity=".35" stroke-width="1.6" fill="none"/>
+  <circle cx="38" cy="12" r="3.6" fill="#fff" stroke="#1c120a" stroke-width="1.2"/><circle cx="39" cy="12.3" r="2.1" fill="#14110e"/><circle cx="39.7" cy="11.4" r=".7" fill="#fff"/>
+</svg>`;
+const hookSvg = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2.5v8.5a3.5 3.5 0 0 1-7 0M2 11l-1.2-2.6M2 11l2.4-1.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9" cy="2" r="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
 /** by rarity (src/data/fishing.json): the colour of the card's ribbon */
 const RARITY_COLOR = { Comum: '#5d7a35', Incomum: '#2f6f8f', Raro: '#7a46a8', 'Lendário': '#b8741a' };
 const stars = (n, of) => Array.from({ length: of }, (_, i) => `<i class="${i <= n ? 'on' : ''}" style="--i:${i}">★</i>`).join('');
@@ -39,14 +60,23 @@ export function makeFishingHud(root, qualities, portrait) {
   const plate = el('tackle', box);
   const baitLine = el('tackle-bait', plate), prompt = el('tackle-prompt', plate), info = el('tackle-level', plate);
   const mini = el('minigame', root);
-  mini.innerHTML = `<h3>${STR.fishing.reel}</h3><strong class="weight"></strong><em class="alert"></em>
+  mini.innerHTML = `<h3>${STR.fishing.reel}</h3><div class="mini-tags"><strong class="weight"></strong><em class="alert"></em></div>
     <div class="mini-body">
-      <div class="track"><div class="catchbar"></div><div class="target">${miniFish}</div><div class="chest"><div class="chest-meter"><div class="fill"></div></div>${chestSvg}</div></div>
-      <div class="meter"><div class="fill"></div></div>
+      <div class="track"><i class="depth"></i><div class="catchbar"></div><div class="target">${miniFish}</div>
+        <div class="chest" hidden><span class="ring"></span><span class="life"></span>${chestSvg}</div></div>
+      <div class="meter"><div class="fill"></div><span class="cap top">${miniFish}</span><span class="cap bot">${hookSvg}</span></div>
     </div>
+    <div class="mini-toast" hidden></div>
     <p>${MOUSE}${STR.fishing.hold}</p>`;
   const [catchBar, target, chest, meterFill] = ['.catchbar', '.target', '.chest', '.meter .fill'].map((s) => mini.querySelector(s));
-  const chestFill = chest.querySelector('.fill');
+  const ring = chest.querySelector('.ring'), life = chest.querySelector('.life'), toast = mini.querySelector('.mini-toast');
+  let toastUntil = 0;
+  /** a short message on the panel (chest found, grabbed or lost) */
+  const say = (text, kind) => {
+    toast.textContent = text; toast.dataset.kind = kind; toast.hidden = false;
+    toast.style.animation = 'none'; void toast.offsetWidth; toast.style.animation = '';
+    toastUntil = performance.now() + 2200;
+  };
   const weight = mini.querySelector('.weight'), alert = mini.querySelector('.alert');
   let running = 0;
   const pct = (v) => `${(v * 100).toFixed(2)}%`;
@@ -78,7 +108,19 @@ export function makeFishingHud(root, qualities, portrait) {
         target.classList.toggle('on', on);
         target.style.bottom = pct(g.fish);
         chest.hidden = !g.chest;
-        if (g.chest) { chest.style.bottom = pct(g.chest.y); chestFill.style.width = pct(g.chest.fill); }
+        if (g.chest) {
+          chest.style.bottom = pct(g.chest.y);
+          chest.style.setProperty('--fill', `${(g.chest.fill * 360).toFixed(1)}deg`);
+          life.style.transform = `scaleX(${Math.max(0, g.chest.life / g.cfg.chest.life).toFixed(3)})`;
+          chest.classList.toggle('on', g.chest.fill > 0.02);
+          chest.classList.toggle('fading', g.chest.life < 1.5);
+        }
+        const sp = f.fish.species;
+        mini.style.setProperty('--fish', sp.color); mini.style.setProperty('--belly', sp.belly); mini.style.setProperty('--fin', sp.fin);
+        if (events.includes('chestShow')) say(STR.fishing.chestShow, 'show');
+        else if (events.includes('chest')) say(STR.fishing.chestGot, 'got');
+        else if (events.includes('chestLost')) say(STR.fishing.chestLost, 'lost');
+        if (toastUntil && performance.now() > toastUntil) { toast.hidden = true; toastUntil = 0; }
         meterFill.style.height = pct(g.progress);
         // the panel jumps when the fish runs, and goes red when it is nearly gone
         if (events.includes('run')) { mini.classList.remove('jolt'); void mini.offsetWidth; mini.classList.add('jolt'); running = performance.now() + 700; }
@@ -87,7 +129,7 @@ export function makeFishingHud(root, qualities, portrait) {
         alert.textContent = danger ? STR.fishing.danger : performance.now() < running ? STR.fishing.run : '';
         weight.textContent = STR.fishing.weights[f.fish.weightClass] ?? '';
         mini.dataset.weight = f.fish.weightClass;
-        meterFill.style.background = g.progress < 0.25 ? '#c4432c' : g.progress < 0.6 ? '#e59a2c' : '#6f9e2f';
+        mini.dataset.level = g.progress < 0.25 ? 'low' : g.progress < 0.6 ? 'mid' : 'high';
       }
 
       const fish = f.state === 'caught' ? f.fish : null;

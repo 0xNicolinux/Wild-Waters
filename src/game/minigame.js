@@ -21,7 +21,7 @@ export class Minigame {
     this.fish = this.barSize / 2; this.fishVel = 0; this._target = this.fish; this._t = cfg.startGrace;
     this.progress = cfg.startProgress;
     this.perfect = true; this.time = 0; this.result = null;   // result: null | 'caught' | 'escaped'
-    this.chest = null; this.gotChest = false;
+    this.chest = null; this.gotChest = false; this.chestLost = false;
     this._chestAt = rand() < cfg.chest.chance ? lerp(...cfg.chest.appear, rand()) : Infinity;
   }
 
@@ -75,14 +75,26 @@ export class Minigame {
     this.fish = clamp(this.fish + this.fishVel * dt, 0, 1);
   }
 
+  /**
+   * The treasure chest: shows once, a short detour from the fish (so a good player can grab it without losing the
+   * fish), stays `life` seconds and is lost if the bar does not hold it long enough. Events: chestShow, chest, chestLost.
+   */
   _treasure(dt, ev) {
     const C = this.cfg.chest;
     if (!this.chest) {
-      if (this.gotChest || this.time < this._chestAt) return;
-      this.chest = { y: 0.08 + this.rand() * 0.84, fill: 0 };
+      if (this.gotChest || this.chestLost || this.time < this._chestAt) return;
+      const off = lerp(...C.near, this.rand());
+      let y = this.fish + (this.rand() < 0.5 ? -off : off);
+      if (y < C.margin || y > 1 - C.margin) y = this.fish + (y < C.margin ? off : -off);
+      this.chest = { y: clamp(y, C.margin, 1 - C.margin), fill: 0, life: C.life };
+      ev.push('chestShow');
+      return;
     }
     const c = this.chest;
-    c.fill = clamp(c.fill + (this.covers(c.y) ? C.gain : -C.drain) * dt, 0, 1);
+    c.life -= dt;
+    const hit = c.y >= this.bar - C.reach && c.y <= this.bar + this.barSize + C.reach;
+    c.fill = clamp(c.fill + (hit ? C.gain : -C.drain) * dt, 0, 1);
     if (c.fill >= 1) { this.chest = null; this.gotChest = true; ev.push('chest'); }
+    else if (c.life <= 0) { this.chest = null; this.chestLost = true; ev.push('chestLost'); }
   }
 }

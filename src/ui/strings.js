@@ -23,10 +23,10 @@ export const STR = {
   tagline: 'O maior desafio em águas selvagens!',
   subtitle: 'UMA AVENTURA DE PESCA',
   fishing: {
-    bite: 'FISGOU!', biteNow: 'Clique agora!', power: 'Força do lançamento', reel: 'Puxe o peixe!', hold: 'Segure para subir · solte para descer',
+    bite: 'FISGOU!', biteNow: 'Clique agora!', power: 'Força do lançamento', reel: 'Puxe o peixe!', hold: 'Segure para subir<br>Solte para descer',
     bait: 'Isca', appeal: (tier) => `Atrai peixe melhor: ${'◆'.repeat(tier)}${'◇'.repeat(4 - tier)}`, level: (n) => `Pesca nível ${n}`, chests: (n) => `baús guardados: ${n}`,
     weight: 'Peso', length: 'Comprimento', kept: 'guardado', released: 'solto', next: 'Clique para continuar',
-    weights: ['Peixe leve', 'Peso médio', 'Peixe pesado', 'É um monstro!'], run: 'Arrancou!', danger: 'Vai escapar!',
+    weights: ['Peixe leve', 'Peso médio', 'Peixe pesado', 'É um monstro!'], run: 'Arrancou!', danger: 'Vai escapar!', chestShow: 'Um baú! Segure a barra nele', chestGot: 'Baú pego!', chestLost: 'O baú afundou', chestTag: 'Baú', tension: 'Peixe',
     perfect: 'Perfeito!', first: 'Primeira pesca', chest: 'Baú guardado', levelUp: (n) => `Nível de pesca ${n}!`,
   },
   volume: 'Volume geral', ambientVolume: 'Som ambiente', fxVolume: 'Efeitos', sensitivity: 'Sensibilidade da câmera', uiScale: 'Tamanho da interface',
