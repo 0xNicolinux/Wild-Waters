@@ -2,7 +2,7 @@
 // Steps, comma separated:  f:N wait N frames · d:Key / u:Key hold / let go a key (KeyW, ShiftLeft, Digit2…)
 // · p:Key press a key · md / mu mouse button down / up · s:name screenshot <outPrefix>-<name>.png
 // · lk mark the pointer as locked (headless browsers refuse pointer lock; the rod and camp need it)
-// · e:js evaluate an expression in the page (no commas). Page errors are printed at the end.
+// · e:js evaluate an expression in the page (write commas as %2C) · rl reload the page and wait until ready. Page errors are printed at the end.
 import { chromium } from 'playwright';
 const [, , out = 'shots/steps', query = 'nomenu&hour=10&weather=clear', steps = 'f:90,s:idle', w = '1280', h = '800'] = process.argv;
 const browser = await chromium.launch({ args: ['--use-angle=vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -28,7 +28,11 @@ for (const step of steps.split(',')) {
   else if (op === 'md') await page.mouse.down();
   else if (op === 'mu') await page.mouse.up();
   else if (op === 's') await page.screenshot({ path: `${out}-${arg}.png` });
-  else if (op === 'e') console.log(arg, '=>', JSON.stringify(await page.evaluate(arg)));
+  else if (op === 'e') { const js = decodeURIComponent(arg); console.log(js.slice(0, 80), '=>', JSON.stringify(await page.evaluate(js))); }
+  else if (op === 'rl') {
+    await page.reload();
+    await page.waitForFunction(() => window.__ww?.ready, null, { timeout: 90000 }).catch(() => logs.push('[timeout] not ready after reload'));
+  }
 }
 console.log(logs.slice(0, 15).join('\n') || 'no errors');
 await browser.close();
