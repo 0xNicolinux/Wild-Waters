@@ -247,16 +247,19 @@ export class Animator {
   _stance(out, s) {
     const p = rodPose(ROD, { ...s, t: this.t, since: this.since, cast: this.cast });
     const set = (n, x, y = 0, z = 0) => { out.rot[n] = new THREE.Quaternion().setFromEuler(_e.set(x, y, z)); };
-    set('Spine', p.lean * 0.4, p.twist * 0.3);
-    set('Spine1', p.lean * 0.4, p.twist * 0.45);
-    set('Spine2', p.lean * 0.2, p.twist * 0.25);
+    // the hips lead the turn (the thighs turn back, so the feet stay planted); the spine does the rest
+    const hip = p.twist * (ROD.hipTurn ?? 0), rest = 1 - (ROD.hipTurn ?? 0) * 0.5;
+    set('Hips', 0, hip);
+    set('Spine', p.lean * 0.4, p.twist * 0.3 * rest);
+    set('Spine1', p.lean * 0.4, p.twist * 0.45 * rest);
+    set('Spine2', p.lean * 0.2, p.twist * 0.25 * rest);
     set('Neck', 0, -p.twist * 0.4);
     set('Head', -p.lean * 0.5, -p.twist * 0.35);                       // the eyes stay on the water
     // left foot ahead, right foot back; knees soft, soles flat
     const c = p.crouch;
     for (const [side, ahead] of [['Left', 1], ['Right', -1]]) {
       const thigh = -p.stance * ahead - c / 2, knee = c + (ahead > 0 ? p.stance * 0.5 : 0);
-      set(`${side}UpLeg`, thigh, 0, ahead * 0.04); set(`${side}Leg`, knee); set(`${side}Foot`, -thigh - knee);
+      set(`${side}UpLeg`, thigh, -hip, ahead * 0.04); set(`${side}Leg`, knee); set(`${side}Foot`, -thigh - knee);
     }
     out.hips = [0, -c * c * 0.11 - p.stance * p.stance * 0.16];
   }

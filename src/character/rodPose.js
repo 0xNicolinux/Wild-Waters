@@ -25,11 +25,11 @@ export function rodPose(cfg, s) {
   else p = cfg.caught;
 
   const grip = [...p.grip], len = Math.hypot(...p.dir), dir = p.dir.map((v) => v / len);
-  let { lean, twist } = p;
+  let { lean, twist, crouch } = p;
   const breath = Math.sin(s.t * 1.7);
   grip[1] += 0.008 * breath;
   if (s.state === 'bite') { const jerk = Math.sin(s.t * 34); grip[1] += 0.025 * jerk; dir[1] += 0.08 * jerk; }
-  if (s.state === 'minigame') { const pull = Math.sin(s.t * 3.1); grip[2] -= 0.04 * pull; dir[1] += 0.1 * pull; lean -= 0.06 * pull; twist += 0.05 * pull; }
+  if (s.state === 'minigame') { const pull = Math.sin(s.t * 3.1); grip[2] -= 0.04 * pull; dir[1] += 0.1 * pull; lean -= 0.06 * pull; twist += 0.05 * pull; crouch += (cfg.pullCrouch ?? 0) * Math.max(0, pull); }
 
   let left = null;
   if (cranking) {
@@ -37,5 +37,5 @@ export function rodPose(cfg, s) {
     left = grip.map((v, i) => v + dir[i] * r.along + r.out[i]);
     left[1] += Math.sin(a) * r.radius; left[2] += Math.cos(a) * r.radius;
   } else if (p.left !== null) left = grip.map((v, i) => v + dir[i] * p.left);
-  return { grip, dir, left, twist, lean, stance: p.stance, crouch: p.crouch, stiff };
+  return { grip, dir, left, twist, lean, stance: p.stance, crouch, stiff };
 }

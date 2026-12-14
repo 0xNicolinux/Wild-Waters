@@ -86,4 +86,11 @@ describe('fist', () => {
       expect(t.y).toBeLessThan(grip.y);                             // both end underneath
     }
   });
+
+  it('knees give when the fish pulls, never straighten past the fight stance', () => {
+    const crouches = [];
+    for (let t = 0; t < 2.1; t += 0.05) crouches.push(fish({ state: 'minigame', t }).crouch);
+    expect(Math.max(...crouches)).toBeGreaterThan(ROD.fight.crouch + 0.03);
+    expect(Math.min(...crouches)).toBeCloseTo(ROD.fight.crouch, 5);
+  });
 });
