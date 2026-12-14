@@ -98,17 +98,40 @@ def main():
     sh = np.clip(0.6 + 0.4 * shading(src, 6), 0.5, 1.2)
     rng = np.random.default_rng(5)
     grain = 1 + 0.07 * (np.asarray(Image.fromarray((rng.random((N, N)) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8)), np.float32) / 255 - 0.5)
-    # the vest has its own UVs (u round the body, v up): plain canvas, a darker edge band at hem and top
+    # the vest has its own UVs (u round the body from the left front edge, v up from the hem): canvas with a
+    # trim band on the edges, top-stitching, and pockets with flaps and a button painted in (fisher_mpfb VEST_POCKETS)
+    uu = (np.arange(N, dtype=np.float32) / N)[None, :]
     vv = (np.arange(N, dtype=np.float32) / N)[::-1][:, None]
-    edge = ((vv < 0.025) | (vv > 0.975)).astype(np.float32)
-    flat = np.ones((N, N), np.float32) * (1 - 0.25 * edge)
-    save('vest_m', srgb('#6d7443') * grain[..., None], flat)
-    save('vest_f', srgb('#c4ae82') * grain[..., None], flat)
+    trim = ((uu < 0.014) | (uu > 0.986) | (vv < 0.035) | (vv > 0.975)).astype(np.float32)
+    stitch_u = (np.abs(uu - 0.022) < 0.0012) | (np.abs(uu - 0.978) < 0.0012)
+    stitch_v = (np.abs(vv - 0.045) < 0.002)
+    stitch = (stitch_u | stitch_v).astype(np.float32) * ((np.arange(N)[:, None] // 6 + np.arange(N)[None, :] // 6) % 2)
+    shade = np.ones((N, N), np.float32) * (1 - 0.30 * trim) * (1 - 0.25 * stitch)
+    pocket = np.zeros((N, N), np.float32); flap = np.zeros((N, N), np.float32); edge = np.zeros((N, N), np.float32)
+    button = np.zeros((N, N), np.float32)
+    for u0, v0, du, dv in ((0.075, 0.07, 0.085, 0.20), (0.175, 0.07, 0.07, 0.18), (0.07, 0.50, 0.07, 0.15)):
+        for u in (u0, 1 - u0 - du):
+            inside = (uu > u) & (uu < u + du) & (vv > v0) & (vv < v0 + dv)
+            rim = inside & ~((uu > u + 0.004) & (uu < u + du - 0.004) & (vv > v0 + 0.008) & (vv < v0 + dv - 0.008))
+            fl = (uu > u - 0.003) & (uu < u + du + 0.003) & (vv > v0 + dv * 0.72) & (vv < v0 + dv + 0.012)
+            pocket += inside; edge += rim; flap += fl
+            button += ((uu - (u + du / 2)) ** 2 / 0.006 ** 2 + (vv - (v0 + dv * 0.8)) ** 2 / 0.012 ** 2 < 1)
+    pocket, flap, edge, button = (np.clip(x, 0, 1) for x in (pocket, flap, edge, button))
+    # a pocket is a slightly lighter patch with a dark seam; its flap casts a soft shadow below it
+    shade = shade * (1 + 0.06 * pocket) * (1 - 0.35 * edge) * (1 - 0.12 * flap)
+    from PIL import ImageFilter as _F
+    shadow = np.asarray(Image.fromarray((flap * 255).astype(np.uint8)).filter(_F.GaussianBlur(4)), np.float32) / 255
+    shadow = np.roll(shadow, 6, axis=0) * (1 - flap)
+    shade = shade * (1 - 0.25 * shadow)
+    for k, col in (('m', '#6d7443'), ('f', '#c4ae82')):
+        rgb = srgb(col) * grain[..., None]
+        rgb = rgb * (1 - button[..., None]) + srgb('#3a2f25') * button[..., None]
+        save('vest_' + k, rgb, shade)
     # hats: lathed in fisher_mpfb.make_hat with v going up the profile; the band sits at v 0.30-0.42
     v = (np.arange(N, dtype=np.float32) / N)[::-1][:, None, None]       # image rows run top-down, v bottom-up
     band = ((v > 0.30) & (v < 0.42)).astype(np.float32)
     stitch = (np.abs(((v * 34) % 1.0) - 0.5) < 0.06).astype(np.float32) * (v < 0.25)   # rows of stitching on the brim
-    for k, cloth, tape in (('m', '#a08f60', '#4a3a28'), ('f', '#2f6f8f', '#e7e2d6')):
+    for k, cloth, tape in (('m', '#a08f60', '#4a3a28'), ('f', '#2f6f8f', '#1d4a5e')):
         col = srgb(cloth) * (1 - band) + srgb(tape) * band
         col = col * (1 - 0.18 * stitch)
         save('hat_' + k, col * grain[..., None], np.ones((N, N), np.float32))

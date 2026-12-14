@@ -226,7 +226,7 @@ def finish(kind):
     shirt = next(o for o in meshes if 'suit' in o.name)
     hair = [o for o in meshes if any(k in o.name for k in ('short', 'ponytail', 'bob', 'braid', 'long'))]
     meshes.append(make_vest(kind, shirt, rig))
-    meshes.append(make_hat(kind, rig, [human] + hair))
+    meshes.append(make_hat(kind, rig, [human], hair))
     # bound as modelled (relaxed A pose): the game turns the limbs into its T at load (fisherman.js
     # zeroRestRotations), so arms down deform little; t_pose() is kept for reference only
     sockets(rig)
@@ -243,7 +243,7 @@ def finish(kind):
 
 
 # ------------------------------------------------------------------ the fishing vest (a clean mesh of its own)
-VEST = dict(rows=46, cols=128, off=0.013, thick=0.006,
+VEST = dict(rows=46, cols=128, off=0.009, thick=0.0045,
             gap=0.075, vtop=0.95,                          # front opening half-angle (rad); V opens up to vtop rad
             pit_w=0.58)                                    # armhole half angle (rad)
 # heights are taken from the rig (offsets measured on him, scaled by torso length for her):
@@ -342,38 +342,11 @@ def make_vest(kind, shirt, rig):
     _only(vest)
     bpy.ops.object.shade_smooth()
     # pockets with flaps, laid on the vest's surface
-    vt = BVHTree.FromObject(vest, bpy.context.evaluated_depsgraph_get())
-    bm = bmesh.new()
-    bm.from_mesh(me)
-    for sx in (1, -1):
-        for th0, z, w, h in POCKETS:
-            z = bz['Hips'] + (z - 1.009) * s
-            o = Vector((0, axis_y(z), z))
-            d = Vector((math.sin(th0) * sx, -math.cos(th0), 0))
-            hit = vt.ray_cast(o, d, 0.6)
-            if hit[0] is None:
-                continue
-            n = hit[1].normalized()
-            up = Vector((0, 0, 1))
-            side = up.cross(n).normalized()
-            up = n.cross(side).normalized()
-            for (cz, hh, dd, ww) in ((0.0, h, 0.011, w), (h * 0.5 + 0.008, 0.024, 0.016, w * 1.06)):
-                c = hit[0] + n * dd * 0.5 + up * cz
-                r = bmesh.ops.create_cube(bm, size=1.0)
-                for vv in r['verts']:
-                    lx, ly, lz = vv.co.x, vv.co.y, vv.co.z
-                    vv.co = c + side * lx * ww + up * ly * hh + n * lz * dd
-    bm.to_mesh(me)
-    bm.free()
+    # pockets, flaps and trim are painted in the texture (retex.py), they follow the cloth
     sol = vest.modifiers.new('Solidify', 'SOLIDIFY')
     sol.thickness = V['thick']
     sol.offset = -1
     bpy.ops.object.modifier_apply(modifier=sol.name)
-    bev = vest.modifiers.new('Bevel', 'BEVEL')
-    bev.width = 0.0015
-    bev.segments = 1
-    bev.limit_method = 'ANGLE'
-    bpy.ops.object.modifier_apply(modifier=bev.name)
     # skin it like the shirt under it
     for g in shirt.vertex_groups:
         vest.vertex_groups.new(name=g.name)
@@ -394,17 +367,18 @@ def make_vest(kind, shirt, rig):
 # ------------------------------------------------------------------ hats, lathed round the measured head
 HATS = {
     # profile from the brim edge up to the crown's centre: (added radius or scale, height above the band, v)
-    'm': dict(drop=0.088, rows=[('add', 0.068, -0.028, 0.0), ('add', 0.010, -0.004, 0.25), ('add', 0.007, 0.000, 0.30),
+    'm': dict(drop=0.072, rows=[('add', 0.068, -0.028, 0.0), ('add', 0.010, -0.004, 0.25), ('add', 0.007, 0.000, 0.30),
                                 ('add', 0.007, 0.030, 0.42), ('scale', 0.93, 0.056, 0.60), ('scale', 0.62, 0.076, 0.85),
                                 ('scale', 0.0, 0.082, 1.0)]),
-    'f': dict(drop=0.080, rows=[('add', 0.006, -0.002, 0.30), ('add', 0.006, 0.020, 0.42), ('scale', 0.97, 0.055, 0.60),
-                                ('scale', 0.72, 0.092, 0.85), ('scale', 0.0, 0.103, 1.0)], bill=(0.075, 0.70)),
+    'f': dict(drop=0.066, rows=[('add', 0.008, -0.002, 0.30), ('add', 0.008, 0.016, 0.42), ('scale', 0.98, 0.042, 0.60),
+                                ('scale', 0.76, 0.072, 0.85), ('scale', 0.0, 0.081, 1.0)], bill=(0.07, 0.70)),
 }
 
 
-def make_hat(kind, rig, heads):
-    """A hat lathed round the head: the band follows the head's real outline (rays against hair and skull at
-    band height), the crown domes over the hair; for her a cap with a curved bill in front."""
+def make_hat(kind, rig, heads, hair=()):
+    """A hat lathed round the head: the band follows the skull's outline (rays at band height) plus the hair
+    pressed under it, the crown domes over; for her a cap with a curved bill in front. Hair cards above the band
+    are cut away, so none shows through the crown."""
     import bmesh
     import math
     from mathutils import Vector
@@ -472,6 +446,14 @@ def make_hat(kind, rig, heads):
     me = bpy.data.meshes.new('hat')
     bm.to_mesh(me)
     bm.free()
+    for h in hair:                                       # what the hat covers is not there
+        hb_ = bmesh.new()
+        hb_.from_mesh(h.data)
+        gone = [f for f in hb_.faces if (h.matrix_world @ f.calc_center_median()).z > zb - 0.012]
+        bmesh.ops.delete(hb_, geom=gone, context='FACES')
+        bmesh.ops.delete(hb_, geom=[x for x in hb_.verts if not x.link_faces], context='VERTS')
+        hb_.to_mesh(h.data)
+        hb_.free()
     hat = bpy.data.objects.new('fisher_%s.hat' % kind, me)
     bpy.context.collection.objects.link(hat)
     _only(hat)
