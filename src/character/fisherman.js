@@ -37,28 +37,53 @@ const PIECES = [
   [/suit|shirt|pants/, 'cloth', 'torso'],
 ];
 
+/** where the rod sits in the left palm, metres from the wrist with the arm straight out along +x (right: x mirrored) */
+const HAND_SOCKET = [0.095, -0.04, 0];
+
+// the limbs straightened into a T at load: arms (and hands, by the middle finger) along +-x, legs straight down
+const T_AIM = [
+  ['LeftArm', 'LeftForeArm', [1, 0, 0]], ['LeftForeArm', 'LeftHand', [1, 0, 0]], ['LeftHand', 'LeftHandMiddle1', [1, 0, 0]],
+  ['RightArm', 'RightForeArm', [-1, 0, 0]], ['RightForeArm', 'RightHand', [-1, 0, 0]], ['RightHand', 'RightHandMiddle1', [-1, 0, 0]],
+  ['LeftUpLeg', 'LeftLeg', [0, -1, 0]], ['LeftLeg', 'LeftFoot', [0, -1, 0]],
+  ['RightUpLeg', 'RightLeg', [0, -1, 0]], ['RightLeg', 'RightFoot', [0, -1, 0]],
+];
+
 /**
- * Give every bone an identity rest rotation (keeping where it is), as the clips and hand-made poses expect:
- * they were written for a skeleton whose bones are not turned at rest. The bind inverses are rebuilt so the
- * mesh does not move.
- * @param {THREE.Skeleton} skeleton
+ * Give every bone an identity rest rotation in a T pose, as the hand-made poses expect (bones not turned at rest,
+ * facing +z, arms along +-x). The model may be bound in any pose (ours in a relaxed A, so the shoulders and chest
+ * deform little with the arms down): the limbs are first turned into the T, then each bone is set straight and its
+ * bind inverse corrected by the turn it lost, so the skin keeps the binding it was modelled with.
+ * @param {THREE.Skeleton[]} skeletons every Skeleton over these bones (each mesh may hold its own)
  */
-export function zeroRestRotations(skeleton) {
-  const root = skeleton.bones[0].parent;
+export function zeroRestRotations(skeletons) {
+  const top = skeletons[0].bones.find((b) => !b.parent?.isBone), root = top.parent;
+  const named = new Map();
+  top.traverse((o) => { if (o.isBone) named.set(o.name.replace(/^mixamorig:?/, ''), o); });
   root?.updateWorldMatrix(true, true);
-  const world = new Map(skeleton.bones.map((b) => [b, new THREE.Vector3().setFromMatrixPosition(b.matrixWorld)]));
-  const all = [];
-  skeleton.bones[0].traverse((o) => { if (o.isBone) all.push(o); });
-  for (const b of all) if (!world.has(b)) world.set(b, new THREE.Vector3().setFromMatrixPosition(b.matrixWorld));
+  const spin = root ? root.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion();
+  const h = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Quaternion(), w = new THREE.Quaternion();
+  for (const [name, child, dir] of T_AIM) {
+    const b = named.get(name), k = named.get(child);
+    if (!b || !k) continue;
+    b.getWorldPosition(h); k.getWorldPosition(c);
+    q.setFromUnitVectors(c.sub(h).normalize(), new THREE.Vector3(...dir).applyQuaternion(spin));
+    w.copy(q).multiply(b.getWorldQuaternion(new THREE.Quaternion()));
+    b.quaternion.copy(b.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(w));
+    b.updateWorldMatrix(false, true);
+  }
+  const all = [...named.values()];
+  const before = new Map(all.map((b) => [b, b.matrixWorld.clone()]));
   const rootInv = root ? new THREE.Matrix4().copy(root.matrixWorld).invert() : new THREE.Matrix4();
+  const at = (b) => new THREE.Vector3().setFromMatrixPosition(before.get(b)).applyMatrix4(rootInv);
   for (const b of all) {
-    const p = world.get(b).clone().applyMatrix4(rootInv);
-    const pp = b.parent?.isBone ? world.get(b.parent).clone().applyMatrix4(rootInv) : new THREE.Vector3();
+    const pp = b.parent?.isBone ? at(b.parent) : new THREE.Vector3();
     b.quaternion.identity(); b.scale.set(1, 1, 1);
-    b.position.copy(p.sub(pp));
+    b.position.copy(at(b).sub(pp));
   }
   root?.updateWorldMatrix(true, true);
-  skeleton.calculateInverses();
+  // skin = world * inverse: keep it, with the new straight world matrices
+  const fix = new Map(all.map((b) => [b, new THREE.Matrix4().copy(b.matrixWorld).invert().multiply(before.get(b))]));
+  for (const sk of skeletons) sk.boneInverses = sk.bones.map((b, i) => new THREE.Matrix4().multiplyMatrices(fix.get(b), sk.boneInverses[i]));
 }
 
 export class Fisherman {
@@ -95,9 +120,13 @@ export class Fisherman {
     this.skeleton = this.meshes[0].skeleton;
     this.textured = this.meshes.some((m) => m.userData.textured);
     if (this.textured) {
-      zeroRestRotations(this.skeleton);
       // each mesh may hold its own Skeleton over the same bones: all of them need the new inverses
-      for (const m of this.meshes) if (m.skeleton !== this.skeleton) m.skeleton.calculateInverses();
+      zeroRestRotations([...new Set(this.meshes.map((m) => m.skeleton))]);
+      // the palm, from the straightened hand (the model is bound in an A pose, so Blender cannot place it)
+      this.root.traverse((o) => {
+        if (o.name === 'socket_hand_L') o.position.set(HAND_SOCKET[0], HAND_SOCKET[1], HAND_SOCKET[2]);
+        if (o.name === 'socket_hand_R') o.position.set(-HAND_SOCKET[0], HAND_SOCKET[1], HAND_SOCKET[2]);
+      });
     }
     this.bone = Object.fromEntries(this.skeleton.bones.map((b) => [b.name, b]));
     for (const p of hidden) this.setPart(p, false);

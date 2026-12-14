@@ -92,6 +92,8 @@ import { makeFauna } from './render/fauna.js';
 import FAUNA from './data/fauna.json';
 
 const qs = new URLSearchParams(location.search);
+// who the player is: ?body= for screenshots, else the choice in Configurações > Personagem
+const BODY = qs.get('body') ?? loadSettings(localStorage).character;
 const loading = document.getElementById('loading');
 const bar = loading.querySelector('.load-bar i'), stepName = loading.querySelector('p');
 /** moves the bar and lets the browser paint before the next heavy stretch */
@@ -149,7 +151,7 @@ async function boot() {
   // ?char[=yaw]&body=f&hide=hat,beard&show=beard&pose=test&face=smile,jawOpen : the fisherman at the spawn, framed by the camera (debug view)
   let fisher = null;
   if (qs.has('char')) {
-    fisher = await loadFisherman(qs.get('body') ?? 'm');
+    fisher = await loadFisherman(BODY);
     for (const p of (qs.get('hide') ?? '').split(',').filter(Boolean)) fisher.setPart(p, false);
     for (const p of (qs.get('show') ?? '').split(',').filter(Boolean)) fisher.setPart(p, true);
     // ?only=head,hands : just these pieces; ?float=150 : lifted into the sky, a plain backdrop (judging one piece)
@@ -182,7 +184,7 @@ async function boot() {
     const view = makeFishingBoat(P.scene, NETBOAT), { dock, helm, hull } = NETBOAT;
     view.root.position.set(dock.x, 0, dock.z);
     view.root.rotation.y = dock.yaw * Math.PI / 180;
-    const skipper = await loadFisherman(qs.get('body') ?? 'm');
+    const skipper = await loadFisherman(BODY);
     view.root.add(skipper.root);
     skipper.root.position.set(helm.x, hull.deck, helm.z);
     holdPose(skipper, false, false);
@@ -200,7 +202,7 @@ async function boot() {
   const ui = document.getElementById('ui');
   await loadStep(2);
   if (!qs.has('cam') && !qs.has('char')) {
-    fisher = await loadFisherman(qs.get('body') ?? 'm');
+    fisher = await loadFisherman(BODY);
     P.scene.add(fisher.root);
     const at = (qs.get('at')?.split(',').map(Number)) ?? [PLAYER.start.x, PLAYER.start.z];
     player = new Player(walkable(P.terrain, LANDMARKS.pier), PLAYER, at[0], at[1]);
@@ -232,7 +234,7 @@ async function boot() {
       return Math.abs(px - x) + Math.abs(pz - z) < 1e-4;
     });
     // whoever minds the counter, standing behind it and facing out
-    loadFisherman('f').then((woman) => {
+    loadFisherman(BODY === 'f' ? 'm' : 'f').then((woman) => {
       const yaw = SHOP.stall.yaw * Math.PI / 180;
       const x = SHOP.stall.x + Math.sin(yaw) * SHOP.keeper + Math.cos(yaw) * SHOP.keeperSide;
       const z = SHOP.stall.z + Math.cos(yaw) * SHOP.keeper - Math.sin(yaw) * SHOP.keeperSide;
@@ -325,7 +327,10 @@ async function boot() {
       version: pkg.version, settings,
       // the click or key that chose "Jogar" is the gesture pointer lock needs; if refused, a click on the game captures
       onPlay: () => { if (intro?.state === 'sit') standUp(); else start(); Promise.resolve(canvas.requestPointerLock?.()).catch(() => {}); },
-      onSetting: (id, v) => { settings[id] = v; apply(id, v); saveSettings(localStorage, settings); redraw = true; },
+      onSetting: (id, v) => {
+        settings[id] = v; apply(id, v); saveSettings(localStorage, settings); redraw = true;
+        if (id === 'character' && v !== BODY && !qs.has('body')) location.reload();   // a new body: load the game again with it
+      },
       hasSave: () => SAVES.some((k) => localStorage.getItem(k) !== null),
       onNewGame: () => { for (const k of SAVES) localStorage.removeItem(k); location.reload(); },
       diary: () => FISHING.species.map((f) => ({

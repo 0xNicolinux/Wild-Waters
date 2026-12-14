@@ -165,7 +165,8 @@ def t_pose(rig, meshes):
 
 
 def sockets(rig):
-    """props hang from these (rod in the hands, gear on the back and belt); same spots as the old rig"""
+    """props hang from these (rod in the hands, gear on the back and belt); the game re-places the hand ones
+    in the palm after it straightens the arms (fisherman.js HAND_SOCKET)"""
     from mathutils import Vector
     _only(rig)
     bpy.ops.object.mode_set(mode='EDIT')
@@ -226,7 +227,8 @@ def finish(kind):
     hair = [o for o in meshes if any(k in o.name for k in ('short', 'ponytail', 'bob', 'braid', 'long'))]
     meshes.append(make_vest(kind, shirt, rig))
     meshes.append(make_hat(kind, rig, [human] + hair))
-    t_pose(rig, meshes)
+    # bound as modelled (relaxed A pose): the game turns the limbs into its T at load (fisherman.js
+    # zeroRestRotations), so arms down deform little; t_pose() is kept for reference only
     sockets(rig)
     for ob in meshes:
         simple_material(ob, kind)
