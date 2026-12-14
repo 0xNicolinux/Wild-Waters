@@ -681,7 +681,7 @@ async function boot() {
         holdPose(fisher, holding !== 'hands' && !camp.busy, holding === 'rod' && fishing.state.busy && fishing.state.state !== 'caught');
         const f = fishing.state;
         animator.update(dt, { speed: player.speed, walkSpeed: PLAYER.walkSpeed, runSpeed: PLAYER.runSpeed, state: f.state, charge: f.charge, reeling: f.reeling,
-          camp: handsNow.searching !== null ? 'building' : camp.mode, air: player.air, vy: player.vy, impact: player.impact, swim: player.swim, rod: holding === 'rod' || holding === 'fish', fishing: holding === 'rod', yaw: player.yaw,
+          camp: handsNow.searching !== null ? 'building' : camp.mode, air: player.air, vy: player.vy, impact: player.impact, swim: player.swim, rod: holding === 'rod' || holding === 'fish', fishing: holding === 'rod', yaw: player.yaw, ground: (x, z) => player.terrain.heightAt(x, z),
           row: ride ? { sit: 1, phase: ride.view.phase, effort: { right: 0, left: 0 }, hips: seated.hips, handles: seated.handles, feet: seated.feet, steer: ride.v.steer, cfg: ride.v.def.rider }
             : rower.aboard && rower.stand < 1 ? { sit: 1 - rower.stand, phase: boat.phase, effort: boat.effort, hips: BOAT.hull.seatY - BOAT.hull.floor + BOAT.row.hipsAboveSeat, handles: boatView.handles(), cfg: BOAT.row } : null });
       }

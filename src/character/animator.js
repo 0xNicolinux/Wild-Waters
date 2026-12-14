@@ -6,7 +6,7 @@ import MOCAP from '../data/mocap.json';
 import { sample, legScale, strideAt } from './mocap.js';
 import { pose, JOINTS } from './poses.js';
 import { rodPose } from './rodPose.js';
-import { holdAt, reach, wrap } from './ik.js';
+import { holdAt, reach, wrap, plant } from './ik.js';
 import { fist } from './grip.js';
 import ROD from '../data/rodPose.json';
 
@@ -30,6 +30,7 @@ export class Animator {
     // the clips were baked for a shorter body: their strides and hip travel grow with the legs
     this.scale = legScale(hips.getWorldPosition(V()).y - fisher.root.getWorldPosition(V()).y, this.ankle, cfg.mocapLeg ?? 0);
     this.now = {};
+    this.drop = 0; this.lifts = [0, 0];                  // feet on uneven ground (_plant)
     this.yaw = null; this.turn = 0; this.speed = 0; this.push = 0;
     this.cast = 9;                                        // seconds since the rod was swung forward
     this.hold = 0; this.free = 0;                          // 0..1: how much the arms are on the rod; left hand on it
@@ -79,10 +80,49 @@ export class Animator {
     }
     for (let c = 0; c < 2; c++) this.offset[c] += (want.hips[c] - this.offset[c]) * k;
     this.fisher.bone.mixamorigHips.position.set(this.rest.x + this.offset[0], this.rest.y + this.offset[1], this.rest.z);
+    this._plant(dt, s, written);
     this._rod(dt, s, fishing);
     this._grip(s, fishing);
     if (s.row) this._oars(s.row);
     if (s.row?.feet) this._feet(s.row.feet);
+  }
+
+  /**
+   * Standing or walking on a slope: the hips drop for the lower foot and each leg reaches for the ground under
+   * its foot (keeping the step's own lift), the sole tilted with the ground. Off when sitting, swimming or in the air.
+   */
+  _plant(dt, s, written) {
+    const c = this.cfg.footIK;
+    if (!c || !s.ground) return;
+    const on = !s.air && !s.swim && !s.row && !written;
+    const root = this.fisher.root, bone = this.fisher.bone;
+    root.updateMatrixWorld(true);
+    const base = root.getWorldPosition(V()).y;
+    const feet = SIDES.map(([name]) => ({ name, foot: bone[`mixamorig${name}Foot`] }));
+    for (const f of feet) f.at = f.foot.getWorldPosition(V());
+    const want = plant(base, feet.map((f) => (on ? s.ground(f.at.x, f.at.z) : base)), c.limit);
+    const k = 1 - Math.exp(-c.blend * dt);
+    this.drop += (want.drop - this.drop) * k;
+    want.lifts.forEach((l, i) => { this.lifts[i] += (l - this.lifts[i]) * k; });
+    if (Math.abs(this.drop) < 1e-4 && Math.abs(this.lifts[0]) < 1e-4 && Math.abs(this.lifts[1]) < 1e-4) return;
+    bone.mixamorigHips.position.y += this.drop;
+    root.updateMatrixWorld(true);
+    const spin = root.getWorldQuaternion(new THREE.Quaternion()), up = V().set(0, 1, 0);
+    feet.forEach((f, i) => {
+      const side = SIDES[i][1];
+      const thigh = bone[`mixamorig${f.name}UpLeg`], shin = bone[`mixamorig${f.name}Leg`];
+      const sole = f.foot.getWorldQuaternion(new THREE.Quaternion());
+      reach(thigh, shin, f.foot, V().copy(f.at).setY(f.at.y + this.lifts[i]), V().set(side * 0.1, 0, 1).applyQuaternion(spin));
+      // the sole lies along the slope (partly), the way it pointed before
+      let n = up;
+      if (on) {
+        const e = 0.15, gx = (s.ground(f.at.x + e, f.at.z) - s.ground(f.at.x - e, f.at.z)) / (2 * e), gz = (s.ground(f.at.x, f.at.z + e) - s.ground(f.at.x, f.at.z - e)) / (2 * e);
+        n = V().set(-gx, 1, -gz).normalize().lerp(up, 1 - c.tilt).normalize();
+      }
+      sole.premultiply(_q.setFromUnitVectors(up, n));
+      f.foot.quaternion.copy(shin.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(sole));
+      f.foot.updateWorldMatrix(false, true);
+    });
   }
 
   /** on the thwart: knees up, feet braced, the back swinging with the stroke */

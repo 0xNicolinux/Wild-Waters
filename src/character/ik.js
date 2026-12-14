@@ -72,3 +72,16 @@ export function holdAt(limb, at, rod, pole, inward, side) {
     wrap(limb, rod, inward, side);
   }
 }
+
+/**
+ * Feet on uneven ground: how far each foot's ground is above (+) or below (-) the ground under the body, and how
+ * far the hips must drop so the lower foot can still reach. Pure: the animator turns these into leg IK.
+ * @param {number} base ground height under the body (the root)
+ * @param {number[]} grounds ground height under each foot
+ * @param {number} limit largest step up or down the legs absorb, metres
+ * @returns {{lifts:number[], drop:number}} drop <= 0
+ */
+export function plant(base, grounds, limit) {
+  const lifts = grounds.map((g) => THREE.MathUtils.clamp(g - base, -limit, limit));
+  return { lifts, drop: Math.min(0, ...lifts) };
+}
