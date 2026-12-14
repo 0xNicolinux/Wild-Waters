@@ -1,47 +1,16 @@
 // The places that give each region its own face: the village and its pier, the falls, one landmark per island.
 // All built in code with the same painted material as the camps; positions in src/data/landmarks.json.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, COMMON } from './common.js';
-import { material, depth } from './camp.js';
+import { cluster, frame } from './cluster.js';
 import { rng } from './lib.js';
 import { boulderGeometry } from './rocks.js';
 import { flowerParts } from './flora.js';
+import { marketHouse, marketShapes } from './market.js';
 import { pushOut } from '../game/collision.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-
-/** a set of shapes sharing one spot: merged into one mesh per colour */
-function cluster() {
-  const bins = new Map();
-  const add = (geo, color, grain = 0.35, glow = 0) => {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    g.deleteAttribute('uv');
-    const key = `${color}|${grain}|${glow}`;
-    if (!bins.has(key)) bins.set(key, { color, grain, glow, list: [] });
-    bins.get(key).list.push(g);
-  };
-  const rod = (a, b, r, color, sides = 7, rEnd = r) => {
-    const d = new THREE.Vector3().subVectors(b, a);
-    const g = new THREE.CylinderGeometry(rEnd, r, d.length(), sides);
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.clone().normalize()));
-    add(g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), color);
-  };
-  const box = (x, y, z, w, h, d, color, yaw = 0, grain, glow) => add(new THREE.BoxGeometry(w, h, d).rotateY(yaw).translate(x, y, z), color, grain, glow);
-  const build = (group) => {
-    for (const { color, grain, glow, list } of bins.values()) {
-      const mesh = new THREE.Mesh(mergeGeometries(list), material(color, grain, glow));
-      mesh.userData.shadow = depth;
-      group.add(mesh);
-    }
-  };
-  return { add, rod, box, build };
-}
-
-/** local (side, up, front) around a spot turned by yaw */
-const frame = (x, y, z, yaw) => (side, up, front) =>
-  V(x + Math.cos(yaw) * side + Math.sin(yaw) * front, y + up, z - Math.sin(yaw) * side + Math.cos(yaw) * front);
 
 function house(c, T, h) {
   const yaw = h.yaw * Math.PI / 180, { w, d } = h;
@@ -186,33 +155,6 @@ function heron(c, T, at) {
   c.rod(v(0, 1.52, 0.3), v(0, 1.5, 0.02), 0.02, '#2f2a26', 4, 0.004);
 }
 
-/** the village stall: a counter under a striped awning, with a fish sign */
-function stall(c, T, s) {
-  const yaw = s.yaw * Math.PI / 180, y = T.heightAt(s.x, s.z), at = frame(s.x, y, s.z, yaw);
-  const put = (side, up, front, w, h, d, color, grain = 0.4) => { const p = at(side, up, front); c.box(p.x, p.y, p.z, w, h, d, color, yaw, grain); };
-  put(0, 0.5, 0, 3, 1.0, 0.8, '#8a6a45');
-  put(0, 1.05, 0, 3.3, 0.12, 1.1, '#c29459');
-  for (const i of [-1.55, 1.55]) for (const j of [-0.7, 0.55]) c.rod(at(i, -0.3, j), at(i, j > 0 ? 2.5 : 2.9, j), 0.08, '#5a3f2a');
-  for (let k = 0; k < 8; k++) {
-    const side = -1.53 + k * 0.437, color = k % 2 ? '#eee8da' : '#c2453a';
-    const tri = (a, b, d) => { const g = new THREE.BufferGeometry().setFromPoints([a, b, d]); g.computeVertexNormals(); c.add(g, color, 0.15); };
-    const a = at(side - 0.22, 2.95, -0.85), b = at(side + 0.22, 2.95, -0.85), d = at(side + 0.22, 2.45, 0.95), e = at(side - 0.22, 2.45, 0.95);
-    tri(a, b, d); tri(a, d, e);
-  }
-  put(0, 2.28, 0.85, 1.2, 0.34, 0.08, '#c29459');
-  put(-0.1, 2.28, 0.9, 0.55, 0.16, 0.03, '#4f7f95', 0.2);
-  put(0.28, 2.28, 0.9, 0.14, 0.22, 0.03, '#4f7f95', 0.2);
-  // wares on the counter
-  for (let k = 0; k < 4; k++) {
-    const p = at(-1.1 + k * 0.33, 1.2, 0.05);
-    c.add(new THREE.SphereGeometry(0.13, 8, 6).scale(0.55, 0.4, 1.5).rotateY(yaw).translate(p.x, p.y, p.z), k % 2 ? '#9fb4bd' : '#8a9a6a', 0.25);
-  }
-  for (const [side, color] of [[0.6, '#6c7040'], [1.1, '#b4493a']]) {
-    const p = at(side, 1.26, 0);
-    c.add(new THREE.CylinderGeometry(0.16, 0.14, 0.3, 10).translate(p.x, p.y, p.z), color, 0.3);
-  }
-}
-
 // ---------------------------------------------------------------- the falls
 const FALL_VS = `
 out vec3 vW; out vec2 vUv;
@@ -285,7 +227,7 @@ export function makeLandmarks(T, world, cfg, stallAt) {
     for (const [x, z] of cfg.flowerBeds) flowerBed(c, T, x, z, R);
   });
   spot((c) => pier(c, T, cfg.pier));
-  spot((c) => stall(c, T, stallAt));
+  spot((c) => marketHouse(c, T, stallAt));
   spot((c) => lighthouse(c, T, cfg.lighthouse));
   {
     // grown larger about its own foot, to stand out over the pines
@@ -310,7 +252,7 @@ export function makeLandmarks(T, world, cfg, stallAt) {
       const p = frame(h.x, 0, h.z, h.yaw * rad)(-h.w * 0.18, 0, h.d / 2 + 0.4);
       return { x: p.x, z: p.z, hw: 0.7, hd: 0.35, yaw: h.yaw * rad, y1: y(h.x, h.z) + 2, noCam: true };
     }),
-    { x: stallAt.x, z: stallAt.z, hw: 1.65, hd: 0.7, yaw: stallAt.yaw * rad, y1: y(stallAt.x, stallAt.z) + 3 },
+    ...marketShapes(T, stallAt),
     { ...cfg.lighthouse, r: 4.3, y1: y(cfg.lighthouse.x, cfg.lighthouse.z) + 21 },
     { x: cfg.willow.x, z: cfg.willow.z, r: 1.1 * cfg.willow.scale, y1: y(cfg.willow.x, cfg.willow.z) + 12 },
     ...[[-3.2, 0, 9.5], [3.0, 1.2, 8.2]].map(([dx, dz, h]) => ({ x: cfg.stones.x + dx, z: cfg.stones.z + dz, r: 1.6, y1: y(cfg.stones.x + dx, cfg.stones.z + dz) + h })),

@@ -12,8 +12,8 @@ function aim(bone, from, to) {
   bone.updateWorldMatrix(false, true);
 }
 
-/** puts the wrist at `target`, the elbow bent toward `pole` */
-function reach(arm, fore, hand, target, pole) {
+/** puts the wrist (or ankle) at `target`, the elbow (or knee) bent toward `pole`; the bones of one limb */
+export function reach(arm, fore, hand, target, pole) {
   arm.getWorldPosition(A); fore.getWorldPosition(B); hand.getWorldPosition(C);
   const l1 = A.distanceTo(B), l2 = B.distanceTo(C);
   D.subVectors(target, A);

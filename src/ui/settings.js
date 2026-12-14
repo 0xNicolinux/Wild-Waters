@@ -3,6 +3,8 @@
 export const SETTINGS = {
   quality: { options: ['auto', 'low', 'medium', 'high'], value: 'auto' },
   volume: { min: 0, max: 1, step: 0.05, value: 0.8 },
+  ambientVolume: { min: 0, max: 1, step: 0.05, value: 0.8 },
+  fxVolume: { min: 0, max: 1, step: 0.05, value: 0.8 },
   sensitivity: { min: 0.3, max: 2.5, step: 0.1, value: 1 },
   uiScale: { min: 0.8, max: 1.4, step: 0.1, value: 1 },
 };

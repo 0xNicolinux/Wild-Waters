@@ -4,7 +4,7 @@ import { paintTerrain } from './terrainPaint.js';
 import { bearing } from './geo.js';
 
 const ARROW = '<svg class="you" viewBox="-12 -12 24 24"><path d="M0-10 8 9 0 5-8 9Z"/></svg>';
-const HOUSE = '<svg class="pin village" viewBox="0 0 24 24"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3Z"/></svg>';
+const STALL = '<svg class="pin village" viewBox="0 0 24 24"><path d="M4 4h16l2 6a3.3 3.3 0 0 1-5 2 3.3 3.3 0 0 1-5 0 3.3 3.3 0 0 1-5 0 3.3 3.3 0 0 1-5-2Zm0 10h3v2h10v-2h3v7h-5v-3H9v3H4Z"/></svg>';
 const TENT = '<svg viewBox="0 0 24 24"><path d="M12 4 2 20h7l3-6 3 6h7Z"/></svg>';
 const HOOK = '<svg class="pin spot" viewBox="0 0 24 24"><path d="M14 2v12a4 4 0 0 1-8 0v-2h2v2a2 2 0 0 0 4 0V2Z"/></svg>';
 
@@ -25,7 +25,7 @@ export function onEdge(angle, w, h, inset) {
  * @param {{x:number,z:number}} [village]
  */
 export function makeMinimap(box, terrain, cfg, village) {
-  box.innerHTML = `<canvas></canvas>${village ? HOUSE : ''}${HOOK}${ARROW}<b class="north">N</b>`;
+  box.innerHTML = `<canvas></canvas>${village ? STALL : ''}${HOOK}${ARROW}<b class="north">N</b>`;
   const q = (s) => box.querySelector(s);
   const you = q('.you'), north = q('.north'), spotPin = q('.spot'), house = q('.village');
 

@@ -3,7 +3,7 @@ export const STR = {
   play: 'Jogar', resume: 'Continuar', settings: 'Configurações', credits: 'Créditos', quit: 'Sair', back: 'Voltar',
   tagline: 'O maior desafio em águas selvagens!',
   subtitle: 'CASUAL FISHING ADVENTURE',
-  volume: 'Volume', sensitivity: 'Sensibilidade da câmera', uiScale: 'Tamanho da interface',
+  volume: 'Volume geral', ambientVolume: 'Som ambiente', fxVolume: 'Efeitos', sensitivity: 'Sensibilidade da câmera', uiScale: 'Tamanho da interface',
   quality: 'Gráficos', qualityNames: { auto: 'Automático', low: 'Baixo', medium: 'Médio', high: 'Alto' },
   goodbye: 'Até a próxima pescaria!', goodbyeNote: 'Você já pode fechar esta aba.',
   creditsLines: [
@@ -33,12 +33,16 @@ export const STR = {
     searching: { worm: 'Procurando minhocas…', cricket: 'Catando grilos…' },
   },
   market: {
-    title: 'Banca da Vila', close: 'Fechar', sell: 'Vender peixes', sellAll: 'Vender tudo', empty: 'Você não tem peixes',
-    baits: 'Iscas', rods: 'Varas', boat: 'Bote', owned: 'Já tem', inHand: 'Em uso', use: 'Usar', open: 'E abre a banca',
+    title: 'Mercado da Vila', close: 'Fechar', sell: 'Vender peixes', sellAll: 'Vender tudo', empty: 'Você não tem peixes',
+    baits: 'Iscas', rods: 'Varas', transport: 'Transporte', name: 'Mercado', owned: 'Já tem', inHand: 'Em uso', use: 'Usar', open: 'E abre o mercado',
   },
   boat: {
-    board: 'E embarca', forSale: 'Bote à venda na banca da vila', aboard: 'W/S rema · A/D vira · E desce (perto da margem)',
+    board: 'E embarca', forSale: 'Bote à venda no mercado', aboard: 'W/S rema · A/D vira · E desce (perto da margem)',
     noLanding: 'Chegue perto da margem ou do píer',
+  },
+  vehicle: {
+    mount: (name) => `E monta: ${name}`, forSale: (name) => `${name} à venda no mercado`,
+    riding: 'W acelera · S freia e dá ré · A/D vira · E desce', stopFirst: 'Pare para descer',
   },
   map: {
     title: 'Mapa do lago', close: 'Fechar',

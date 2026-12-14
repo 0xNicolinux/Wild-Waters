@@ -6,7 +6,7 @@ import MOCAP from '../data/mocap.json';
 import { sample } from './mocap.js';
 import { pose, JOINTS } from './poses.js';
 import { rodPose } from './rodPose.js';
-import { holdAt, wrap } from './ik.js';
+import { holdAt, reach, wrap } from './ik.js';
 import { fist } from './grip.js';
 import ROD from '../data/rodPose.json';
 
@@ -23,6 +23,9 @@ export class Animator {
     this.t = 0; this.phase = 0; this.state = 'idle'; this.since = 0;
     this.airTime = 0; this.landLeft = 0; this.landTime = 0; this.hard = 0;
     const hips = fisher.bone.mixamorigHips;
+    // how high the ankle stands over the sole, from the skeleton at rest
+    fisher.root.updateMatrixWorld(true);
+    this.ankle = fisher.bone.mixamorigRightFoot.getWorldPosition(V()).y - fisher.root.getWorldPosition(V()).y;
     this.rest = hips.position.clone(); this.offset = [0, 0];
     this.now = {};
     this.yaw = null; this.turn = 0; this.speed = 0; this.push = 0;
@@ -44,7 +47,7 @@ export class Animator {
    * @param {number} dt
    * @param {{speed:number, walkSpeed:number, runSpeed:number, state:string, charge:number, reeling:boolean, camp:string, air:boolean, vy:number, impact:number, swim:boolean, rod:boolean, fishing:boolean, yaw:number, row?:object}} s
    *   rod: something is carried in the right hand; fishing: that something is the rod;
-   *   row: sitting at the oars {sit:0..1, phase, effort, hips, handles (render/boat.js), cfg (boat.json row)}
+   *   row: sitting at the oars or on a vehicle {sit:0..1, phase, effort, hips, handles (render/boat.js), cfg (boat.json row)}
    */
   update(dt, s) {
     this.gripping = s.fishing;
@@ -77,6 +80,7 @@ export class Animator {
     this._rod(dt, s, fishing);
     this._grip(s, fishing);
     if (s.row) this._oars(s.row);
+    if (s.row?.feet) this._feet(s.row.feet);
   }
 
   /** on the thwart: knees up, feet braced, the back swinging with the stroke */
@@ -89,10 +93,15 @@ export class Animator {
       const q = new THREE.Quaternion().setFromEuler(_e.set(x, y, z));
       (out.rot[n] ??= new THREE.Quaternion()).slerp(q, r.sit);
     };
-    sit('Spine', lean * 0.45); sit('Spine1', lean * 0.35); sit('Spine2', lean * 0.2);
-    sit('Neck', 0); sit('Head', -lean * 0.6);
+    const twist = -(r.steer ?? 0) * (c.twist ?? 0);        // right shoulder back on a turn to the right
+    sit('Spine', lean * 0.45, twist * 0.3); sit('Spine1', lean * 0.35, twist * 0.4); sit('Spine2', lean * 0.2, twist * 0.3);
+    // the standing clip leaves the hips and shoulders turned a little: squared, or one arm comes up short
+    sit('Hips', 0); sit('LeftShoulder', 0); sit('RightShoulder', 0);
+    sit('Neck', 0, -twist * 0.4); sit('Head', -lean * 0.6, -twist * 0.4);
     for (const [side, out_] of [['Left', 1], ['Right', -1]]) {
-      sit(`${side}UpLeg`, c.thigh - push, 0, out_ * 0.14); sit(`${side}Leg`, c.knee + push); sit(`${side}Foot`, -c.thigh - c.knee);
+      // on a bicycle the legs go round, one up while the other is down
+      const pedal = (c.pedal ?? 0) * Math.sin(r.phase * Math.PI * 2) * out_;
+      sit(`${side}UpLeg`, c.thigh - push - pedal, 0, out_ * 0.14); sit(`${side}Leg`, c.knee + push + pedal * 1.2); sit(`${side}Foot`, -c.thigh - c.knee - pedal * 0.2);
     }
     out.hips[0] *= 1 - r.sit;
     out.hips[1] += (r.hips - this.rest.y - out.hips[1]) * r.sit;
@@ -110,6 +119,19 @@ export class Animator {
       holdAt(limb, h.at, h.dir, V().set(side * 0.9, -0.5, -0.15).applyQuaternion(spin), V().set(-side, 0, 0).applyQuaternion(spin), side);
       [limb.arm, limb.fore, limb.hand].forEach((b, j) => b.quaternion.slerpQuaternions(before[j], b.quaternion.clone(), r.sit));
       limb.arm.updateWorldMatrix(false, true);
+    });
+  }
+
+  /** soles on the pedals or pegs: knees forward, feet flat */
+  _feet(feet) {
+    const root = this.fisher.root, bone = this.fisher.bone;
+    root.updateMatrixWorld(true);
+    const spin = root.getWorldQuaternion(new THREE.Quaternion());
+    SIDES.forEach(([name, side], i) => {
+      const thigh = bone[`mixamorig${name}UpLeg`], shin = bone[`mixamorig${name}Leg`], foot = bone[`mixamorig${name}Foot`];
+      const at = V().copy(feet[i]).add(V().set(0, this.ankle, -0.04).applyQuaternion(spin));
+      reach(thigh, shin, foot, at, V().set(side * 0.12, 0.2, 1).applyQuaternion(spin));
+      foot.quaternion.copy(shin.getWorldQuaternion(_q).invert().multiply(spin));
     });
   }
 

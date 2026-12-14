@@ -100,3 +100,10 @@ Anotado em 2026-12-13. Para corrigir depois que o jogo estiver jogável.
 - Não visto em movimento por mim: fuga dos bichos, nado, voo, saltos (só testes e fotos paradas).
 - Samambaia antiga com cara de rede/tela quando vista de perto.
 - Bichos não têm som nem colisão; vagalumes só à noite.
+
+## Som, mercado e veículos (2026-12-13)
+- Sons não ouvidos por quem programou (só medidos/disparados); o usuário julga. Coaxar é um coro curto de sapos; grilos vêm do ambiente noturno.
+- Veículos não salvam onde foram deixados: ao recarregar voltam ao mercado. Não aparecem no mapa.
+- Veículos atravessam animais e capim alto; não há queda/colisão com dano. Sensação de direção não testada por uma pessoa.
+- public/assets/sfx depende da skill lumina-sfx instalada para ser refeito.
+- Taboas perto do mercado ainda são cilindros laranja (low poly); trocar quando pedirem.

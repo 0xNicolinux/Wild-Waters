@@ -4,7 +4,7 @@ import { paintTerrain, hash } from './terrainPaint.js';
 import { regionAt } from '../game/regions.js';
 
 const LOCK = '<svg viewBox="0 0 24 24"><path d="M6 10V7a6 6 0 0 1 12 0v3h2v12H4V10Zm3 0h6V7a3 3 0 0 0-6 0Z" fill-rule="evenodd"/></svg>';
-const HOUSE = '<svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3Z"/></svg>';
+const STALL = '<svg viewBox="0 0 24 24"><path d="M4 4h16l2 6a3.3 3.3 0 0 1-5 2 3.3 3.3 0 0 1-5 0 3.3 3.3 0 0 1-5 0 3.3 3.3 0 0 1-5-2Zm0 10h3v2h10v-2h3v7h-5v-3H9v3H4Z"/></svg>';
 const TENT = '<svg viewBox="0 0 24 24"><path d="M12 4 2 20h7l3-6 3 6h7Z"/></svg>';
 const ARROW = '<svg viewBox="-12 -12 24 24"><path d="M0-10 8 9 0 5-8 9Z"/></svg>';
 
@@ -21,7 +21,7 @@ function noise(x, z) {
 /**
  * @param {HTMLElement} root
  * @param {{heightAt:(x:number,z:number)=>number}} terrain
- * @param {{cfg:object, regions:object, islands:object[], village:object, discovery:{has:(id:string)=>boolean}, onClose:()=>void}} o
+ * @param {{cfg:object, regions:object, islands:object[], village:{x:number,z:number}, discovery:{has:(id:string)=>boolean}, onClose:()=>void}} o
  */
 export function makeMap(root, terrain, { cfg, regions, islands, village, discovery, onClose, onTravel }) {
   const el = document.createElement('div');
@@ -111,7 +111,7 @@ export function makeMap(root, terrain, { cfg, regions, islands, village, discove
       }
       q('.map-locked').style.visibility = boat ? 'hidden' : '';       // the islands open up with the boat
       if (!boat) for (const i of islands) addMark('lock', i.x, i.z, LOCK).title = i.name;
-      addMark('village', village.x, village.z, HOUSE);
+      addMark('market', village.x, village.z, `${STALL}<b>${STR.market.name}</b>`);
       if (spot) addMark('spot', spot.x, spot.z, '');
       addMark('you', pos.x, pos.z, ARROW).querySelector('svg').style.rotate = `${Math.atan2(Math.sin(yaw), -Math.cos(yaw))}rad`;
       for (const c of camps) {

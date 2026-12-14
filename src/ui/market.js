@@ -7,9 +7,9 @@ const kg = (v) => (v < 1 ? `${Math.round(v * 1000)} g` : `${v.toFixed(2).replace
 
 /**
  * @param {HTMLElement} root
- * @param {{progress:import('../game/progress.js').Progress, wallet:{coins:number}, species:object[], qualities:string[], onClose:()=>void}} o
+ * @param {{progress:import('../game/progress.js').Progress, wallet:{coins:number}, species:object[], qualities:string[], vehicles:object[], onClose:()=>void}} o
  */
-export function makeMarket(root, { progress, wallet, species, qualities, onClose }) {
+export function makeMarket(root, { progress, wallet, species, qualities, vehicles, onClose }) {
   const S = STR.market;
   const el = document.createElement('div');
   el.className = 'market'; el.hidden = true;
@@ -35,13 +35,19 @@ export function makeMarket(root, { progress, wallet, species, qualities, onClose
     const b = progress.shop.boat;
     const boat = `<li><span><b>${b.name}</b><small>${b.note}</small></span>
       ${button('boat', 'boat', progress.boat ? S.owned : price(b.price), !progress.boat && wallet.coins >= b.price)}</li>`;
+    const rides = vehicles.map((v) => {
+      const owned = progress.vehicles.has(v.id);
+      return `<li><span><b>${v.name}</b><small>${v.note}</small></span>
+        ${button('vehicle', v.id, owned ? S.owned : price(v.price), !owned && wallet.coins >= v.price)}</li>`;
+    }).join('');
     const scroll = el.querySelector('.fish-list')?.scrollTop ?? 0;
     el.innerHTML = `<div class="market-box">
       <header><h2>${S.title}</h2><p>${price(wallet.coins)}</p>${button('close', '', S.close)}</header>
       <section><h3>${S.sell}</h3><ul class="fish-list">${fish || `<li class="empty">${S.empty}</li>`}</ul>
         ${button('all', '', `${S.sellAll} · ${price(progress.basketValue)}`, progress.basket.length > 0)}</section>
       <section><h3>${S.baits}</h3><ul>${baits}</ul></section>
-      <section><h3>${S.rods}</h3><ul>${rods}</ul><h3>${S.boat}</h3><ul>${boat}</ul></section>
+      <section><h3>${S.rods}</h3><ul>${rods}</ul></section>
+      <section><h3>${S.transport}</h3><ul>${rides}${boat}</ul></section>
     </div>`;
     el.querySelector('.fish-list').scrollTop = scroll;
   }
@@ -61,6 +67,7 @@ export function makeMarket(root, { progress, wallet, species, qualities, onClose
     if (action === 'bait') progress.buyBait(wallet, id);
     if (action === 'rod') progress.takeRod(wallet, id);
     if (action === 'boat') progress.buyBoat(wallet);
+    if (action === 'vehicle') progress.buyVehicle(wallet, vehicles.find((v) => v.id === id));
     draw();
   });
   return market;

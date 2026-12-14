@@ -1,0 +1,245 @@
+{
+  "_doc": "Sound, recorded and designed takes from the Lumina SFX library (public/assets/sfx, rebuilt by tools/sfx.py). voices: files (catalog ids), gain 0..1, rate: playback speed; loop: a constant bed. calls: animals heard now and then — every: seconds between calls [min,max]; when: any|day|night. sources: animals heard where they are (src/data/fauna.json), up to range metres. step: metres walked per footfall. No constant water: a lake is still. beds: crickets come and go every nightEvery seconds; wind is heard only above windFrom (weather wind, 1 = calm). splash: animals' splashes are heard from minRadius up and no more often than gap seconds.",
+  "range": 30,
+  "loops": {
+    "windCalm": 0.35,
+    "windPerUnit": 0.6,
+    "lapFar": 0,
+    "nightWind": 0.7
+  },
+  "calls": {
+    "bird": {
+      "every": [
+        6,
+        20
+      ],
+      "when": "day"
+    }
+  },
+  "sources": {
+    "frog": {
+      "voice": "frog",
+      "every": [
+        12,
+        30
+      ],
+      "nightEvery": [
+        6,
+        16
+      ],
+      "range": 22
+    },
+    "duck": {
+      "voice": "duck",
+      "every": [
+        15,
+        40
+      ],
+      "range": 28
+    }
+  },
+  "step": {
+    "land": 0.78,
+    "wade": 0.7,
+    "swim": 1.1,
+    "reelEvery": 0.09
+  },
+  "voices": {
+    "night": {
+      "files": [
+        "alpine-treeline-after-dusk-loop"
+      ],
+      "gain": 0.3,
+      "loop": true
+    },
+    "wind": {
+      "files": [
+        "pasture-breeze-stalks-loop"
+      ],
+      "gain": 0.3,
+      "loop": true
+    },
+    "rain": {
+      "files": [
+        "light-rain-loop"
+      ],
+      "gain": 0.7,
+      "loop": true
+    },
+    "bird": {
+      "files": [
+        "robin-sings-then-changes-branch",
+        "robin-on-a-nearby-fence",
+        "house-sparrow-contact-call"
+      ],
+      "gain": 0.22
+    },
+    "frog": {
+      "files": [
+        "frog-chorus-below-a-footbridge"
+      ],
+      "gain": 0.35
+    },
+    "duck": {
+      "files": [
+        "duck-quacks",
+        "duck-answers-across-a-pool"
+      ],
+      "gain": 0.3
+    },
+    "thunder": {
+      "files": [
+        "thunder-across-a-reed-lake-long-rolling-front",
+        "thunder-across-a-reed-lake-split-peal-crossing-overhead",
+        "thunder-across-a-reed-lake-sharp-clap-and-return"
+      ],
+      "gain": 0.9
+    },
+    "step": {
+      "files": [
+        "grass-footstep"
+      ],
+      "gain": 0.3
+    },
+    "sand": {
+      "files": [
+        "dry-sand-footstep"
+      ],
+      "gain": 0.3
+    },
+    "wood": {
+      "files": [
+        "hardwood-footstep"
+      ],
+      "gain": 0.35
+    },
+    "wade": {
+      "files": [
+        "shallow-water-footstep"
+      ],
+      "gain": 0.3
+    },
+    "swim": {
+      "files": [
+        "canvas-kayak-in-a-cove-paddle-stroke"
+      ],
+      "gain": 0.35,
+      "rate": 1.15
+    },
+    "land": {
+      "files": [
+        "grass-footstep"
+      ],
+      "gain": 0.6,
+      "rate": 0.7
+    },
+    "splash": {
+      "files": [
+        "canvas-kayak-in-a-cove-arrival-splash"
+      ],
+      "gain": 0.55
+    },
+    "leap": {
+      "files": [
+        "shallow-water-burst"
+      ],
+      "gain": 0.3
+    },
+    "cast": {
+      "files": [
+        "linen-match-cut"
+      ],
+      "gain": 0.6,
+      "rate": 0.45
+    },
+    "reel": {
+      "files": [
+        "counter-ratchet-increments-once"
+      ],
+      "gain": 0.18,
+      "rate": 1.3
+    },
+    "plop": {
+      "files": [
+        "water-drops-from-spout"
+      ],
+      "gain": 0.4
+    },
+    "bite": {
+      "files": [
+        "shallow-water-footstep"
+      ],
+      "gain": 0.6,
+      "rate": 0.75
+    },
+    "hooked": {
+      "files": [
+        "quest-accepted-chime"
+      ],
+      "gain": 0.25
+    },
+    "caught": {
+      "files": [
+        "quest-completed-chime"
+      ],
+      "gain": 0.35
+    },
+    "escaped": {
+      "files": [
+        "soft-air-match-cut"
+      ],
+      "gain": 0.4,
+      "rate": 0.35
+    },
+    "coin": {
+      "files": [
+        "coin-pickup-chime"
+      ],
+      "gain": 0.35
+    },
+    "click": {
+      "files": [
+        "mechanical-ui-click"
+      ],
+      "gain": 0.25
+    },
+    "oar": {
+      "files": [
+        "canvas-kayak-in-a-cove-paddle-stroke"
+      ],
+      "gain": 0.4
+    },
+    "car": {
+      "files": [
+        "tractor-diesel-steady-emitter"
+      ],
+      "gain": 0.28,
+      "loop": true,
+      "seconds": 30
+    },
+    "motorcycle": {
+      "files": [
+        "motorcycle-steady-engine-loop"
+      ],
+      "gain": 0.25,
+      "loop": true,
+      "seconds": 30
+    },
+    "bicycle": {
+      "files": [
+        "bicycle-coasting-freewheel"
+      ],
+      "gain": 0.22,
+      "loop": true
+    }
+  },
+  "beds": {
+    "nightEvery": 55,
+    "windFrom": 1.15,
+    "windFull": 2.2
+  },
+  "splash": {
+    "minRadius": 0.15,
+    "gap": 2.5
+  }
+}

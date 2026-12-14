@@ -73,6 +73,9 @@ canvas { display: block; }
 .minimap .you { fill: #fff; stroke: #14202b; stroke-width: 2.5; paint-order: stroke; filter: drop-shadow(0 2px 3px #0009); }
 .minimap .pin { padding: calc(var(--u) * 3); border-radius: 50%; background: #14202bf0; border: 1px solid #ffffff80; fill: #fff; }
 .minimap .pin.spot { fill: #14202b; background: #ffd23a; }
+.minimap .pin.village { fill: #3a2410; background: #f0b73c; border-color: #fff; }
+.mark.market svg { box-sizing: content-box; width: 18px; height: 18px; padding: 6px; border-radius: 50%; background: #f0b73c; border: 2px solid #fff; fill: #3a2410; box-shadow: 0 0 10px #0009; }
+.mark.market b { position: absolute; top: 20px; font-size: 14px; font-weight: 700; color: #ffd874; text-shadow: 0 0 4px #04101a, 0 0 6px #04101a, 0 1px 2px #000; }
 .minimap .north { display: grid; place-content: center; border-radius: 50%; background: #14202bf0; color: #fff; font-size: calc(var(--u) * 11); font-weight: 600; }
 .catch .value { display: flex; justify-content: center; align-items: center; gap: .3em; font-family: Fredoka, sans-serif; font-weight: 600; color: #8a5a08; margin-top: -4px; }
 
@@ -137,7 +140,7 @@ canvas { display: block; }
 /* village stall */
 .market { position: fixed; inset: 0; z-index: 4; display: grid; place-items: center; background: #0b141db0; font-family: Fredoka, sans-serif; color: var(--ink); user-select: none; }
 .market[hidden], .stall-prompt[hidden] { display: none; }
-.market-box { width: min(1100px, 94vw); max-height: 88vh; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 14px; padding: 18px;
+.market-box { width: min(1280px, 97vw); max-height: 88vh; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: auto minmax(0, 1fr); gap: 14px; padding: 18px;
   border-radius: 18px; background: #f3e6cbf8; border: 4px solid #8a6a40; box-shadow: 0 18px 60px #000a; }
 .market header { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; }
 .market header h2 { margin: 0 auto 0 0; font-family: Rye, serif; }
