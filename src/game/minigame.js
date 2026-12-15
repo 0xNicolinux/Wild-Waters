@@ -4,6 +4,8 @@
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 
+const STEP = 1 / 120;
+
 export class Minigame {
   /**
    * @param {object} cfg `minigame` block of src/data/fishing.json
@@ -12,6 +14,7 @@ export class Minigame {
    * @param {() => number} [rand] 0..1
    */
   constructor(cfg, species, level, rand = Math.random) {
+    this._pending = 0;
     this.cfg = cfg; this.rand = rand;
     this.d = clamp(species.difficulty / 100, 0, 1);
     this.how = cfg.behaviours[species.behaviour];
@@ -31,11 +34,40 @@ export class Minigame {
   /**
    * @param {number} dt seconds
    * @param {boolean} held primary button down: the bar rises, otherwise it falls
+   * @param {{age:number, held:boolean}[]} [edges] ordered input changes, age in seconds at frame end
    * @returns {string[]} events: run (the fish dashes), chest (treasure grabbed)
    */
-  update(dt, held) {
-    const ev = [], C = this.cfg;
-    if (this.result) return ev;
+  update(dt, held, edges) {
+    const ev = [];
+    if (this.result || !(dt > 0) || !Number.isFinite(dt)) return ev;
+    let from = 0;
+    if (edges) {
+      for (const edge of edges) {
+        const to = clamp(dt - edge.age, from, dt);
+        this._advance(to - from, !edge.held, ev);
+        from = to;
+      }
+    }
+    this._advance(dt - from, held, ev);
+    return ev;
+  }
+
+  // Sample the button at the midpoint of each tick, even when a frame
+  // ends partway through it. Keep the sampled value across frame boundaries.
+  _advance(duration, held, ev) {
+    while (duration > 0 && !this.result) {
+      const part = Math.min(duration, STEP - this._pending);
+      if (this._pending < STEP / 2) this._held = held;
+      this._pending += part;
+      duration -= part;
+      if (this._pending < STEP - 1e-12) break;
+      this._pending = 0;
+      this._step(STEP, this._held, ev);
+    }
+  }
+
+  _step(dt, held, ev) {
+    const C = this.cfg;
     this.time += dt;
     this._moveBar(dt, held);
     this._moveFish(dt, ev);
@@ -48,7 +80,6 @@ export class Minigame {
 
     if (this.progress >= 1) this.result = 'caught';
     else if (this.progress <= 0) this.result = 'escaped';
-    return ev;
   }
 
   _moveBar(dt, held) {
@@ -62,7 +93,7 @@ export class Minigame {
   _moveFish(dt, ev) {
     const F = this.cfg.fish, H = this.how;
     if ((this._t -= dt) <= 0) {
-      this._t = lerp(...F.interval, this.d) * H.interval * (0.5 + this.rand());
+      this._t += lerp(...F.interval, this.d) * H.interval * (0.5 + this.rand());
       const jump = (this.rand() * 2 - 1) * lerp(...F.range, this.d) * H.range;
       const from = this._target;
       // drift back toward the depth this kind of fish likes, so it does not stick to an end

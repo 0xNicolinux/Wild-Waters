@@ -589,8 +589,8 @@ export async function makeVeg() {
     const material = mat(VS, FS, U({ uAtlas: { value: atlas }, uKind: { value: kind } }), { side: THREE.DoubleSide });
     const depth = mat(VS, FS_DEPTH, U({ uAtlas: { value: atlas }, uKind: { value: kind } }), { side: THREE.DoubleSide });
     const range = RANGE[name];
-    const makeLevel = (geo, material_, shadow) => {
-      const buf = new THREE.InstancedInterleavedBuffer(new Float32Array(n * 8), 8);
+    const makeLevel = (geo, material_, shadow, shared) => {
+      const buf = shared ?? new THREE.InstancedInterleavedBuffer(new Float32Array(n * 8), 8);
       buf.setUsage(THREE.DynamicDrawUsage);
       geo.setAttribute('aI0', new THREE.InterleavedBufferAttribute(buf, 4, 0));
       geo.setAttribute('aI1', new THREE.InterleavedBufferAttribute(buf, 4, 4));
@@ -604,7 +604,18 @@ export async function makeVeg() {
     const geos = [build(name, 0), build(name, 1), range[2] > range[1] ? build(name, 2) : null];
     const levels = geos.map(g => g ? makeLevel(g, material, false) : null);
     const casts = CASTS[name] !== false;
-    const shadow = casts ? [makeLevel(build(name, 0), depth, true), makeLevel(build(name, 1), depth, true)] : [];
+    // Share static vertex data with the colour pass. Near and distant
+    // shadow models never draw in the same cascade, so reuse their instance buffer.
+    const shadow = [];
+    if (casts) for (const source of geos) {
+      if (!source) continue;
+      const geo = new THREE.InstancedBufferGeometry();
+      geo.setIndex(source.index);
+      for (const [attr, buffer] of Object.entries(source.attributes)) {
+        if (attr !== 'aI0' && attr !== 'aI1') geo.setAttribute(attr, buffer);
+      }
+      shadow.push(makeLevel(geo, depth, true, shadow.length === 2 ? shadow[0].buf : undefined));
+    }
     species.push({ name, data, list, range, levels, shadow });
   }
 
@@ -652,18 +663,27 @@ export async function makeVeg() {
     const near = shadowCam.right < 500, cp = camera.position;
     for (const sp of species) {
       if (!sp.shadow.length) continue;
-      const [S0, S1] = sp.shadow;
-      S0.count = 0; S1.count = 0;
+      const [S0, S1, S2] = sp.shadow;
+      const far = !near && detail < 1 && S2;
+      const closeRange = 170 * detail;
+      const farRange = sp.range[1] * detail;
+      S0.count = S1.count = 0;
+      S0.mesh.visible = false;
+      if (S2) { S2.count = 0; S2.mesh.visible = false; }
       for (const c of sp.list) {
         if (!frustum.intersectsBox(c.box)) continue;
-        if (near && c.box.distanceToPoint(cp) < 170) {
+        if (far && c.box.distanceToPoint(cp) > farRange) {
+          put(S2, sp.data, c.start, c.n);
+        } else if (near && c.box.distanceToPoint(cp) < closeRange) {
           for (let i = c.start; i < c.start + c.n; i++) {
             const d = Math.hypot(sp.data[i * 8] - cp.x, sp.data[i * 8 + 2] - cp.z);
-            put(d < 170 ? S0 : S1, sp.data, i, 1);
+            put(d < closeRange ? S0 : S1, sp.data, i, 1);
           }
         } else put(S1, sp.data, c.start, c.n);
       }
-      flush(S0); flush(S1);
+      if (near) flush(S0);
+      if (far) flush(S2);
+      flush(S1);
     }
   }
 

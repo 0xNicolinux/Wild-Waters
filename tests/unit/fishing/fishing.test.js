@@ -251,3 +251,13 @@ describe('bait and the coming fish', () => {
     expect(seen).toBeGreaterThanOrEqual(CFG.bite.approach - 0.1);
   });
 });
+
+it('keeps ambient randomness separate and forwards taps within a fight frame', () => {
+  const f = new Fishing(CFG, world, () => 0.5, () => 0.99);
+  hooked(f);
+  expect(f.game.rand()).toBe(0.99);
+  f.update(0.04, { ...none, pressed: true, released: true, edges: [
+    { age: 0.038, held: true }, { age: 0.009, held: false },
+  ] }, ctx);
+  expect(f.game.bar).toBeGreaterThan(0);
+});

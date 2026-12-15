@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { Fishing } from '../../../src/game/fishing.js';
 import { Schools } from '../../../src/game/schools.js';
 import CFG from '../../../src/data/schools.json';
 import FISHING from '../../../src/data/fishing.json';
@@ -78,5 +79,59 @@ describe('temperament', () => {
     const fled = (behaviour) => { const { s, k } = of(behaviour); run(s, 0.2, { threats: [{ x: k.x + 5, z: k.z }] }); return k.fear > 0; };
     expect(fled('floater')).toBe(true);
     expect(fled('sinker')).toBe(false);
+  });
+});
+
+
+describe('a school inspecting a float', () => {
+  function single() {
+    const s = new Schools({ ...CFG, count: 1 }, [FISHING.species[0]], deep, () => 'vila', seeded());
+    run(s, 1);
+    const k = s.list[0];
+    Object.assign(k, { x: 0, z: 0, heading: 0, beat: 10, resting: false });
+    return { s, k };
+  }
+
+  it('slows to inspect a float, approaches it, and forgets it when removed', () => {
+    const { s, k } = single();
+    const lure = { x: 0, z: 3 };
+    run(s, 1 / 30, { lure });
+    expect(k.z).toBeLessThan(k.speed / 60);
+    run(s, 1, { lure });
+    expect(k.z).toBeGreaterThan(k.speed / 2);
+    run(s, 1 / 30);
+    expect(k.interest).toBe(0);
+  });
+
+  it('flees the closer threat, regroups without biting, then recovers', () => {
+    const { s, k } = single();
+    const threat = { x: 0, z: -1 };
+    const lure = { x: 0, z: 2 };
+    run(s, 1 / 30, { threats: [threat, { x: 0, z: 2 }], lure });
+    expect(k.heading).toBeCloseTo(0);
+    expect(s.at(k.x, k.z, 1)).toBeNull();
+    run(s, CFG.habits.calm.fear.calmAfter + 0.1, { lure });
+    expect(k.fear).toBe(0);
+    expect(k.interest).toBe(0);
+    expect(s.at(k.x, k.z, 1)).toBeNull();
+    run(s, CFG.habits.calm.fear.caution, { lure });
+    expect(k.interest).toBeGreaterThan(0);
+    expect(s.at(k.x, k.z, 1)).toBe(k.species);
+  });
+
+  it('removes only the remaining waiting bonus if the school is startled after splash', () => {
+    const { s, k } = single();
+    const f = new Fishing(FISHING, {
+      groundAt: () => -3, waterAt: () => 0, schoolAt: (x, z, r) => s.at(x, z, r),
+    }, () => 0.5);
+    f.state = 'flying';
+    const ctx = { player: focus, yaw: 0, rain: 0, night: false };
+    expect(f.update(1 / 30, {}, ctx)).toContain('splash');
+    f.update(0.2, {}, ctx);
+    const remaining = f._t - FISHING.bite.approach;
+    run(s, 1 / 30, { threats: [{ x: k.x, z: k.z - 1 }] });
+    f.update(0.1, {}, ctx);
+    f.update(0.1, {}, ctx);
+    expect(f._t - FISHING.bite.approach).toBeCloseTo(remaining * FISHING.school.speedup - 0.2);
   });
 });

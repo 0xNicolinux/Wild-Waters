@@ -3,6 +3,10 @@
 Indie game development managed through 49 coordinated Claude Code subagents.
 Each agent owns a specific domain, enforcing separation of concerns and quality.
 
+## Wild Waters · Continuidade do projeto
+
+@AGENTS.md
+
 ## Technology Stack
 
 - **Engine**: Web (three.js 0.187, WebGL2)

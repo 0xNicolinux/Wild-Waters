@@ -1,6 +1,62 @@
 // Fish with a species' own shape and paint, built in code from src/data/fishModels.json: a lofted body, thin fins
-// with rays, eyes, and one painted canvas for them all. Geometry and paint only; materials are the caller's.
+// with rays, eyes, and one painted canvas for them all. The stroke is shared with the low-poly schools.
 import * as THREE from 'three';
+
+// Integrate the beat instead of multiplying elapsed time by a changing frequency.
+// Smooth effort and banking on different time scales. Negative hurry means resting.
+export class FishStroke {
+  constructor(phase = 0) {
+    this.phase = phase;
+    this.heading = null;
+    this.bank = 0;
+  }
+
+  update(dt, length, hurry, heading) {
+    const effort = THREE.MathUtils.clamp(hurry, -0.4, 1);
+    if (this.heading === null) this.effort = effort;
+    else if (dt > 0) {
+      const turn = heading - this.heading;
+      const yawRate = Math.atan2(Math.sin(turn), Math.cos(turn)) / dt;
+      this.bank += (THREE.MathUtils.clamp(-yawRate * .09, -.34, .34) - this.bank) * (1 - Math.exp(-dt * 9));
+    }
+    this.heading = heading;
+    // Exact integral of the exponential response keeps cadence independent of frame rate.
+    const rate = effort > this.effort ? 14 : 6;
+    const change = (effort - this.effort) * (1 - Math.exp(-dt * rate));
+    const size = 1 / Math.sqrt(THREE.MathUtils.clamp(length, .36, 1.6));
+    this.phase = (this.phase + ((6 + effort * 10) * dt - change * 10 / rate) * size) % (Math.PI * 2);
+    this.effort += change;
+    this.wag = .20 + this.effort * (this.effort < 0 ? .36 : .22);
+  }
+}
+
+// The head stays rigid. The flanks follow the tangent of a travelling wave,
+// keeping the highlights and the fin roots attached to the moving spine.
+// aFin.x is the free span along the ray, aFin.y the side of a paired fin.
+export const FISH_SWIM_GLSL = `
+void swimFish(inout vec3 p, inout vec3 n, vec2 fin, float phase, float wag){
+  float back=max(.28-p.x,0.);
+  float a=phase-4.4*back;
+  float wave=sin(a), bend=wag*back*back;
+  float slope=4.4*bend*cos(a)-2.*wag*back*wave;
+  if(fin.x>0.){
+    float flap=sin(phase-.95*fin.x+fin.y*.32);
+    if(fin.y!=0.){
+      // The paired fins scull at rest and fold in during a dash.
+      float stroke=(.027-.037*wag)*fin.x;
+      p.z+=fin.y*stroke*(.35+flap);
+      p.y+=stroke*cos(phase-.95*fin.x);
+    } else {
+      p.z+=fin.x*wag*.042*flap;
+    }
+  }
+  vec2 axis=normalize(vec2(1.,slope));
+  // Shorten the projected spine as it bends (small-angle chord correction).
+  float sideways=bend*wave;
+  p.x+=.5*sideways*wag*back*wave-axis.y*p.z;
+  p.z=axis.x*p.z+sideways;
+  n.xz=mat2(axis.x,axis.y,-axis.y,axis.x)*n.xz;
+}`;
 
 const LOFT = 90, RING = 48, PAINT_W = 1024, PAINT_H = 512;
 // the atlas: the side view of the body on top, one cell per fin below
@@ -70,15 +126,18 @@ function bodyGeometry(spec) {
 const outline = (fin) => new THREE.SplineCurve(fin.points.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(64);
 
 /** a fan from the root out to the outline; uv: across the rays, and root (0) to edge (1) in the fin's cell */
-function finGeometry(fin, cell) {
+function finGeometry(fin, cell, side = 0) {
   const edge = outline(fin), first = edge[0], last = edge.at(-1), STEPS = 6;
   const pos = [], uv = [], index = [];
+  const weights = [];
   edge.forEach((p, i) => {
     const s = i / (edge.length - 1), rx = first.x + (last.x - first.x) * s, ry = first.y + (last.y - first.y) * s;
     for (let k = 0; k <= STEPS; k++) {
       const t = k / STEPS;
       // a shallow ripple along the rays, so the fin is not a card
       pos.push(rx + (p.x - rx) * t, ry + (p.y - ry) * t, Math.sin(s * Math.PI * 9) * 0.0035 * t);
+      // Fade toward both sewn ends of the outline as well as the root.
+      weights.push(t * Math.min(1, 6 * s, 6 * (1 - s)), side);
       uv.push((cell + 0.02 + 0.96 * s) * FIN_CELL, 0.02 + 0.46 * t);
     }
   });
@@ -91,6 +150,7 @@ function finGeometry(fin, cell) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('aFin', new THREE.Float32BufferAttribute(weights, 2));
   g.setIndex(index);
   g.computeVertexNormals();
   return g;
@@ -216,7 +276,7 @@ export function buildFish(spec) {
     const [rx, ry] = fin.points[0];
     const z = Math.max(skinZ(spec, rx - 0.02, ry), fin.pair * 0.4);
     for (const side of [1, -1]) {
-      parts.push(finGeometry(fin, cell).translate(-rx, -ry, 0).rotateY(side * fin.splay).translate(rx, ry, side * z * 0.96));
+      parts.push(finGeometry(fin, cell, side).translate(-rx, -ry, 0).rotateY(side * fin.splay).translate(rx, ry, side * z * 0.96));
     }
   });
   const texture = new THREE.CanvasTexture(canvas);
@@ -235,6 +295,9 @@ export function buildFish(spec) {
       const path = new THREE.CatmullRomCurve3(points.map(([px, py, pz]) => new THREE.Vector3(px, py, side * pz)));
       extras.push({ color: spec.colors.back, geometry: new THREE.TubeGeometry(path, 24, r, 6) });
     }
+  }
+  for (const g of [parts[0], ...extras.map(e => e.geometry)]) {
+    g.setAttribute('aFin', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
   }
   return { texture, parts, extras };
 }

@@ -75,8 +75,10 @@ export class Fishing {
    * @param {{groundAt:(x:number,z:number)=>number, waterAt:(x:number,z:number)=>number, regionAt?:(x:number,z:number)=>string,
    *   schoolAt?:(x:number,z:number,r:number)=>(object|null)}} world ground and water surface height, region id, species swimming there
    * @param {() => number} [rand]
+   * @param {() => number} [fightRand] independent of ambient effects and bubbles
    */
-  constructor(cfg, world, rand = Math.random) {
+  constructor(cfg, world, rand = Math.random, fightRand = rand) {
+    this.fightRand = fightRand;
     this.cfg = cfg; this.world = world; this.rand = rand;
     this.state = 'idle';
     this.charge = 0; this.distance = 0; this.sink = 0; this.reeling = false; this.game = null;
@@ -111,7 +113,7 @@ export class Fishing {
 
   /**
    * @param {number} dt seconds
-   * @param {{pressed:boolean, held:boolean, released:boolean, wheel:number}} input primary button and wheel (negative = reel)
+   * @param {{pressed:boolean, held:boolean, released:boolean, edges?:{age:number,held:boolean}[], wheel:number}} input primary button and wheel (negative = reel)
    * @param {{tip:{x,y,z}, player:{x,z}, yaw:number, night:boolean, rain:number}} ctx
    * @returns {string[]} events: cast, splash, ground, reeled, approach, nibble, bite, hooked, missed, run, chest, escaped, caught
    */
@@ -213,7 +215,8 @@ export class Fishing {
         const B = this.cfg.bite;
         this._t = Math.max(B.minWait, this._range(B.wait) - B.waitPerLevel * this.level) * (this.bait?.waitScale ?? 1);
         if (this.bubbles && Math.hypot(b.x - this.bubbles.x, b.z - this.bubbles.z) <= this.cfg.bubbles.radius) this._t /= this.cfg.bubbles.speedup;
-        if (this._school()) this._t /= this.cfg.school.speedup;
+        this._schoolBonus = !!this._school();
+        if (this._schoolBonus) this._t /= this.cfg.school.speedup;
         this._nibbles = Math.round(this._range(this.cfg.bite.nibbles));
         this.fish = null; this.nibbling = false;
         // the wait is until the fish shows; then it takes its whole time coming up, so it is seen
@@ -229,6 +232,12 @@ export class Fishing {
     const B = this.cfg.bite;
     this.bob.y = this.world.waterAt(this.bob.x, this.bob.z) - this.sink;
     if (input.pressed) { this._end(''); ev.push('reeled'); return; }
+    // If the school flees, only the remaining search loses the bonus.
+    // Once a fish is swimming in, keep that individual and its approach time.
+    if (this._schoolBonus && !this.fish && !this._school()) {
+      this._t = B.approach + Math.max(0, this._t - B.approach) * this.cfg.school.speedup;
+      this._schoolBonus = false;
+    }
     // fish bite faster in the rain
     this._t -= dt / (ctx.rain > B.rainThreshold ? B.rainWaitScale : 1);
     // the fish is settled a little before it arrives, so it can be seen swimming up
@@ -250,13 +259,13 @@ export class Fishing {
     const mg = this.cfg.minigame, f = this.fish;
     Object.assign(f, fightOf(this.cfg.fight, f.species, f.kg, f.size));
     this.game = new Minigame({ ...mg, barSize: mg.barSize + (this.rod?.barBonus ?? 0), gain: mg.gain / f.stamina },
-      { ...f.species, difficulty: f.difficulty }, this.level, this.rand);
+      { ...f.species, difficulty: f.difficulty }, this.level, this.fightRand);
   }
 
   _play(dt, input, ctx, ev) {
     const g = this.game;
     this.reeling = input.held;
-    ev.push(...g.update(dt, input.held));
+    ev.push(...g.update(dt, input.held, input.edges));
     // the float comes in as the meter fills, but never leaves the water
     const t = Math.max(0, (g.progress - this.cfg.minigame.startProgress) / (1 - this.cfg.minigame.startProgress));
     const d = lerp(this._from, Math.min(this._from, this.cfg.minigame.landDistance), t);

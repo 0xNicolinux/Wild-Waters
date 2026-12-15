@@ -12,7 +12,7 @@ ${SHADOW}
 ${TERRAIN_GLSL}
 uniform sampler2D tDepth;
 uniform mat4 uInvVP;
-uniform float uSeed, uCover, uMist;
+uniform float uSeed, uMist, uLakeMist;
 uniform vec2 uFall;
 in vec2 vUv; layout(location=0) out vec4 O;
 
@@ -25,8 +25,7 @@ vec2 ellip(vec3 ro, vec3 rd, vec3 c, vec3 r){
   h=sqrt(h); return vec2((-b-h)/a,(-b+h)/a);
 }
 
-float mistAt(vec3 p, float alt, float rr, out float wj_){
-  wj_=0.;
+float mistAt(vec3 p, float alt, float rr, float distanceAlongRay){
   if(rr>1. || alt>260.) return 0.;
   vec2 uv=tuv(p.xz);
   vec4 ma=textureLod(uMA,uv,2.);
@@ -37,11 +36,18 @@ float mistAt(vec3 p, float alt, float rr, out float wj_){
   float n=textureLod(uN3, p/430.+vec3(uT*.012,0.,uT*.007), 0.).r;
   float n2=textureLod(uN3, p/120.+vec3(uT*.03,-uT*.006,0.), 0.).g;
   float wisp=clamp((n*1.25+n2*.5-.78)*2.4,0.,1.);
-  float jf=(ma.r+ma.a*.7)*smoothstep(140.,22.,alt)*.0036*under*uMist;
-  float af=ma.g*smoothstep(70.,10.,alt)*.0026*under*uMist;
-  float lake=textureLod(uMB,uv,2.).a*smoothstep(40.,2.,alt)*.0022*uMist;
+  float jf=(ma.r+ma.a*.7)*(1.-smoothstep(22.,140.,alt))*.0036*under*uMist;
+  float af=ma.g*(1.-smoothstep(10.,70.,alt))*.0026*under*uMist;
+  float lake=(1.-smoothstep(2.,40.,alt))*.0022*uMist;
+  // Use the existing water mask and drifting noise. Keep the fishing area clear
+  // and limit the length of the extra layer so the far bank stays readable.
+  if(uLakeMist>0.){
+    float height=smoothstep(.05,1.2,alt)*(1.-smoothstep(2.,9.,alt));
+    float band=smoothstep(20.,55.,distanceAlongRay)*(1.-smoothstep(240.,560.,distanceAlongRay));
+    lake+=.0018*uLakeMist*height*band;
+  }
+  lake*=textureLod(uMB,uv,2.).a;
   float d=(jf+af+lake)*wisp*smoothstep(-6.,10.,above+6.);
-  wj_=ma.r;
   // spray boiling up under the falls
   vec3 q=(p-vec3(uFall.x, 14., uFall.y-60.))/vec3(70.,48.,60.);
   float s=1.-dot(q,q);
@@ -64,39 +70,36 @@ void main(){
   float jit=fract(ign(gl_FragCoord.xy)+uSeed*.61803);
   float mu=dot(rd,uSun);
   float phF=(1.-.62*.62)/pow(1.+.62*.62-2.*.62*mu,1.5);      // forward lobe
-  float phC=(1.-.7*.7)/pow(1.+.7*.7-2.*.7*mu,1.5);
-  float fade=1.;
-  float airless=0.;
-  if(t1>t0 && fade>0.){
+  float day=clamp(uSun.y*1.6+.25,0.,1.);
+  vec3 hazeAmbient=uSkyCol*vec3(.85,1.02,1.28)*1.05;
+  vec3 hazeDirect=uSunCol*(.040+.11*phF)*day;
+  vec3 mistDirect=uSunCol*(.055+.19*phF);
+  if(t1>t0){
     const int N=64;
     float len=min(t1-t0, 11000.);
-    float prev=t0;
     for(int i=0;i<N;i++){
       float u=(float(i)+jit)/float(N);
-      float t=t0+len*pow(u,1.75);
-      float next=t0+len*pow((float(i)+1.)/float(N),1.75);
-      float ds=len*1.75*pow(max(u,.004),.75)/float(N);
+      float stepScale=len*pow(u,.75);
+      float t=t0+stepScale*u;
+      float ds=1.75*max(stepScale,len*pow(.004,.75))/float(N);
       if(t>t1) break;
       vec3 p=uCam+rd*t;
       vec2 e=p.xz/vec2(3000.,3000.); float rr=length(e);
       float alt=p.y;
-      float inside=smoothstep(1.14,.94,rr);
+      float inside=1.-smoothstep(.94,1.14,rr);
       float haze=.000062*exp(-max(alt,0.)/330.)*inside*smoothstep(-320.,-40.,alt)*(1.+2.2*uRain);
-      float wj_;
-      float mist=mistAt(p,alt,rr,wj_);
-      float sig=(haze+mist)*fade;
+      float mist=mistAt(p,alt,rr,t);
+      float sig=haze+mist;
       if(sig<1e-7) continue;
       float vis=1.;
       if(alt<260. && rr<1.){
-        vec2 sxz=p.xz+uSun.xz/max(uSun.y,.2)*0.;
-        float baked=horizonShadow(sxz,.05);
+        float baked=horizonShadow(p.xz,.05);
         vis=mix(baked,1.,smoothstep(30.,260.,alt));
         if(mist>0. && t<1500.) vis*=sunShadow(p,1.0);
       }
-      float day=clamp(uSun.y*1.6+.25,0.,1.);
-      vec3 hazeCol=uSkyCol*vec3(.85,1.02,1.28)*mix(vec3(1.05),vec3(.8,1.25,1.7),airless) + uSunCol*(.040+.11*phF)*vis*day*(1.-.55*airless);
-      vec3 mistCol=uSkyCol*1.05+uSunCol*(.055+.19*phF)*vis;
-      vec3 S=(hazeCol*haze+mistCol*mist)*fade/max(sig,1e-7);
+      vec3 hazeCol=hazeAmbient+hazeDirect*vis;
+      vec3 mistCol=uSkyCol*1.05+mistDirect*vis;
+      vec3 S=(hazeCol*haze+mistCol*mist)/sig;
       float a=exp(-sig*ds);
       L+=T*(1.-a)*S;
       T*=a;
@@ -183,7 +186,7 @@ void main(){
 }`;
 
 /** weather & time-of-day knobs for the air */
-export const AIRU = { uCover: { value: .35 }, uMist: { value: .3 }, uFall: { value: new THREE.Vector2() }, uMoon: SKYU.uMoon };
+export const AIRU = { uCover: { value: .35 }, uMist: { value: .3 }, uLakeMist: { value: 0 }, uFall: { value: new THREE.Vector2() }, uMoon: SKYU.uMoon };
 
 export function makeAir(W, H) {
   const rtAir = rt(W >> 1, H >> 1);
@@ -192,7 +195,7 @@ export function makeAir(W, H) {
   const prevVP = new THREE.Matrix4(), vp = new THREE.Matrix4();
   const resolve = new Pass(RESOLVE, { tCur: { value: rtAir.texture }, tHist: { value: null }, tDepth: { value: null },
     uInvVP: { value: new THREE.Matrix4() }, uPrevVP: { value: prevVP }, uReset: { value: 1 }, uKeep: { value: .9 } });
-  const air = new Pass(AIR, Object.assign({ tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uSeed: { value: 0 }, uCover: AIRU.uCover, uMist: AIRU.uMist, uFall: AIRU.uFall }, G));
+  const air = new Pass(AIR, Object.assign({ tDepth: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uSeed: { value: 0 }, uLakeMist: AIRU.uLakeMist, uMist: AIRU.uMist, uFall: AIRU.uFall }, G));
   const comp = new Pass(COMP, Object.assign({ tColor: { value: null }, tDepth: { value: null }, tAir: { value: null }, tCloud: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uPix: { value: .001 } }, SKYU, G));
   return {
     dispose() { for (const t of [rtAir, ...hist]) t.dispose(); },

@@ -53,24 +53,26 @@ function shadowMap(size) {
 export async function makePipeline(canvas, world) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false, reversedDepthBuffer: true });
   const baseScale = world.renderScale ?? 1;
-  let scale = baseScale, samples = 4, sizeA = 4096, sizeB = 3072;
+  let scale = baseScale, samples = 4, sizeA = 4096, sizeB = 3072, sizeC = 2048;
   renderer.setPixelRatio(1);
   renderer.autoClear = false;
+  renderer.info.autoReset = false; // count every pass in one displayed frame
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   let W = Math.round(innerWidth * scale), H = Math.round(innerHeight * scale);
   renderer.setSize(W, H, false);
   canvas.style.width = '100vw'; canvas.style.height = '100vh';
 
-  await noiseTextures();
-  await skyTextures(renderer);
+  // Each loader fills independent uniforms. Wait for all of them before drawing.
+  const [terrainData, veg, stars] = await Promise.all([
+    loadTerrain(), makeVeg(), makeStars(W, H), noiseTextures(), skyTextures(renderer),
+  ]);
   const atmosphere = makeAtmosphere();
-  const stars = await makeStars(W, H);
-  const terrainData = await loadTerrain();
   const fall = world.waterfall; AIRU.uFall.value.set(fall.x, fall.z);
 
   const scene = new THREE.Scene();
   const terrain = makeTerrain(terrainData);
-  const veg = await makeVeg();
+  // The root stays at identity. Update children once before the shadow and colour passes.
+  scene.matrixWorldAutoUpdate = false;
   scene.add(terrain.solid, veg.solid);
 
   let rtSolid = rt(W, H, { depthTex: true, depth: true, samples });
@@ -82,7 +84,7 @@ export async function makePipeline(canvas, world) {
 
   const SA = shadowMap(sizeA), SB = shadowMap(sizeB);
   G.uShadowA.value = SA.depthTexture; G.uShadowB.value = SB.depthTexture;
-  const SC = shadowMap(2048), camC = new THREE.OrthographicCamera(-16, 16, 16, -16, 1, 200);
+  const SC = shadowMap(sizeC), camC = new THREE.OrthographicCamera(-16, 16, 16, -16, 1, 200);
   camC._reversedDepth = true; camC.updateProjectionMatrix();
   G.uShadowC.value = SC.depthTexture;
   const camA = new THREE.OrthographicCamera(-160, 160, 160, -160, 1, 3000), camB = new THREE.OrthographicCamera(-900, 900, 900, -900, 1, 5000);
@@ -92,19 +94,39 @@ export async function makePipeline(canvas, world) {
   const invVP = new THREE.Matrix4();
   const fwd = new THREE.Vector3(), focus = new THREE.Vector3();
   const sunDir = G.uSun.value;
+  const rx = new THREE.Vector3(), ry = new THREE.Vector3();
   function fit(cam, center, size, dist) {
     // keep the map still on the ground: move it only in whole texels
     const texel = (cam.right - cam.left) / size;
     cam.position.copy(center).addScaledVector(sunDir, dist);
     cam.lookAt(center); cam.updateMatrixWorld(true);
-    const e = cam.matrixWorld.elements;
-    const rx = new THREE.Vector3(e[0], e[1], e[2]), ry = new THREE.Vector3(e[4], e[5], e[6]);
+    rx.setFromMatrixColumn(cam.matrixWorld, 0); ry.setFromMatrixColumn(cam.matrixWorld, 1);
     const dx = center.dot(rx), dy = center.dot(ry);
     cam.position.addScaledVector(rx, Math.round(dx / texel) * texel - dx).addScaledVector(ry, Math.round(dy / texel) * texel - dy);
     cam.updateMatrixWorld(true);
   }
 
-  const swapped = [];
+  const swapped = [], hidden = [];
+  function prepareShadow(o) {
+    if (!o.isMesh && !o.isLine) return;
+    if (o.userData.shadow) {
+      if (o.material === o.userData.shadow) return;
+      swapped.push(o, o.material);
+      o.material = o.userData.shadow;
+    } else if (o.visible) {
+      hidden.push(o);
+      o.visible = false;
+    }
+  }
+
+  function drawShadow(map, cam, camera) {
+    renderer.setRenderTarget(map);
+    renderer.clear(true, true, false);
+    if (cam === camC) veg.solid.visible = false; // contact shadows exclude plants
+    else veg.update(G.uT.value, null, camera, cam);
+    renderer.render(scene, cam);
+  }
+
   function shadows(camera) {
     fwd.set(0, 0, -1).applyQuaternion(camera.quaternion); fwd.y = 0; fwd.normalize();
     const agl = camera.position.y - terrainData.heightAt(camera.position.x, camera.position.z);
@@ -114,40 +136,36 @@ export async function makePipeline(canvas, world) {
     fit(camB, focus, sizeB, 2600);
     G.uShadowMA.value.multiplyMatrices(camA.projectionMatrix, camA.matrixWorldInverse);
     G.uShadowMB.value.multiplyMatrices(camB.projectionMatrix, camB.matrixWorldInverse);
-    const on = sunDir.y > 0.02;
-    for (const [cam, map] of [[camA, SA], [camB, SB]]) {
-      renderer.setRenderTarget(map); renderer.setClearColor(0, 1); renderer.clear(true, true, false);
-      if (!on) continue;
-      veg.update(G.uT.value, null, camera, cam);
-      swapped.length = 0;
-      scene.traverse((o) => {
-        if (!o.isMesh && !o.isLine) return;          // isSkinnedMesh is a Mesh
-        if (o.userData.shadow) { swapped.push([o, o.material]); o.material = o.userData.shadow; }
-        else if (o.visible) { swapped.push([o, null]); o.visible = false; }
-      });
-      renderer.render(scene, cam);
-      for (const [o, mm] of swapped) { if (mm) o.material = mm; else o.visible = true; }
-    }
-    // the fine map around the player: everything that casts, except the plants
-    fit(camC, G.uPlayer.value, 2048, 100);
+    fit(camC, G.uPlayer.value, sizeC, 100);
     G.uShadowMC.value.multiplyMatrices(camC.projectionMatrix, camC.matrixWorldInverse);
-    renderer.setRenderTarget(SC); renderer.setClearColor(0, 1); renderer.clear(true, true, false);
-    if (on) {
-      veg.solid.visible = false;
-      swapped.length = 0;
-      scene.traverse((o) => {
-        if (!o.isMesh && !o.isLine) return;
-        if (o.userData.shadow) { swapped.push([o, o.material]); o.material = o.userData.shadow; }
-        else if (o.visible) { swapped.push([o, null]); o.visible = false; }
-      });
-      renderer.render(scene, camC);
-      for (const [o, mm] of swapped) { if (mm) o.material = mm; else o.visible = true; }
-      veg.solid.visible = true;
+    renderer.setClearColor(0, 1);
+    if (sunDir.y <= 0.02) {
+      for (const map of [SA, SB, SC]) {
+        renderer.setRenderTarget(map);
+        renderer.clear(true, true, false);
+      }
+      return;
+    }
+
+    // All three passes use the same depth materials. Only plant instances vary by camera.
+    const showVeg = veg.solid.visible;
+    try {
+      scene.traverse(prepareShadow);
+      drawShadow(SA, camA, camera);
+      drawShadow(SB, camB, camera);
+      drawShadow(SC, camC, camera);
+    } finally {
+      veg.solid.visible = showVeg;
+      for (let i = 0; i < swapped.length; i += 2) swapped[i].material = swapped[i + 1];
+      for (const o of hidden) o.visible = true;
+      swapped.length = hidden.length = 0;
     }
   }
 
   function resize() {
-    W = Math.round(innerWidth * scale); H = Math.round(innerHeight * scale);
+    const w = Math.round(innerWidth * scale), h = Math.round(innerHeight * scale);
+    if (w === W && h === H && samples === rtSolid.samples) return;
+    W = w; H = h;
     renderer.setSize(W, H, false);
     for (const r of [rtSolid, rtComp]) r.dispose();
     rtSolid = rt(W, H, { depthTex: true, depth: true, samples }); rtComp = rt(W, H);
@@ -157,10 +175,11 @@ export async function makePipeline(canvas, world) {
     P.post = post;
   }
 
-  /** @param {{renderScale:number, msaa:number, shadowNear:number, shadowFar:number, vegDetail:number}} q src/data/quality.json */
+  /** @param {{renderScale:number, msaa:number, shadowNear:number, shadowFar:number, shadowContact:number, reflectionSteps:number, vegDetail:number}} q src/data/quality.json */
   function setQuality(q) {
-    scale = baseScale * q.renderScale; samples = q.msaa; sizeA = q.shadowNear; sizeB = q.shadowFar;
-    SA.setSize(sizeA, sizeA); SB.setSize(sizeB, sizeB);
+    scale = baseScale * q.renderScale; samples = q.msaa; sizeA = q.shadowNear; sizeB = q.shadowFar; sizeC = q.shadowContact;
+    SA.setSize(sizeA, sizeA); SB.setSize(sizeB, sizeB); SC.setSize(sizeC, sizeC);
+    water.setReflectionSteps(q.reflectionSteps);
     veg.setDetail(q.vegDetail);
     resize();
   }
@@ -168,12 +187,15 @@ export async function makePipeline(canvas, world) {
   let frame = 0;
   const P = {
     renderer, scene, terrain: terrainData, water, post, veg,
+    get renderedFrames() { return frame; },
     get size() { return { W, H }; },
     resize,
     setQuality,
     /** draw one frame */
     render(camera, look) {
-      frame++;
+      renderer.info.reset();
+      const nextFrame = frame + 1;
+      scene.updateMatrixWorld();
       camera._reversedDepth = true;
       camera.aspect = W / H; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
       G.uCam.value.copy(camera.position);
@@ -187,16 +209,17 @@ export async function makePipeline(canvas, world) {
       atmosphere.render(renderer);
       stars.render(renderer, camera);
       SKYU.tStars.value = stars.texture;
-      const cloudTex = clouds.render(renderer, invVP, frame % 64);
-      air.render(renderer, rtSolid, rtComp, invVP, 2 * Math.tan(camera.fov * Math.PI / 360) / H, frame % 64, cloudTex);
+      const cloudTex = clouds.render(renderer, invVP, nextFrame % 64);
+      air.render(renderer, rtSolid, rtComp, invVP, 2 * Math.tan(camera.fov * Math.PI / 360) / H, nextFrame % 64, cloudTex);
       const u = post.uniforms;
-      u.uExpo.value = look.expo; u.uBloom.value = look.bloom ?? 0.075; u.uSeed.value = (frame % 997) + 1; u.uTime.value = G.uT.value;
+      u.uExpo.value = look.expo; u.uBloom.value = look.bloom ?? 0.075; u.uSeed.value = (nextFrame % 997) + 1; u.uTime.value = G.uT.value;
       u.uStreak.value = look.streak ?? 0; u.uCA.value = 0; u.uSat.value = look.sat ?? 1.08; u.uWet.value = look.wet ?? 0;
       const sp = camera.position.clone().addScaledVector(sunDir, 1e5).project(camera);
       const facing = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).dot(sunDir);
       u.uSunUV.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5);
       u.uSunVis.value = (1 - G.uNight.value) * THREE.MathUtils.smoothstep(facing, 0.15, 0.75);
       post.render(renderer, rtComp, { smear: 0 });
+      frame = nextFrame;
     },
   };
   addEventListener('resize', resize);

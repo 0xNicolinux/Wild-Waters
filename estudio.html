@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wild Waters · Estúdio de animação</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 52% 43%,#5a8588,#1d434e 58%,#0c2633);color:#fff5dd;font:15px system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh}
+header,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 4vw;background:#0c2633ae}h1{font: bold 24px Georgia;margin:0 auto 0 0}a{color:#ffd389;text-decoration:none}main{flex:1;min-height:0;position:relative}canvas{display:block;width:100%;height:100%;touch-action:none}#info{position:absolute;bottom:0;width:100%;text-align:center;pointer-events:none;text-shadow:0 1px 3px #102835}button,select{background:#163946;border:1px solid #789597;border-radius:10px;color:inherit;padding:9px 13px;font:inherit;cursor:pointer}button:hover,select:hover{border-color:#ffd389}#play{background:#fbc16b;color:#162f39;font-weight:bold;border:0}footer{justify-content:center}label{display:flex;align-items:center;gap:8px}input{accent-color:#ffca7b}output{min-width:48px} @media(max-width:640px){body{font-size:13px}header,footer{gap:6px;padding:10px}h1{font-size:19px}button,select{padding:7px}}
+</style>
+<header><h1>Wild Waters</h1><select aria-label="Modelo" id="model"><option value="keeper">Comerciante</option><option value="m">Pescador</option><option value="f">Pescadora</option><option value="rig">Truta · Blender</option></select><select aria-label="Movimento" id="action"></select><a href="/?nomenu" target="_blank">Abrir jogo ↗</a></header>
+<main><canvas></canvas><p id="info" role="status"></p></main>
+<footer><button id="play">Pausar</button><button id="step">+1 quadro</button><label>Velocidade <input id="rate" type="range" min=".1" max="2" value="1" step=".1"><output>1×</output></label><button id="front">Frente</button><button id="side">Perfil</button><button id="focus">Detalhe</button><label><input type="checkbox" id="bones">Esqueleto</label></footer>
+<script type="module" src="/tools/studio.js"></script>
+</html>

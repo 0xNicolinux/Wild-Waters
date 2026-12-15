@@ -1,4 +1,4 @@
-// Ported verbatim from crossps/world-turtle-3js web/post.js (MIT License, Copyright (c) 2026 crossps), used with the author's permission.
+// Adapted from crossps/world-turtle-3js web/post.js (MIT License, Copyright (c) 2026 crossps), used with the author's permission.
 // the lens: bloom and streaks, the smear of the fall, grade, grain, the flash of the new dawn
 import * as THREE from 'three';
 import { rt, Pass, NOISE } from './lib.js';
@@ -61,29 +61,34 @@ export function makePost(W, H) {
       if(uWet>.003){
         for(int k=0;k<2;k++){
           float sc=k==0?7.:15.;
-          vec2 p=uv*vec2(1.778,1.)*sc; p.y+=uTime*sc*.02*float(k+1);
+          vec2 p=uv*vec2(uRes.x/uRes.y,1.)*sc; p.y+=uTime*sc*.02*float(k+1);
           vec2 i=floor(p), f=fract(p)-.5;
           vec3 h=hash33(vec3(i,float(k)*13.+1.));
           if(h.y<uWet*.33){
             vec2 c=(h.xz-.5)*.45; vec2 d=f-c; d.y*=.8;
             float R=.07+.13*h.x*h.x; float r=length(d)+(vn(p*6.)-.5)*.05;
-            float m=smoothstep(R,R*.6,r)*uWet;
+            float m=(1.-smoothstep(R*.6,R,r))*uWet;
             bend+=-d/R*m*(.8/sc); wet=max(wet,m);
           }
         }
         uv+=bend*.5;
       }
       vec2 q=uv-.5; float r2=dot(q,q);
-      vec2 ca=q*r2*uCA;
-      vec3 col=vec3(textureLod(tC,uv-ca,0.).r, textureLod(tC,uv,0.).g, textureLod(tC,uv+ca,0.).b);
-      vec3 bl=vec3(textureLod(tB,uv-ca*1.8,0.).r, textureLod(tB,uv,0.).g, textureLod(tB,uv+ca*1.8,0.).b)*.28;
+      vec3 col=textureLod(tC,uv,0.).rgb;
+      vec3 bl=textureLod(tB,uv,0.).rgb;
+      if(uCA!=0.){
+        vec2 ca=q*r2*uCA;
+        col.rb=vec2(textureLod(tC,uv-ca,0.).r,textureLod(tC,uv+ca,0.).b);
+        bl.rb=vec2(textureLod(tB,uv-ca*1.8,0.).r,textureLod(tB,uv+ca*1.8,0.).b);
+      }
+      bl*=.28;
       if(wet>0.) col=mix(col, bl*1.2, wet*.5);
       col=mix(col,bl,uBloom);
       col+=bl*uBloom*.55;
-      col+=textureLod(tS,uv,0.).rgb*vec3(.28,.5,1.)*uStreak;
+      if(uStreak>0.) col+=textureLod(tS,uv,0.).rgb*vec3(.28,.5,1.)*uStreak;
       // veiling light when the sun is near the frame
       if(uSunVis>.001){
-        vec2 d=(uv-uSunUV)*vec2(1.778,1.); float r=length(d);
+        vec2 d=(uv-uSunUV)*vec2(uRes.x/uRes.y,1.); float r=length(d);
         col+=vec3(1.,.62,.30)*uSunVis*(.075*exp(-r*r*2.2)+.02*exp(-r*.9));
       }
       col*=uExpo;
@@ -101,7 +106,7 @@ export function makePost(W, H) {
       g*=1.-uFade;
       // the flash: from a point of light to a whole sky, then it thins
       if(uFlash>.001){
-        vec2 d=(vUv-vec2(.5,.52))*vec2(1.778,1.);
+        vec2 d=(vUv-vec2(.5,.52))*vec2(uRes.x/uRes.y,1.);
         // white at the heart, gold toward the edges, never a flat card
         float ang=atan(d.y,d.x);
         float ray=.5+.5*sin(ang*13.+sin(ang*5.)*2.+uFlash*3.);
@@ -132,16 +137,22 @@ export function makePost(W, H) {
       down.uniforms.t.value = s.texture; down.uniforms.px.value.set(1 / s.width, 1 / s.height); down.uniforms.first.value = i === 0 ? 1 : 0;
       down.render(r, mips[i]); s = mips[i];
     }
-    streak.uniforms.t.value = mips[1].texture; streak.uniforms.stp.value = 4 / (W >> 2); streak.uniforms.cut.value = 2.2; streak.render(r, streakA);
-    streak.uniforms.t.value = streakA.texture; streak.uniforms.stp.value = 17 / (W >> 2); streak.uniforms.cut.value = 0; streak.render(r, streakB);
+    const streaks = fin.uniforms.uStreak.value > 0;
+    if (streaks) {
+      streak.uniforms.t.value = mips[1].texture; streak.uniforms.stp.value = 4 / (W >> 2); streak.uniforms.cut.value = 2.2; streak.render(r, streakA);
+      streak.uniforms.t.value = streakA.texture; streak.uniforms.stp.value = 17 / (W >> 2); streak.uniforms.cut.value = 0; streak.render(r, streakB);
+    }
     r.autoClear = false;
     for (let i = mips.length - 1; i > 0; i--) {
       up.uniforms.t.value = mips[i].texture; up.uniforms.px.value.set(1 / mips[i].width, 1 / mips[i].height); up.uniforms.k.value = .8;
       up.render(r, mips[i - 1]);
     }
-    fin.uniforms.tC.value = source.texture; fin.uniforms.tB.value = mips[0].texture; fin.uniforms.tS.value = streakB.texture;
+    fin.uniforms.tC.value = source.texture; fin.uniforms.tB.value = mips[0].texture; fin.uniforms.tS.value = streaks ? streakB.texture : null;
     fin.render(r, null);
   }
-  const dispose = () => { for (const t of [...mips, streakA, streakB, smearRT]) t.dispose(); };
+  function dispose() {
+    for (const t of [...mips, streakA, streakB, smearRT]) t.dispose();
+    for (const pass of [down, up, streak, smear, fin]) pass.mat.dispose();
+  }
   return { render, dispose, uniforms: fin.uniforms };
 }

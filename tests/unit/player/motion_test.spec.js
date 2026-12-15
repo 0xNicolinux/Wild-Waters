@@ -65,3 +65,58 @@ describe('hand-written motion', () => {
     expect(mixPose(a, b, 0.5).hips[1]).toBeCloseTo((a.hips[1] + b.hips[1]) / 2, 5);
   });
 });
+
+describe('walking into a run', () => {
+  const bodies = [
+    { leg: 0.89936, ankle: 0.06618, hipJoint: 0.96554, hipW: 0.11283, foot: 0.15503 },
+    { leg: 0.76168, ankle: 0.05835, hipJoint: 0.82003, hipW: 0.08815, foot: 0.12215 },
+  ];
+
+  it.each([0, 0.5, 1])('matches the ground velocity through both contact boundaries at run=%f', (run) => {
+    const speed = 2.1 + 2.3 * run, duty = C.walk.duty + run * (C.run.duty - C.walk.duty);
+    for (const body of bodies) {
+      const hz = cadence(C, speed, run, body.leg), dt = 1e-6;
+      const foot = phase => gaitPose(C, { phase, speed, run, lean: 0 }, body).feet[0];
+      for (const phase of [duty, 1]) {
+        const at = foot(phase);
+        for (const step of [-dt, dt]) {
+          const side = foot(phase + step * hz);
+          expect((side[2] - at[2]) / step).toBeCloseTo(-speed, 2);
+          expect((side[1] - at[1]) / step).toBeCloseTo(0, 2);
+          expect((side[3] - at[3]) / step).toBeCloseTo(0, 2);
+        }
+      }
+    }
+  });
+
+  it('keeps the boots clear and the pelvis moving through the entire transition', () => {
+    for (const body of bodies) for (const run of [0, 0.25, 0.5, 0.75, 1]) {
+      const speed = 2.1 + 2.3 * run;
+      const poses = Array.from({ length: 100 }, (_, i) => gaitPose(C, { phase: i / 100, speed, run, lean: 0 }, body));
+      const heights = poses.map(p => p.hips[1]);
+      expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(0.02);
+      for (const p of poses) {
+        const [[left, y, , pitch], [right]] = p.feet;
+        expect(left).toBeGreaterThan(right);
+        expect(y).toBeGreaterThanOrEqual(body.foot * (pitch < 0 ? -0.90 : 0.35) * Math.sin(pitch));
+      }
+    }
+  });
+});
+
+it('lets free wrists follow through and leaves occupied wrists to the grip solver', async () => {
+  const { Animator } = await import('../../../src/character/animator.js');
+  const pose = (phase, extra = {}) => {
+    const player = { phase, gs: 2.1, cfg: CFG, body: BODY_M, push: 0, turn: 0, t: 0, airTime: 0, landLeft: 0 };
+    return Animator.prototype._captured.call(player, 0, {
+      speed: 2.1, walkSpeed: 2.1, runSpeed: 4.4, state: 'idle', camp: 'free', ...extra,
+    }, true).rot;
+  };
+  const a = pose(0), b = pose(.5);
+  for (const hand of ['LeftHand', 'RightHand']) {
+    expect(a[hand].angleTo(b[hand])).toBeGreaterThan(.05);
+    expect(pose(0, { row: {} })[hand]).toBeUndefined();
+  }
+  expect(pose(0, { carrying: true }).RightHand).toBeUndefined();
+  expect(pose(0, { carrying: true }).LeftHand).toBeDefined();
+});

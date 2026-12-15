@@ -14,10 +14,12 @@
 //    &bolt=dist,azimuthDeg (a frozen lightning bolt, for screenshots)  &splash=x,z (a splash there every 0.7 s)
 import * as THREE from 'three';
 import { G } from './render/common.js';
+import { rng } from './render/lib.js';
 import { makePipeline } from './render/pipeline.js';
 import { TimeOfDay } from './render/timeOfDay.js';
 import WORLD from './data/world.json';
 import { loadFisherman, loadMixamoClips } from './character/fisherman.js';
+import { loadKeeper, customerYaw } from './character/keeper.js';
 import { Input } from './game/input.js';
 import { Player, FollowCamera } from './game/player.js';
 import PLAYER from './data/player.json';
@@ -151,7 +153,7 @@ async function boot() {
   // ?char[=yaw]&body=f&hide=hat,beard&show=beard&pose=test&face=smile,jawOpen : the fisherman at the spawn, framed by the camera (debug view)
   let fisher = null;
   if (qs.has('char')) {
-    fisher = await loadFisherman(BODY);
+    fisher = qs.has('keeper') ? await loadKeeper() : await loadFisherman(BODY);
     for (const p of (qs.get('hide') ?? '').split(',').filter(Boolean)) fisher.setPart(p, false);
     for (const p of (qs.get('show') ?? '').split(',').filter(Boolean)) fisher.setPart(p, true);
     // ?only=head,hands : just these pieces; ?float=150 : lifted into the sky, a plain backdrop (judging one piece)
@@ -246,7 +248,7 @@ async function boot() {
       return Math.abs(px - x) + Math.abs(pz - z) < 1e-4;
     });
     // whoever minds the counter, standing behind it and facing out
-    loadFisherman(BODY === 'f' ? 'm' : 'f').then((woman) => {
+    loadKeeper().then((woman) => {
       const yaw = SHOP.stall.yaw * Math.PI / 180;
       const x = SHOP.stall.x + Math.sin(yaw) * SHOP.keeper + Math.cos(yaw) * SHOP.keeperSide;
       const z = SHOP.stall.z + Math.cos(yaw) * SHOP.keeper - Math.sin(yaw) * SHOP.keeperSide;
@@ -604,17 +606,19 @@ async function boot() {
   const timer = new THREE.Timer(); timer.connect(document);
   let frames = 0;
   function frame() {
-    timer.update();
-    const dt = Math.min(timer.getDelta(), 0.1);
+    const now = performance.now();
+    timer.update(now);
+    const elapsed = timer.getDelta();
+    const dt = Math.min(elapsed, 0.1);
     menu?.pollGamepad(intro?.active ? () => {} : menu.pause);
     // behind the menu the world stands still (a few first frames warm up the renderer)
     // on the title the lake lives on behind the menu
-    if (((menu?.isOpen && !intro?.active) || map?.isOpen || market?.isOpen || hotbar?.isOpen) && frames > 5) {
+    if (((menu?.isOpen && !intro?.active) || map?.isOpen || market?.isOpen || hotbar?.isOpen) && frames >= 8) {
       if (redraw) { redraw = false; P.render(camera, { expo: tod.expo }); }
       frames++; requestAnimationFrame(frame); return; }
     G.uT.value += dt;
     weather.update(dt, tod.isNight);
-    const lower = auto?.sample(dt);
+    const lower = elapsed > 0 && auto?.sample(elapsed);
     if (lower) P.setQuality(QUALITY.levels[lower]);
     applyWeather(weather, tod, frozenBolt);
     tod.update(dt);
@@ -674,7 +678,7 @@ async function boot() {
       if (keeper) {
         keeper.root.visible = Math.hypot(player.pos.x - SHOP.stall.x, player.pos.z - SHOP.stall.z) < 90;
         if (keeper.root.visible) {
-          keeper.animator.update(dt, { speed: 0, walkSpeed: PLAYER.walkSpeed, runSpeed: PLAYER.runSpeed, state: 'idle', camp: 'free', yaw: keeper.root.rotation.y });
+          keeper.animator.update(dt, { lookYaw: customerYaw(keeper.root, player.pos), speed: 0, walkSpeed: PLAYER.walkSpeed, runSpeed: PLAYER.runSpeed, state: 'idle', camp: 'free', yaw: keeper.root.rotation.y });
           keeper.body.update(dt);
         }
       }
@@ -698,15 +702,16 @@ async function boot() {
         holdPose(fisher, holding !== 'hands' && !camp.busy, holding === 'rod' && fishing.state.busy && fishing.state.state !== 'caught');
         const f = fishing.state;
         animator.update(dt, { speed: player.speed, walkSpeed: PLAYER.walkSpeed, runSpeed: PLAYER.runSpeed, state: f.state, charge: f.charge, reeling: f.reeling,
-          camp: handsNow.searching !== null ? 'building' : camp.mode, air: player.air, vy: player.vy, impact: player.impact, swim: player.swim, rod: holding === 'rod' || holding === 'fish', fishing: holding === 'rod', yaw: player.yaw, ground: (x, z) => player.terrain.heightAt(x, z),
+          camp: handsNow.searching !== null ? 'building' : camp.mode, air: player.air, vy: player.vy, impact: player.impact, swim: player.swim, carrying: holding !== 'hands', rod: holding === 'rod' || holding === 'fish', fishing: holding === 'rod', yaw: player.yaw, ground: (x, z) => player.terrain.heightAt(x, z),
           row: ride ? { sit: 1, phase: ride.view.phase, effort: { right: 0, left: 0 }, hips: seated.hips, handles: seated.handles, feet: seated.feet, steer: ride.v.steer, cfg: ride.v.def.rider }
             : rower.aboard && rower.stand < 1 ? { sit: 1 - rower.stand, phase: boat.phase, effort: boat.effort, hips: BOAT.hull.seatY - BOAT.hull.floor + BOAT.row.hipsAboveSeat, handles: boatView.handles(), cfg: BOAT.row } : null });
       }
-      fisher.update(dt);
+      const wading = player && !opening && !ride && !rower.aboard && player.pos.y < 0.2;
+      fisher.update(dt, wading ? fishing.waterAt(player.pos.x, player.pos.z) - player.pos.y : 0);
     }
     if (player && !opening) {
       // one mouse button: the camp takes it while choosing a spot or sitting by the fire; then the rod or the bare hands
-      const button = input.takeButton(), camping = camp.placing || camp.busy;
+      const button = input.takeButton(now), camping = camp.placing || camp.busy;
       const none = { pressed: false, held: false, released: false };
       camp.update(dt, { player, fisher, camYaw: follow.yaw, button, moving: player.moving });
       const inv = progress.inv;
@@ -798,7 +803,8 @@ function makeFishingLoop(P, fisher, tod, weather, progress, schoolAt) {
     const shore = THREE.MathUtils.smoothstep(-P.terrain.heightAt(x, z), 0.1, WATER.shoreFadeDepth);
     return waveHeight(waves, x, z, G.uT.value, windScale(WATER, G.uWind.value) * shore);
   };
-  const state = new Fishing(FISHING, { groundAt: (x, z) => P.terrain.heightAt(x, z), waterAt, regionAt: (x, z) => regionOf(x, z).id, schoolAt });
+  const fightRand = rng(Math.floor(Math.random() * 0x100000000));
+  const state = new Fishing(FISHING, { groundAt: (x, z) => P.terrain.heightAt(x, z), waterAt, regionAt: (x, z) => regionOf(x, z).id, schoolAt }, Math.random, fightRand);
   const tackle = makeTackle(P.scene);
   Object.assign(state, { xp: progress.fishing.xp, chests: progress.fishing.chests, caughtIds: new Set(progress.fishing.caught) });
   const hud = makeFishingHud(document.getElementById('ui'), FISHING.quality.names, fishPortrait);

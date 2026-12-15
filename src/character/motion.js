@@ -61,6 +61,13 @@ export function idlePose(c, t, b) {
   const look = Math.sin(t * 0.31) * Math.sin(t * 0.113 + 1);
   r.Neck = [0.03, look * 0.12, 0]; r.Head = [0.02 - 0.01 * breath, look * 0.22, 0];
   arms(r, c, 0.04 + 0.01 * breath, i.elbow);
+  // The arms counter the weight shift, with a short delay at the wrists.
+  const trail = Math.sin(TAU * t / i.shift - .5);
+  r.LeftArm[0] += .045 * shift;
+  r.RightArm[0] -= .045 * shift;
+  r.LeftForeArm[1] -= .032 * breath;
+  r.RightForeArm[1] += .032 * Math.sin(TAU * t / i.breath - .55);
+  r.LeftHand[1] = r.RightHand[1] = .046 * trail;
   const w = b.hipW * i.width;
   return {
     rot: r,
@@ -69,10 +76,10 @@ export function idlePose(c, t, b) {
   };
 }
 
-/** steps per second for this speed, walking (run 0) to running (run 1), for this leg length */
+/** Full strides per second for this speed, walking (run 0) to running (run 1), for this leg length */
 export function cadence(c, speed, run, leg) {
   const f = lerp(c.walk.freq[0] + c.walk.freq[1] * speed, c.run.freq[0] + c.run.freq[1] * speed, run);
-  return f * Math.sqrt(c.refLeg / leg);
+  return f * Math.pow(c.refLeg / leg, 0.8);
 }
 
 /**
@@ -91,47 +98,77 @@ export function gaitPose(c, s, b) {
   const f = cadence(c, s.speed, s.run, b.leg);
   const L = s.speed / Math.max(f, 1e-3);                  // ground covered by one full cycle (two steps)
   const reach = L * p.duty;                                // how far a foot travels under the body while down
-  const r = blank(), ph = s.phase, mid = ph - p.duty / 2;  // mid: the left foot right under the body at 0
+  const r = blank(), ph = s.phase, mid = ph - p.duty / 2;
+  const energy = smooth(clamp(s.speed / 1.35, 0, 1));
   const feet = [0, 0.5].map((off, i) => {
     const u = frac(ph + off), side = i === 0 ? 1 : -1;
-    let z, y = 0, pitch;
+    let z, pitch, lift = 0, arc = 0;
     if (u < p.duty) {
       const k = u / p.duty;
       z = reach * (0.5 - k);
-      // heel down first, the sole flat, then the heel rises and the foot rolls over the toes
-      pitch = p.heel * Math.max(0, 1 - k / 0.18) - p.toeOff * smooth(clamp((k - 0.62) / 0.38, 0, 1));
-      y = b.foot * 0.75 * Math.sin(Math.max(0, -pitch));
+      // Settle on the heel, load the sole, then roll off the ball of the foot.
+      pitch = p.heel * (1 - smooth(clamp(k / 0.22, 0, 1))) - p.toeOff * smooth(clamp((k - 0.55) / 0.45, 0, 1));
     } else {
-      const k = (u - p.duty) / (1 - p.duty);
-      // running, the heel kicks up behind first and the knee comes through after (kick); walking it just swings
-      z = reach * (smooth(Math.pow(k, 1 + p.kick)) - 0.5);
-      const arc = Math.pow(Math.sin(Math.PI * Math.min(1, k * 1.08)), 0.85);
-      const heel = Math.sin(Math.PI * Math.min(1, k / 0.75)) * Math.max(0, 1 - k * 1.1);
-      y = scale * (p.lift * arc + p.kickLift * heel) * clamp(s.speed / 0.8, 0, 1);
-      y += b.foot * 0.75 * Math.sin(p.toeOff) * (1 - smooth(clamp(k / 0.35, 0, 1)));
-      pitch = lerp(-p.toeOff, p.heel, smooth(clamp((k - 0.15) / 0.85, 0, 1)));
+      const k = (u - p.duty) / (1 - p.duty), edge = k * (1 - k);
+      arc = 16 * edge * edge;
+      // The heel folds up first. Match the ground velocity on both sides of
+      // the swing so the boot is already moving back when it touches down.
+      const swing = smooth(k - p.kick * 0.12 * arc);
+      const sweep = edge * (1 - 2 * k) * Math.pow(1 - 4 * edge, 2);
+      z = reach * (swing - 0.5) - L * (1 - p.duty) * sweep;
+      const heel = 45.5625 * edge * edge * (1 - k) * (1 - k); // peaks at one third
+      // Add clearance while extending at both ends of the swing.
+      const clearance = 4 * edge * edge * Math.pow(1 - 4 * edge, 4);
+      lift = scale * (p.lift * arc + p.kickLift * heel) + L * (1 - p.duty) * clearance;
+      const extension = smooth(clamp((k - 0.60) / 0.30, 0, 1)) * (1 - smooth(clamp((k - 0.90) / 0.10, 0, 1)));
+      lift += 0.04 * scale * s.run * extension;
+      pitch = lerp(-p.toeOff, p.heel, smooth(clamp((k - 0.08) / 0.74, 0, 1))) - p.kick * 0.25 * heel;
     }
-    return [side * b.hipW * p.width, y, z + p.ahead * scale, pitch];
+    pitch *= energy;
+    // Ankle height must account for the heel or toe below it as the boot rolls.
+    const y = lift * energy + b.foot * (pitch < 0 ? -0.94 : 0.40) * Math.sin(pitch);
+    const width = p.width + 0.12 * arc * energy;
+    return [side * b.hipW * width, y, z + p.ahead * scale * energy, pitch];
   });
-  // the hips: as high as the legs reach at the ends of the step, bobbing with each step
-  // the rising heel and the turning pelvis lengthen the leg at the ends of the step (reachEase)
+  // Shift weight over the supporting leg. Walking rises over a planted foot,
+  // running compresses there and rises in flight.
   const half = reach / 2 * c.reachEase, legReach = b.leg * 0.985;
   const top = Math.sqrt(Math.max(legReach * legReach - half * half, 0.25 * legReach * legReach));
   const drop = Math.min(0, top - (b.hipJoint - b.ankle));
-  const bob = p.bob * scale * Math.cos(TAU * 2 * mid);
-  const sway = p.sway * scale * Math.cos(TAU * mid);
-  const yaw = -p.pelvisYaw * Math.cos(TAU * ph), roll = p.pelvisRoll * Math.cos(TAU * mid);
+  // A little phase lead compensates for the animator's smoothing. Carry the
+  // bounce through the jog instead of cancelling it as the sign changes.
+  const beat = TAU * 2 * mid + 0.68;
+  const jog = Math.sin(s.run * Math.PI);
+  const bob = (p.bob * Math.cos(beat) + 0.018 * Math.sin(beat) * jog) * scale * energy;
+  const support = Math.cos(TAU * mid + 0.22);
+  const sway = p.sway * scale * support * energy;
+  const yaw = -p.pelvisYaw * Math.cos(TAU * ph + 0.22) * energy;
+  const roll = p.pelvisRoll * support * energy;
   r.Hips = [p.pelvisTilt, yaw, roll];
-  const lean = p.lean + s.lean;
-  // the chest turns against the hips (shoulders against the legs); the head stays level and looks ahead
+  const lean = p.lean + s.lean * 0.45; // the animator also leans into acceleration
+  // Rotate the ribcage against the pelvis. Let the head absorb the twist and roll.
   r.Spine = [lean * 0.4, -yaw * 0.5, -roll * 0.5];
-  r.Spine1 = [lean * 0.35, -yaw * 0.5, -roll * 0.3];
-  r.Spine2 = [lean * 0.25, -yaw * 0.4, -roll * 0.2];
-  r.Neck = [-lean * 0.3, yaw * 0.2, roll * 0.3];
-  r.Head = [-(lean + p.pelvisTilt) * 0.55 + p.look, yaw * 0.2, roll * 0.3];
-  r.LeftShoulder = [0, -0.04 * Math.cos(TAU * ph), 0]; r.RightShoulder = [0, -0.04 * Math.cos(TAU * ph), 0];
-  arms(r, c, p.arm * Math.cos(TAU * ph + Math.PI) * clamp(s.speed / 1.2, 0.3, 1), p.elbow, p.flare);
-  return { rot: r, hips: [sway, drop + bob], feet };
+  r.Spine1 = [lean * 0.35, -yaw * 0.5, -roll * 0.35];
+  r.Spine2 = [lean * 0.25, -yaw * 0.5, -roll * 0.35];
+  r.Neck = [-lean * 0.35, yaw * 0.25, roll * 0.1];
+  r.Head = [-(lean * 0.65 + p.pelvisTilt) + p.look, yaw * 0.25, roll * 0.1];
+  // Shoulders lead, then the arms and finally the forearms. Flexing a little
+  // through the forward swing keeps the wrists clear of the hips.
+  const swing = -Math.cos(TAU * ph + 0.12) * energy;
+  const shrug = 0.025 * Math.sin(TAU * ph + 0.4) * energy;
+  r.LeftShoulder = [0, -yaw * 0.4, shrug];
+  r.RightShoulder = [0, -yaw * 0.4, shrug];
+  arms(r, c, p.arm * swing, p.elbow, p.flare);
+  const lag = 0.09 * Math.cos(TAU * ph - 0.38) * energy;
+  r.LeftForeArm[1] += lag; r.RightForeArm[1] += lag;
+  // A relaxed wrist trails the elbow, then settles as the arm reverses.
+  const wrist = energy * (.065 + .035 * s.run) * Math.cos(TAU * ph - .83);
+  r.LeftHand[1] = r.RightHand[1] = wrist;
+  r.LeftHand[2] += .4 * wrist;
+  r.RightHand[2] += .4 * wrist;
+  // Stand taller at a brisk walk, then soften the knees through the transition.
+  const rise = scale * (0.025 * (1 - s.run) * smooth(clamp(s.speed - 1.1, 0, 1)) - 0.012 * jog);
+  return { rot: r, hips: [sway, drop + rise + bob], feet };
 }
 
 /**

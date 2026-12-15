@@ -172,7 +172,7 @@ const FS_TEX = `
 ${COMMON}
 ${SHADOW}
 ${TERRAIN_GLSL}
-uniform sampler2D uMap; uniform int uKind; uniform vec3 uTint; uniform float uCut;
+uniform sampler2D uMap; uniform float uWetLine; uniform int uKind; uniform vec3 uTint; uniform float uCut;
 in vec3 vW, vN, vObj; in vec2 vUv;
 layout(location=0) out vec4 O;
 float fbm3(vec3 p){ return vn3(p)*.55+vn3(p*2.03+7.1)*.3+vn3(p*4.1+3.3)*.15; }
@@ -186,6 +186,11 @@ void main(){
   // the painted look: flatten the photo detail a little and push it towards its own mean colour
   alb=mix(alb, vec3(dot(alb,vec3(.3,.5,.2)))*normalize(alb+1e-4)*1.7, .18);
   float gloss= uKind==4 ? 1. : uKind==6 ? .6 : uKind==2 ? .18 : uKind==0 ? .08 : 0.;
+  if(uKind==1 || uKind==6){
+    float wet=max(.65*uWet, 1.-smoothstep(-.04,.04,vObj.y-uWetLine+(paint-.5)*.065));
+    alb*=1.-wet*(uKind==1 ? .33 : .18);
+    gloss=mix(gloss, uKind==1 ? .28 : .82, wet);
+  }
   float ndl=dot(N,uSun);
   float wrap=clamp((ndl+(uKind==0 ? .45 : .3))/(uKind==0 ? 1.45 : 1.3),0.,1.);
   float j=(paint-.5)*.16;
@@ -218,7 +223,7 @@ export function makeTexturedPaint(map, kind = 'cloth') {
   const k = TEX_KINDS[kind] ?? 1;
   const cut = kind === 'card' ? 0.22 : kind === 'hair' ? 0.4 : 0.0;
   const uniforms = U({
-    uMap: { value: map }, uKind: { value: k }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uCut: { value: cut },
+    uMap: { value: map }, uWetLine: { value: -0.1 }, uKind: { value: k }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uCut: { value: cut },
   });
   const side = kind === 'card' || kind === 'hair' ? THREE.DoubleSide : THREE.FrontSide;
   const material = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, vertexShader: VS_TEX, fragmentShader: FS_TEX, side });

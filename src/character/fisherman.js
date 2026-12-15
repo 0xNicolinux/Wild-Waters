@@ -2,7 +2,6 @@
 // (beard, beanie tip) and Mixamo clips retargeted onto our skeleton.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
 import { makePaintedMaterial, makeTexturedPaint } from './painted.js';
 
 /** Tuning (spring stiffness / damping / response to head acceleration, blink timing). */
@@ -99,12 +98,14 @@ export class Fisherman {
     this.root.add(root);
     this.paint = makePaintedMaterial(body);
     this.meshes = [];
+    this.wetLine = { value: -0.1 };
     root.traverse((o) => {
       if (!o.isSkinnedMesh) return;
       if (!o.geometry.attributes._aux && o.material?.map) {            // textured build
         const name = o.material.name ?? '';
         const [, kind, part] = PIECES.find(([re]) => re.test(name)) ?? [null, 'cloth', 'torso'];
         const tp = makeTexturedPaint(o.material.map, kind);
+        tp.uniforms.uWetLine = this.wetLine;
         o.material = tp.material;
         o.userData.shadow = tp.depth;
         o.userData.part = part;
@@ -174,7 +175,11 @@ export class Fisherman {
   }
 
   /** per frame */
-  update(dt) {
+  update(dt, waterDepth = 0) {
+    // Water rises quickly through cloth and dries gradually after leaving the lake.
+    const line = this.wetLine.value;
+    const target = waterDepth > 0 ? Math.min(1.65, waterDepth + 0.035) : -0.1;
+    this.wetLine.value = Math.max(line - dt * 0.055, Math.min(target, line + dt * 4));
     this.mixer.update(dt);
     if (this.autoBlink) this._blink(dt);
     for (const m of this.meshes) {
@@ -286,6 +291,7 @@ export function retargetMixamo(source, clip, target, opt = {}) {
  * @returns {Promise<Record<string,THREE.AnimationClip>>}
  */
 export async function loadMixamoClips(fisher, files, opt = {}) {
+  const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js');
   const loader = new FBXLoader();
   const out = {};
   await Promise.all(Object.entries(files).map(async ([name, url]) => {

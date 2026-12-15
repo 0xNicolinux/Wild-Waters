@@ -1,4 +1,5 @@
 import { G } from './common.js';
+import { smooth } from './lib.js';
 import { AIRU } from './air.js';
 import { SKYU } from './sky.js';
 
@@ -86,6 +87,25 @@ export class TimeOfDay {
     lerp3(G.uHorCool.value, A.cool, B.cool, t);
     lerp3(G.uHorWarm.value, A.warm, B.warm, t);
     lerp3(G.uZenith.value, A.zen, B.zen, t);
+    // The lake steams in still air after first light. Fade it out as the sun climbs
+    // and suppress it in rain, which already contributes its own haze.
+    const morning = s.x > 0;
+    AIRU.uLakeMist.value = morning
+      ? smooth(-0.035, 0.04, s.y) * (1 - smooth(0.17, 0.47, s.y)) * (1 - G.uRain.value)
+      : 0;
+
+    // Amber sunlight against blue shadows at dawn, copper and violet in the evening.
+    // Use solar elevation so the grade fades smoothly into the normal daylight keys.
+    const glow = smooth(-0.05, 0.04, s.y) * (1 - smooth(0.18, 0.45, s.y)) * (1 - oc);
+    SKYU.uAfterglow.value.set(0.10, morning ? 0.055 : 0.025, morning ? 0.019 : 0.038).multiplyScalar(glow);
+    if (glow > 0) {
+      const direct = G.uSunCol.value, ambient = G.uSkyCol.value;
+      direct.x *= 1 + 0.05 * glow;
+      direct.y *= 1 - (morning ? 0.02 : 0.11) * glow;
+      direct.z *= 1 - (morning ? 0.09 : 0.16) * glow;
+      ambient.x *= 1 + (morning ? -0.04 : 0.12) * glow;
+      ambient.z *= 1 + 0.08 * glow;
+    }
     // overcast: the sky goes to one grey, the sun's share moves into the sky light
     if (oc > 0) {
       const g = 0.32 * (1 - night * 0.9) * (1 - 0.5 * G.uRain.value);   // rain clouds are darker

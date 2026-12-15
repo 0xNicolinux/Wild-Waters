@@ -1,5 +1,5 @@
 {
-  "_doc": "The fish one can see swimming (src/game/schools.js, src/render/schools.js). Metres, seconds, radians. count: schools kept around the player, spawned between near and far and dropped past drop. size: fish in a school, by the species' rarity (src/data/fishing.json). habits: by the species' behaviour there — speed, depth, spread of the school, burst/rest: seconds swimming and seconds still, turn: how much it wanders; fear: how close something noisy may come (radius), how fast and how loose they bolt, for how long; lure: how far they notice a float, how eagerly they turn to it (pull) and how wide they circle it (ring). minDepth: they keep out of shallower water.",
+  "_doc": "The fish one can see swimming (src/game/schools.js, src/render/schools.js). Metres, seconds, radians. count: schools kept around the player, spawned between near and far and dropped past drop. size: fish in a school, by the species' rarity (src/data/fishing.json). habits: by the species' behaviour there — speed, depth, spread of the school, burst/rest: seconds swimming and seconds still, turn: how much it wanders; fear: how close something noisy may come (radius), how fast and how loose they bolt, for how long, and how long they stay wary after fleeing (caution); lure: how far they notice a float, how eagerly they turn to it (pull) and how wide they circle it (ring), and how long they inspect it before approaching (hesitate). minDepth: they keep out of shallower water.",
   "count": 20,
   "near": 4,
   "far": 23,
@@ -51,12 +51,14 @@
         "radius": 3.5,
         "speed": 2.8,
         "scatter": 2.8,
-        "calmAfter": 1.8
+        "calmAfter": 1.8,
+        "caution": 1.0
       },
       "lure": {
         "radius": 5,
         "pull": 2.5,
-        "ring": 0.6
+        "ring": 0.6,
+        "hesitate": 0.35
       }
     },
     "floater": {
@@ -82,12 +84,14 @@
         "radius": 7,
         "speed": 3,
         "scatter": 1.3,
-        "calmAfter": 3
+        "calmAfter": 3,
+        "caution": 2.2
       },
       "lure": {
         "radius": 4,
         "pull": 1.2,
-        "ring": 1.7
+        "ring": 1.7,
+        "hesitate": 0.7
       }
     },
     "dart": {
@@ -113,12 +117,14 @@
         "radius": 4,
         "speed": 4.2,
         "scatter": 1.1,
-        "calmAfter": 0.9
+        "calmAfter": 0.9,
+        "caution": 0.7
       },
       "lure": {
         "radius": 5,
         "pull": 4,
-        "ring": 0.9
+        "ring": 0.9,
+        "hesitate": 0.2
       }
     },
     "sinker": {
@@ -144,12 +150,14 @@
         "radius": 2.5,
         "speed": 1.3,
         "scatter": 1.2,
-        "calmAfter": 2
+        "calmAfter": 2,
+        "caution": 1.5
       },
       "lure": {
         "radius": 3.5,
         "pull": 0.7,
-        "ring": 0.4
+        "ring": 0.4,
+        "hesitate": 0.8
       }
     },
     "mixed": {
@@ -175,12 +183,14 @@
         "radius": 8,
         "speed": 2.2,
         "scatter": 1.2,
-        "calmAfter": 5
+        "calmAfter": 5,
+        "caution": 3.0
       },
       "lure": {
         "radius": 3,
         "pull": 0.8,
-        "ring": 2.2
+        "ring": 2.2,
+        "hesitate": 1.1
       }
     }
   }

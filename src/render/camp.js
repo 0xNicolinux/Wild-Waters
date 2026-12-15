@@ -9,8 +9,14 @@ import { fishPieces } from './tackle.js';
 import { makeFire } from './fire.js';
 
 const VS = `
+#ifdef USE_COLOR
+out vec3 vDye;
+#endif
 out vec3 vW, vN;
 void main(){
+  #ifdef USE_COLOR
+    vDye=color.rgb;
+  #endif
   vec4 w=modelMatrix*vec4(position,1.);
   vW=w.xyz; vN=normalize(mat3(modelMatrix)*normal);
   gl_Position=projectionMatrix*viewMatrix*w;
@@ -19,12 +25,18 @@ const FS = `
 ${COMMON}
 ${SHADOW}
 ${TERRAIN_GLSL}
+#ifdef USE_COLOR
+in vec3 vDye;
+#endif
 uniform vec3 uColor; uniform float uGrain, uGlow;
 in vec3 vW, vN;
 layout(location=0) out vec4 O;
 void main(){
   vec3 N=normalize(vN); if(!gl_FrontFacing) N=-N;
   vec3 alb=uColor*(1.+(vn3(vW*9.)-.5)*uGrain+(vn3(vW*37.)-.5)*uGrain*.5);
+  #ifdef USE_COLOR
+    alb*=vDye;
+  #endif
   float wrap=clamp((dot(N,uSun)+.35)/1.35,0.,1.);
   float sh=uSun.y>0. ? sunShadow(vW+uSun*.3, .6)*horizonShadow(vW.xz,.02)*contactShadow(vW+N*.05+uSun*.03) : 0.;
   vec3 col=alb*uSunCol*(smoothstep(.3,.42,wrap)*.6+smoothstep(.66,.78,wrap)*.4)*sh*.95 + alb*hemi(N)*1.2;

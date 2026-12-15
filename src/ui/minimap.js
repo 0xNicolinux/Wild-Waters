@@ -41,7 +41,13 @@ export function makeMinimap(box, terrain, cfg, village) {
     paintTerrain(sheet, terrain, { x0: x - size / 2, z0: z - size / 2, scale: sheet.width / size, step: 2 });
   }
 
+  // Reading clientWidth after HUD writes can synchronously lay out the page.
   let w = 0, h = 0, last = '';
+  new ResizeObserver(([entry]) => {
+    w = entry.contentRect.width;
+    h = entry.contentRect.height;
+    last = '';
+  }).observe(box);
   const tents = [];
   /** the player sits a little below the middle, so there is more room ahead */
   let ox = 0, oy = 0, scale = 1, turn = 0, at = null;
@@ -62,21 +68,18 @@ export function makeMinimap(box, terrain, cfg, village) {
   return {
     /** @param {{x:number,z:number}} pos @param {number} yaw facing @param {number} cameraYaw @param {{x:number,z:number}|null} spot bubbling water */
     draw(pos, yaw, cameraYaw, spot, camps = []) {
-      const cw = box.clientWidth, ch = box.clientHeight;
-      if (!cw) return;
-      const key = [cw, ch, pos.x.toFixed(1), pos.z.toFixed(1), yaw.toFixed(2), cameraYaw.toFixed(3), spot?.x, spot?.z, ...camps.map((c) => `${c.x}:${c.z}`)].join();
+      if (!w || !h) return;
+      const dpr = Math.min(devicePixelRatio, 2);
+      const key = [dpr, pos.x.toFixed(1), pos.z.toFixed(1), yaw.toFixed(2), cameraYaw.toFixed(3), spot?.x, spot?.z, ...camps.map((c) => `${c.x}:${c.z}`)].join();
       if (key === last) return;
       last = key;
-      if (cw !== w || ch !== h) {
-        w = cw; h = ch;
-        canvas.width = Math.round(w * Math.min(devicePixelRatio, 2));
-        canvas.height = Math.round(h * Math.min(devicePixelRatio, 2));
-      }
+      const width = Math.round(w * dpr), height = Math.round(h * dpr);
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
       if (cx === null || Math.hypot(pos.x - cx, pos.z - cz) > size * 0.12) paint(pos.x, pos.z);
 
       at = pos; ox = w / 2; oy = h * 0.62; scale = w / cfg.metresAcross; turn = cameraYaw - Math.PI;
-      const ratio = canvas.width / w;
-      g.setTransform(ratio, 0, 0, ratio, 0, 0);
+      g.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
       g.fillStyle = '#1b2a36';
       g.fillRect(0, 0, w, h);
       g.translate(ox, oy);

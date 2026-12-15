@@ -14,6 +14,7 @@ import CFG from '../data/water.json';
 import { SKYU } from './sky.js';
 
 const NW = CFG.waves.length;
+const REFLECTION_STEPS = 18;
 
 // The grid follows the camera: dense underfoot, coarse toward the far shore.
 const VS = `
@@ -52,6 +53,8 @@ ${COMMON}
 ${SHADOW}
 ${TERRAIN_GLSL}
 uniform sampler2D tRefr;          // rgb: opaque scene, a: its distance from the camera
+uniform int uReflectionSteps;
+uniform vec2 uReflectionStride;    // second step length, geometric growth
 uniform sampler2D tRip;           // ripple heightfield around the player
 uniform vec4 uRipFrame;           // centre xz, width, texel (uv)
 uniform float uLevel, uStream;
@@ -125,8 +128,12 @@ void main(){
   // calm by default: the ruffle grows with the wind, travels slowly and flattens into the distance
   float rough=uSurf.x+uSurf.y*max(uWind-1.,0.), td=uT*uSurf.z;
   float farFlat=mix(1., uSurfFar.z, smoothstep(uSurfFar.x, uSurfFar.y, dist)*clamp(2.-uWind,0.,1.));
-  vec2 wg=(vSlope+(bump(xz+vec2(td*1.5,td*.9)+flow,17.,.10,fw)*k1+bump(xz-vec2(td*.9,-td*1.2)+flow,4.7,.030,fw)*k2
-          +bump(xz+vec2(-td*.45,td*.7)+flow,1.3,.0065,fw)*k3)*rough)*farFlat;
+  // Skip three texture reads for each band that has faded below pixel resolution.
+  vec2 chop=vec2(0.);
+  if(k1>0.) chop+=bump(xz+vec2(td*1.5,td*.9)+flow,17.,.10,fw)*k1;
+  if(k2>0.) chop+=bump(xz-vec2(td*.9,-td*1.2)+flow,4.7,.030,fw)*k2;
+  if(k3>0.) chop+=bump(xz+vec2(-td*.45,td*.7)+flow,1.3,.0065,fw)*k3;
+  vec2 wg=(vSlope+chop*rough)*farFlat;
   float foamSim=0.;
   vec2 ru=(xz-uRipFrame.xy)/uRipFrame.z+.5;
   float inSim=0., ripLight=0.;
@@ -134,17 +141,18 @@ void main(){
     float e=uRipFrame.w, m=uRipFrame.z*e;
     float hx=textureLod(tRip,ru+vec2(e,0.),0.).r-textureLod(tRip,ru-vec2(e,0.),0.).r;
     float hz=textureLod(tRip,ru+vec2(0.,e),0.).r-textureLod(tRip,ru-vec2(0.,e),0.).r;
-    vec2 ed=smoothstep(vec2(0.),vec2(.12),ru)*smoothstep(vec2(1.),vec2(.88),ru);
+    vec2 ed=smoothstep(vec2(0.),vec2(.12),ru)*(1.-smoothstep(vec2(.88),vec2(1.),ru));
     inSim=ed.x*ed.y;
     wg+=vec2(hx,hz)/(2.*m)*inSim*7.;
-    ripLight=textureLod(tRip,ru,0.).r*inSim;
-    foamSim=smoothstep(.05,.14,abs(textureLod(tRip,ru,0.).g))*inSim;
+    vec2 ripple=textureLod(tRip,ru,0.).rg;
+    ripLight=ripple.r*inSim;
+    foamSim=smoothstep(.05,.14,abs(ripple.g))*inSim;
   }
   float splash=0.;
-  if(uRain>.01){
-    float near=smoothstep(90.,25.,dist);
+  if(uRain>.01 && dist<90.){
+    float near=1.-smoothstep(25.,90.,dist);
     wg+=(rainRings(xz,.55,.85,splash)+rainRings(xz+13.1,.9,1.1,splash))*near*(1.-inSim*.4)*.5;
-    splash*=smoothstep(45.,10.,dist);
+    splash*=1.-smoothstep(10.,45.,dist);
   }
   vec3 N=normalize(vec3(-wg.x, 1., -wg.y));
   float nv=clamp(dot(N,V),.001,1.);
@@ -163,6 +171,22 @@ void main(){
   // light through the back of a wave toward the sun
   float sss=pow(max(dot(V,-uSun),0.),4.)*max(vCrest*9.+.25,0.)*(.5+.5*(1.-nv));
   deep+=vec3(.02,.20,.17)*uSunCol*sss*.12*sunUp;
+  // Fine sunlight on submerged objects, over the broad caustics in
+  // the terrain shader. Keep the pattern anchored near the refracted hit.
+  if(uReflectionSteps>8 && uStream<.5 && depth<2.6 && uSunDir.y>0. && uOvercast<1.){
+    float reach=uReflectionSteps>=18 ? 42. : 24.;
+    float light=sh*smoothstep(.0,.5,uSunDir.y)*(1.-uOvercast)*(1.-smoothstep(reach*.6,reach,dist));
+    light*=smoothstep(.06,.38,under.a-dist)*(1.-smoothstep(.7,2.6,depth))*(1.-smoothstep(.025,.09,fw));
+    if(light>0.){
+      vec2 p=(xz-V.xz*(under.a-dist)+wg*.45+uSunDir.xz*depth*.45)/10.;
+      float lod=max(0.,log2(max(fw*102.4,1.)));
+      vec2 net=textureLod(uN2,p+uT*vec2(.012,-.009),lod).rg;
+      net+=textureLod(uN2,p.yx*1.3+uT*vec2(-.007,.011),lod+.38).gr;
+      float line=min(abs(net.x-1.),abs(net.y-1.));
+      float glint=1.-smoothstep(.006,.065+fw*.4,line);
+      under.rgb*=1.+light*(glint*.44-.07);
+    }
+  }
   vec3 body=under.rgb*trans+deep*(1.-trans);
 
   // ---- reflection: sky and clouds, with the far bank marched over the height field
@@ -171,13 +195,14 @@ void main(){
   {
     vec3 R0=reflect(-V,normalize(vec3(-wg.x*.25,1.,-wg.y*.25))); R0.y=max(R0.y,.015); R0=normalize(R0);
     vec3 rp=vec3(vW.x, vW.y+.3, vW.z); float stp=2.5;
-    for(int i=0;i<18;i++){
-      rp+=R0*stp; stp*=1.3;
+    for(int i=0;i<uReflectionSteps;i++){
+      rp+=R0*stp;
+      stp=i==0 ? uReflectionStride.x : stp*uReflectionStride.y;
       vec2 q=tuv(rp.xz);
       float rh=textureLod(uRelief,q,1.).r;
       vec4 m=textureLod(uMA,q,1.);
       float wat=textureLod(uMB,q,1.).a;
-      float canopy=(m.r*19.+m.g*13.+m.b*4.+m.a*3.)*(1.-smoothstep(.05,.5,wat))*smoothstep(420.,250.,rh);
+      float canopy=(m.r*19.+m.g*13.+m.b*4.+m.a*3.)*(1.-smoothstep(.05,.5,wat))*(1.-smoothstep(250.,420.,rh));
       canopy*=.55+.9*textureLod(uN2,rp.xz/23.,0.).g;     // ragged tree line
       if(rp.y<max(rh,uLevel-50.)+canopy && max(rh,0.)+canopy>uLevel+.4){
         vec3 leafC=mix(vec3(.018,.045,.022), vec3(.14,.07,.02), m.g/(m.g+m.r+m.a+.001));
@@ -199,13 +224,27 @@ void main(){
   col+=vec3(.55,.65,.9)*min(ggx(N,V,uMoonDir,a*1.3),1.2)*uNight*(1.-.9*uOvercast)*.35;
 
   // ---- foam: soft broken lace at the shore, streaks on the stream and in a blow
-  float shore=(1.-uStream)*smoothstep(.55,.02,depth)*uFoam.x;
-  float n1=texture(uN2,xz/3.1+vec2(uT*.03,-uT*.021)).g, n2=texture(uN2,xz/.9-vec2(uT*.05)).g;
-  float lap=.5+.5*sin(depth*11.-uT*1.6+n1*5.);
-  float foam=shore*smoothstep(.55,.85,n1*.6+n2*.5+lap*.25-depth*.3);
-  if(uStream>.5) foam=max(foam, smoothstep(.62,.82,texture(uN2,xz/9.+vec2(0.,uT*.25)).g)*.7);
-  foam=max(foam, smoothstep(.62,.9,texture(uN2,xz/vec2(31.,7.)+vec2(uT*.02)).g)*smoothstep(.05,.11,vCrest)*(n2)*clamp(uWind-1.,0.,1.)*uFoam.y);
-  foam=max(foam, foamSim*.35);
+  float foam=foamSim*.35;
+  float wind=smoothstep(1.,2.4,uWind);
+  // A still lake has no breaking surf. A wake or a gust leaves broken
+  // ribbons that follow the depth contour and drift back with the wash.
+  float wash=max(uFoam.x,max(wind*.55,foamSim*.7));
+  if(uStream>.5){
+    foam=max(foam,smoothstep(.62,.82,texture(uN2,xz/9.+vec2(0.,uT*.25)).g)*.7);
+  } else if(wash>0. && depth<.6 && fw<.18){
+    float lod=log2(max(fw*128.,1.));
+    vec2 lace=textureLod(uN2,xz/8.+uT*vec2(.019,-.013),lod).rg;
+    if(uReflectionSteps>8) lace=mix(lace,textureLod(uN2,xz/3.2-uT*.022,lod+1.32).rg,.32);
+    float edge=.12+.19*lace.x+.065*sin(uT*1.8+lace.y*5.);
+    float ribbon=1.-smoothstep(.012,.10+fw*.3,abs(depth-edge));
+    float flecks=smoothstep(.30,.72,lace.y);
+    foam=max(foam,wash*ribbon*flecks*(1.-smoothstep(.06,.18,fw)));
+  }
+  if(uFoam.y>0. && wind>0.){
+    float streak=texture(uN2,xz/vec2(31.,7.)+vec2(uT*.02)).g;
+    float flecks=texture(uN2,xz/.9-vec2(uT*.05)).g;
+    foam=max(foam,smoothstep(.62,.9,streak)*smoothstep(.05,.11,vCrest)*flecks*wind*uFoam.y);
+  }
   col=mix(col, vec3(.8,.84,.86)*(uSunCol*.20*sh+uSkyCol*.9), clamp(foam,0.,1.));
   col=mix(col, vec3(.75,.8,.86)*(uSkyCol*1.3+uSunCol*.12), clamp(splash,0.,1.)*.75);
   col*=1.+clamp(ripLight*15.,-.35,.6);             // crests catch the sky, troughs darken
@@ -248,6 +287,7 @@ export function makeWater(W, H) {
   const ripples = makeRipples(CFG.ripples);
   const scale = { value: 1 };
   const extra = {
+    uReflectionSteps: { value: REFLECTION_STEPS }, uReflectionStride: { value: new THREE.Vector2(3.25, 1.3) },
     tRefr: { value: rtRefr.texture }, tRip: { value: ripples.texture }, uRipFrame: { value: ripples.frame },
     uWave: { value: set.map((w) => new THREE.Vector4(w[0], w[1], w[2], w[3])) },
     uWave2: { value: set.map((w) => new THREE.Vector2(w[4], w[5])) }, uScale: scale, uMoonDir: SKYU.uMoon,
@@ -266,6 +306,15 @@ export function makeWater(W, H) {
   let last = G.uT.value;
   return {
     scene,
+    /** Keep the first and last ray samples fixed as the preset changes. */
+    setReflectionSteps(steps = REFLECTION_STEPS) {
+      const n = THREE.MathUtils.clamp(Math.round(steps), 2, REFLECTION_STEPS);
+      // The first sample is always at 2.5 m. Respace the remaining geometric series
+      // so the sum of its lengths still reaches the opposite shore.
+      const growth = 1.3 ** ((REFLECTION_STEPS - 1) / (n - 1));
+      extra.uReflectionSteps.value = n;
+      extra.uReflectionStride.value.set(3.25 * (growth - 1) / 0.3, growth);
+    },
     /** Disturb the surface at (x,z). strength 0..2 */
     ripple(x, z, s = 1) { ripples.splash(x, z, 0.07 * s, 0.3); },
     /** keeps the surface out of a hull: centre, heading and half sizes at the waterline */

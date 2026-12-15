@@ -10,6 +10,7 @@ export const SKYU = {
   uMoonLit: { value: 1 },                  // illuminated fraction
   uCelestial: { value: new THREE.Matrix3() }, // J2000 equatorial -> world
   tStars: { value: null }, tMW: { value: null }, tMoon: { value: null }, tMoonN: { value: null },
+  uAfterglow: { value: new THREE.Vector3() },
   uSunR: { value: 0.017 }, uMoonR: { value: 0.024 },
   uAurora: { value: 0 },                   // 0..1
   uMeteor: { value: 0 },                   // 0 = a stray shooting star now and then, 1 = a shower
@@ -18,7 +19,7 @@ export const SKYU = {
 };
 
 export const SKYGLSL = `
-uniform vec3 uMoon, uRadiant;
+uniform vec3 uMoon, uRadiant, uAfterglow;
 uniform float uMoonPhase, uSunR, uMoonR, uStarRot, uAurora, uMeteor;
 vec3 skyPoints;   // the stars and meteors in the last skyDome(): the composite hides them harder behind cloud
 
@@ -150,6 +151,9 @@ vec3 sunDisc(vec3 rd, float px){
 vec3 skyDome(vec3 rd, float px){
   vec3 col=skyAtmos(rd);
   float above=smoothstep(-.02,.03,rd.y);
+  // A broad band of light behind the clouds, strongest toward the low sun.
+  float toward=max(dot(rd.xz,uSunDir.xz),0.);
+  col+=uAfterglow*toward*toward*above*(1.-smoothstep(.1,.52,rd.y));
   float dark=smoothstep(.25,.9,uNight)*(1.-.97*uOvercast);
   vec4 moon=moonDisc(rd,px); moon.a*=above*(1.-.95*uOvercast);
   vec3 T=airT(rd.y);

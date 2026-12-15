@@ -42,7 +42,7 @@ export class Schools {
       cm: lerp(s.cm[0], s.cm[1], this.rand() * this.rand()), phase: this.rand() * TAU,
       away: this.rand() * TAU, nerve: 0.4 + this.rand() * 1.2,
     }));
-    return { species: s, night, x, z, heading: this.rand() * TAU, depth: this._range(h.depth), speed: this._range(h.speed), fear: 0, age: 0, beat: 0, resting: false, fish };
+    return { species: s, night, x, z, heading: this.rand() * TAU, depth: this._range(h.depth), speed: this._range(h.speed), fear: 0, caution: 0, interest: 0, age: 0, beat: 0, resting: false, fish };
   }
 
   /**
@@ -63,26 +63,47 @@ export class Schools {
     for (const s of this.list) {
       const h = this._habit(s.species), F = h.fear;
       s.age += dt;
+      // Keep the last escape bearing after the noise stops. A passing boat
+      // shouldn't override a closer wader just because it was listed last.
+      let danger = null, nearest = F.radius * F.radius;
       for (const q of threats) {
-        if (Math.hypot(s.x - q.x, s.z - q.z) >= F.radius) continue;
-        s.fear = F.calmAfter;
-        s.flee = Math.atan2(s.x - q.x, s.z - q.z);
+        const d2 = (s.x - q.x) ** 2 + (s.z - q.z) ** 2;
+        if (d2 < nearest) { danger = q; nearest = d2; }
       }
-      s.fear = Math.max(0, s.fear - dt);
+      if (danger) {
+        s.fear = F.calmAfter;
+        s.caution = F.caution;
+        s.flee = nearest > 0 ? Math.atan2(s.x - danger.x, s.z - danger.z) : s.heading;
+      } else {
+        // Only the part of the step after flight counts towards regrouping.
+        s.caution = Math.max(0, s.caution - Math.max(0, dt - s.fear));
+        s.fear = Math.max(0, s.fear - dt);
+      }
       const scared = s.fear / F.calmAfter;
       // swim a while, hang still a while
       if ((s.beat -= dt) <= 0) { s.resting = !s.resting && h.rest[1] > 0; s.beat = this._range(s.resting ? h.rest : h.burst); }
-      // wander; when frightened, turn hard away from what caused it
-      s.heading += scared > 0 ? wrap(s.flee - s.heading) * Math.min(1, dt * 6)
-        : Math.sin(this.t * 0.37 + s.fish[0].phase * 5) * h.turn * 0.4 * dt;
-      let speed = scared > 0 ? lerp(s.speed, F.speed, scared) : s.speed * (s.resting ? 0.08 : 1);
-      // a float draws them, each kind in its own way: some crowd it, some keep circling wide
-      if (lure && !scared) {
-        const d = Math.hypot(lure.x - s.x, lure.z - s.z), L = h.lure;
-        if (d < L.radius) {
-          const to = Math.atan2(lure.x - s.x, lure.z - s.z), around = d < L.ring * 1.6 ? clamp((L.ring * 1.6 - d) / L.ring, 0, 1) * (Math.PI / 2) : 0;
-          s.heading += wrap(to + around * (s.fish[0].phase > Math.PI ? 1 : -1) - s.heading) * Math.min(1, dt * L.pull);
-          speed = Math.min(speed, 0.15 + Math.abs(d - L.ring) * 0.5);
+      let speed = s.speed * (s.resting ? 0.08 : 1);
+      const L = h.lure;
+      const d = lure && !scared && !s.caution ? Math.hypot(lure.x - s.x, lure.z - s.z) : Infinity;
+      if (d < L.radius) {
+        // Inspect the float, then close in. The lead fish's temperament
+        // staggers the approaches without drawing random numbers per frame.
+        s.interest = Math.min(1, s.interest + dt / (L.hesitate * s.fish[0].nerve));
+        const approach = clamp((s.interest - 0.5) * 2, 0, 1);
+        const to = Math.atan2(lure.x - s.x, lure.z - s.z);
+        // Tangent at the preferred radius, steering outward if too close.
+        const around = clamp(2 - d / L.ring, 0, 1.5) * Math.PI / 2;
+        const target = to + around * (s.fish[0].phase > Math.PI ? 1 : -1);
+        s.heading += wrap(target - s.heading) * (1 - Math.exp(-dt * L.pull));
+        speed = Math.min(speed, 0.15 + Math.abs(d - L.ring) * 0.5) * lerp(0.12, 1, approach);
+      } else {
+        s.interest = 0;
+        if (scared) {
+          s.heading += wrap(s.flee - s.heading) * (1 - Math.exp(-dt * 6));
+          speed = lerp(s.speed, F.speed, scared);
+        } else {
+          s.heading += Math.sin(this.t * 0.37 + s.fish[0].phase * 5) * h.turn * 0.4 * dt;
+          if (s.caution > 0) speed *= lerp(1, 0.4, s.caution / F.caution);
         }
       }
       // shallows ahead: turn until there is water again
@@ -97,10 +118,11 @@ export class Schools {
     }
   }
 
-  /** @returns {object|null} species of the closest school reaching within r of (x,z) */
+  /** @returns {object|null} species of the closest undisturbed school reaching within r of (x,z) */
   at(x, z, r) {
     let best = null, near = Infinity;
     for (const s of this.list) {
+      if (s.fear > 0 || s.caution > 0) continue;
       const d = Math.hypot(s.x - x, s.z - z);
       if (d <= r + this._habit(s.species).spread && d < near) { near = d; best = s.species; }
     }

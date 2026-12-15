@@ -13,6 +13,14 @@ const el = (cls, parent) => {
   return d;
 };
 
+function hide(node, value) {
+  if (node.hidden !== value) node.hidden = value;
+}
+
+function setText(node, value) {
+  if (node.textContent !== value) node.textContent = value;
+}
+
 const kg = (v) => (v < 1 ? `${Math.round(v * 1000)} g` : `${v.toFixed(2).replace('.', ',')} kg`);
 
 const chestSvg = `<svg viewBox="0 0 40 34" aria-hidden="true">
@@ -69,45 +77,73 @@ export function makeFishingHud(root, qualities, portrait) {
     <div class="mini-toast" hidden></div>
     <p>${MOUSE}${STR.fishing.hold}</p>`;
   const [catchBar, target, chest, meterFill] = ['.catchbar', '.target', '.chest', '.meter .fill'].map((s) => mini.querySelector(s));
-  const ring = chest.querySelector('.ring'), life = chest.querySelector('.life'), toast = mini.querySelector('.mini-toast');
-  let toastUntil = 0;
+  const life = chest.querySelector('.life'), toast = mini.querySelector('.mini-toast');
+  // Restart short effects without a forced layout between class changes.
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let toastUntil = 0, toastAnimation, jolt;
   /** a short message on the panel (chest found, grabbed or lost) */
   const say = (text, kind) => {
     toast.textContent = text; toast.dataset.kind = kind; toast.hidden = false;
-    toast.style.animation = 'none'; void toast.offsetWidth; toast.style.animation = '';
+    toastAnimation?.cancel();
+    if (!reduced.matches) toastAnimation = toast.animate([
+      { opacity: 0, transform: 'translateY(12px) scale(.6)' },
+      { offset: .10, opacity: 1, transform: 'scale(1.1)' },
+      { offset: .16, transform: 'scale(1)' },
+      { offset: .85, opacity: 1, transform: 'translateY(0)' },
+      { opacity: 0, transform: 'translateY(-14px)' },
+    ], { duration: 2200, fill: 'both' });
     toastUntil = performance.now() + 2200;
   };
   const weight = mini.querySelector('.weight'), alert = mini.querySelector('.alert');
   let running = 0;
   const pct = (v) => `${(v * 100).toFixed(2)}%`;
-  let shown = null, last = '', said = null, baitSaid = null;
+  let shown = null, last = '', said = null, activeGame = null;
+  let previousBait = null, previousCount = null;
 
   return {
     update(f, show, bag, events = []) {
-      box.hidden = !show;
+      hide(box, !show);
       const state = f.message ? '' : f.state;
       const text = ['idle', 'waiting'].includes(state) || state === 'charging' ? STR.prompts[f.state] : '';
-      msg.textContent = f.message;
+      setText(msg, f.message ?? '');
       if (text !== said) { said = text; prompt.innerHTML = text ? MOUSE + text : ''; }
       if (f.state !== last) { box.dataset.state = f.state; last = f.state; }
-      call.hidden = !show || f.state !== 'bite';
-      bar.hidden = f.state !== 'charging';
+      hide(call, !show || f.state !== 'bite');
+      hide(bar, f.state !== 'charging');
       if (!bar.hidden) fill.style.width = pct(f.charge);
-      info.textContent = f.state === 'idle' ? `${STR.fishing.level(f.level)}${f.chests ? ` · ${STR.fishing.chests(f.chests)}` : ''}` : '';
+      setText(info, f.state === 'idle' ? `${STR.fishing.level(f.level)}${f.chests ? ` · ${STR.fishing.chests(f.chests)}` : ''}` : '');
 
-      const bait = bag && f.state === 'idle' ? `<span>${STR.fishing.bait}</span><b>${bag.current.name}</b><u title="${STR.fishing.appeal(bag.current.tier)}">${'◆'.repeat(bag.current.tier)}${'◇'.repeat(4 - bag.current.tier)}</u>${bag.left < 0 ? '' : `<i>×${bag.left}</i>`}<kbd>Q</kbd>` : '';
-      if (bait !== baitSaid) { baitSaid = bait; baitLine.innerHTML = bait; }
-      plate.hidden = !text && !bait;
+      const bait = bag && f.state === 'idle' ? bag.current : null;
+      const count = bait ? bag.left : null;
+      if (bait !== previousBait || count !== previousCount) {
+        previousBait = bait; previousCount = count;
+        baitLine.innerHTML = bait ? `<span>${STR.fishing.bait}</span><b>${bait.name}</b><u title="${STR.fishing.appeal(bait.tier)}">${'◆'.repeat(bait.tier)}${'◇'.repeat(4 - bait.tier)}</u>${count < 0 ? '' : `<i>×${count}</i>`}<kbd>Q</kbd>` : '';
+      }
+      hide(plate, !text && !bait);
 
       const g = f.state === 'minigame' ? f.game : null;
-      mini.hidden = !show || !g;
+      hide(mini, !show || !g);
+      if (activeGame !== g) {
+        activeGame = g;
+        running = toastUntil = 0;
+        toast.hidden = true;
+        jolt?.cancel();
+        if (g) {
+          const sp = f.fish.species;
+          mini.style.setProperty('--fish', sp.color); mini.style.setProperty('--belly', sp.belly); mini.style.setProperty('--fin', sp.fin);
+          weight.textContent = STR.fishing.weights[f.fish.weightClass] ?? '';
+          mini.dataset.weight = f.fish.weightClass;
+          catchBar.style.height = pct(g.barSize);
+        }
+      }
       if (g) {
         const on = g.covers(g.fish);
-        catchBar.style.bottom = pct(g.bar); catchBar.style.height = pct(g.barSize);
+        // Both offsets use the track's content height, regardless of UI scale.
+        catchBar.style.transform = `translateY(${-100 * g.bar}cqh)`;
         catchBar.classList.toggle('on', on);
         target.classList.toggle('on', on);
-        target.style.bottom = pct(g.fish);
-        chest.hidden = !g.chest;
+        target.style.transform = `translateY(${-100 * g.fish}cqh)`;
+        hide(chest, !g.chest);
         if (g.chest) {
           chest.style.bottom = pct(g.chest.y);
           chest.style.setProperty('--fill', `${(g.chest.fill * 360).toFixed(1)}deg`);
@@ -115,21 +151,24 @@ export function makeFishingHud(root, qualities, portrait) {
           chest.classList.toggle('on', g.chest.fill > 0.02);
           chest.classList.toggle('fading', g.chest.life < 1.5);
         }
-        const sp = f.fish.species;
-        mini.style.setProperty('--fish', sp.color); mini.style.setProperty('--belly', sp.belly); mini.style.setProperty('--fin', sp.fin);
         if (events.includes('chestShow')) say(STR.fishing.chestShow, 'show');
         else if (events.includes('chest')) say(STR.fishing.chestGot, 'got');
         else if (events.includes('chestLost')) say(STR.fishing.chestLost, 'lost');
         if (toastUntil && performance.now() > toastUntil) { toast.hidden = true; toastUntil = 0; }
-        meterFill.style.height = pct(g.progress);
+        meterFill.style.transform = `scaleY(${g.progress})`;
         // the panel jumps when the fish runs, and goes red when it is nearly gone
-        if (events.includes('run')) { mini.classList.remove('jolt'); void mini.offsetWidth; mini.classList.add('jolt'); running = performance.now() + 700; }
+        if (events.includes('run')) {
+          running = performance.now() + 700;
+          jolt?.cancel();
+          if (!reduced.matches) jolt = mini.animate({
+            translate: ['0px', '-9px 3px', '8px -3px', '-5px 1px', '3px 0px', '0px'],
+          }, 350);
+        }
         const danger = g.progress < 0.2 && g.time > 1;
         mini.classList.toggle('danger', danger);
-        alert.textContent = danger ? STR.fishing.danger : performance.now() < running ? STR.fishing.run : '';
-        weight.textContent = STR.fishing.weights[f.fish.weightClass] ?? '';
-        mini.dataset.weight = f.fish.weightClass;
-        mini.dataset.level = g.progress < 0.25 ? 'low' : g.progress < 0.6 ? 'mid' : 'high';
+        setText(alert, danger ? STR.fishing.danger : performance.now() < running ? STR.fishing.run : '');
+        const level = g.progress < 0.25 ? 'low' : g.progress < 0.6 ? 'mid' : 'high';
+        if (mini.dataset.level !== level) mini.dataset.level = level;
       }
 
       const fish = f.state === 'caught' ? f.fish : null;

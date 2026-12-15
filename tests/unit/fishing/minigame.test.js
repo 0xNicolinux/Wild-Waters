@@ -104,3 +104,51 @@ describe('treasure chest (appears near the fish, shows, expires)', () => {
     expect(ev.filter((e) => e === 'chestShow')).toHaveLength(1);
   });
 });
+
+describe('fixed-step replays', () => {
+  function replay(intervals) {
+    const g = new Minigame({ ...C, chest: { ...C.chest, chance: 1 } }, species('truta'), 0, seeded(78));
+    const events = [];
+    // All times in milliseconds. Several taps fit inside a single slow frame.
+    const changes = [7, 24, 39, 55, 317, 479, 1040, 1090, 2222, 2317, 2789, 2890];
+    let held = false, t = 0;
+    for (let i = 0; !g.result && t < 60000; i++) {
+      const dt = intervals[i % intervals.length];
+      t += dt;
+      const edges = [];
+      while (changes.length && changes[0] <= t) {
+        held = !held;
+        edges.push({ age: (t - changes.shift()) / 1000, held });
+      }
+      events.push(...g.update(dt / 1000, held, edges));
+    }
+    return { result: g.result, time: g.time, bar: g.bar, fish: g.fish, events };
+  }
+
+  it('preserves timing, motion and events through jitter, pauses and multiple clicks', () => {
+    const reference = replay([1000 / 120]);
+    expect(reference.result).toBeTruthy();
+    for (const intervals of [[1000 / 30], [1000 / 60], [1000 / 144], [4, 0, 7, 98, 13, 22]]) {
+      expect(replay(intervals)).toEqual(reference);
+    }
+  });
+
+  it('registers a tap entirely between draws and retains the partial tick', () => {
+    const g = new Minigame(C, species('lambari'), 0, seeded(1));
+    g.update(0.006, false, [{ age: 0.004, held: true }, { age: 0.001, held: false }]);
+    expect(g.time).toBe(0);
+    g.update(0, false);
+    g.update(0.003, false);
+    expect(g.bar).toBeGreaterThan(0);
+    expect(g.time).toBe(1 / 120);
+  });
+
+  it('stops immediately at a win without repeating rewards', () => {
+    const g = new Minigame(C, species('lambari'), 0, seeded(1));
+    g.progress = 0.999999;
+    g.update(0.1, false);
+    expect(g.result).toBe('caught');
+    expect(g.update(0.1, true)).toEqual([]);
+    expect(g.time).toBe(1 / 120);
+  });
+});

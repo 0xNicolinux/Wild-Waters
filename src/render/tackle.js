@@ -3,19 +3,25 @@
 import * as THREE from 'three';
 import { U, COMMON, SHADOW, TERRAIN_GLSL } from './common.js';
 import MODELS from '../data/fishModels.json';
-import { buildFish } from './fishMesh.js';
+import { buildFish, FISH_SWIM_GLSL, FishStroke } from './fishMesh.js';
 
 const VS = `
 uniform vec3 uColor, uBelly;
+#ifdef SWIMMING
 uniform float uWag, uPhase;
+in vec2 aFin;
+${FISH_SWIM_GLSL}
+#endif
 out vec3 vW, vN, vCol;
 out vec2 vUv;
 void main(){
   vUv=uv;
-  // a swimming fish: the wave grows toward the tail
-  vec3 p=position; float back=clamp(.35-p.x,0.,1.); p.z+=uWag*back*back*sin(uPhase+p.x*7.);
+  vec3 p=position, n=normal;
+  #ifdef SWIMMING
+    swimFish(p,n,aFin,uPhase,uWag);
+  #endif
   vec4 w=modelMatrix*vec4(p,1.);
-  vW=w.xyz; vN=normalize(mat3(modelMatrix)*normal);
+  vW=w.xyz; vN=normalize(mat3(modelMatrix)*n);
   vCol=mix(uBelly, uColor, smoothstep(-.35,.25,normal.y));   // two-tone by the local normal
   gl_Position=projectionMatrix*viewMatrix*w;
 }`;
@@ -42,8 +48,9 @@ void main(){
 
 const FS_DEPTH = `layout(location=0) out vec4 O; void main(){ O=vec4(1.); }`;
 
-export const material = (color, gloss = 0.2, belly = color, map = null, swim = { uWag: { value: 0 }, uPhase: { value: 0 } }) => new THREE.ShaderMaterial({
+export const material = (color, gloss = 0.2, belly = color, map = null, swim = null) => new THREE.ShaderMaterial({
   glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: FS, side: THREE.DoubleSide,
+  defines: swim ? { SWIMMING: 1 } : {},
   uniforms: U({ uColor: { value: new THREE.Color(color) }, uBelly: { value: new THREE.Color(belly) }, uGloss: { value: gloss }, uMap: { value: map }, uPainted: { value: map ? 1 : 0 }, ...swim }),
 });
 const depth = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: FS_DEPTH });
@@ -81,6 +88,10 @@ export function fishPieces(id) {
 /** a fish along x, one metre long until painted; with `swim` uniforms it can wag its tail */
 export function fishModel(swim = null) {
   const group = new THREE.Group(), own = new Map();
+  const shadow = swim ? new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: FS_DEPTH,
+    defines: { SWIMMING: 1 }, uniforms: swim, side: THREE.DoubleSide,
+  }) : depth;
   const pieces = (id) => {
     if (!swim) return fishPieces(id);
     if (!own.has(id)) own.set(id, dress(id, swim));
@@ -93,7 +104,7 @@ export function fishModel(swim = null) {
     paint(species, cm) {
       if (drawn !== species.id) {
         group.clear();
-        for (const [geometry, mat] of pieces(species.id)) mesh(geometry, mat, group);
+        for (const [geometry, mat] of pieces(species.id)) mesh(geometry, mat, group).userData.shadow = shadow;
         drawn = species.id;
       }
       const len = Math.max(0.36, cm / 100);
@@ -131,7 +142,12 @@ export function makeTackle(scene) {
   line.frustumCulled = false;
   scene.add(line);
 
-  const fish = fishModel();
+  // Only one of the swimming and hanging versions is visible at once.
+  const stroke = new FishStroke();
+  const flick = { uWag: { value: 0 }, uPhase: { value: 0 } };
+  const fish = fishModel(flick);
+  fish.group.visible = false;
+  let landed = null, landedAt = 0;
   scene.add(fish.group);
   // the one in the water, on its way to the bait or fighting on the line
   const swim = { uWag: { value: 0.3 }, uPhase: { value: 0 } }, live = fishModel(swim);
@@ -199,19 +215,25 @@ export function makeTackle(scene) {
      */
     swimFish(at, dt) {
       live.group.visible = !!at;
-      if (!at) return;
+      if (!at) { stroke.heading = null; stroke.bank = 0; return; }
       live.paint(at.species, at.length * 100);
       live.group.scale.setScalar(at.length);
       live.group.position.set(at.x, at.y, at.z);
-      live.group.rotation.set(0, at.heading - Math.PI / 2, -at.pitch, 'YZX');
-      swim.uPhase.value += dt * (5 + 12 * at.hurry);
-      swim.uWag.value = 0.22 + 0.2 * at.hurry;
+      stroke.update(dt, at.length, at.hurry, at.heading);
+      live.group.rotation.set(stroke.bank, at.heading - Math.PI / 2, -at.pitch, 'YZX');
+      swim.uPhase.value = stroke.phase;
+      swim.uWag.value = stroke.wag;
     },
     /** show the caught fish under the rod tip, or hide it with null */
     showFish(caught, yaw, t) {
       fish.group.visible = !!caught;
       bobber.visible = !caught;
-      if (!caught) return;
+      if (!caught) { landed = null; return; }
+      if (caught !== landed) { landed = caught; landedAt = t; }
+      const elapsed = t - landedAt;
+      const twitch = Math.max(0, Math.cos(elapsed * 5)) ** 4;
+      flick.uPhase.value = stroke.phase + elapsed * 16;
+      flick.uWag.value = .035 + (.22 + .16 * twitch) * Math.exp(-elapsed * .85);
       const len = fish.paint(caught.species, caught.cm);
       fish.group.position.copy(tip).y -= 0.25 + len * 0.5;
       fish.group.rotation.set(0, yaw + Math.sin(t * 5) * 0.25, Math.PI / 2 + Math.sin(t * 9) * 0.09, 'YXZ');

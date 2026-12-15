@@ -33,6 +33,11 @@ export class Animator {
     this.now = {};
     this.drop = 0; this.lifts = [0, 0];                  // feet on uneven ground (_plant)
     this.yaw = null; this.turn = 0; this.speed = 0; this.push = 0;
+    // Fit the grip to the two MPFB bodies in their actual rest poses.
+    const shoulder = fisher.bone.mixamorigRightArm.getWorldPosition(V()).y - base.y;
+    this.gripLift = ROD.fit.baseLift + (shoulder - ROD.fit.shoulderHeight) * ROD.fit.lift;
+    this.gripReach = THREE.MathUtils.lerp(ROD.fit.shortReach, ROD.fit.reach, clamp01((shoulder - ROD.fit.shoulderHeight) / .2));
+    this.brace = 0;
     this.cast = 9;                                        // seconds since the rod was swung forward
     this.hold = 0; this.free = 0;                          // 0..1: how much the arms are on the rod; left hand on it
     const carry = [0, Math.sin(ROD.carryElevation), Math.cos(ROD.carryElevation)];
@@ -49,7 +54,7 @@ export class Animator {
 
   /**
    * @param {number} dt
-   * @param {{speed:number, walkSpeed:number, runSpeed:number, state:string, charge:number, reeling:boolean, camp:string, air:boolean, vy:number, impact:number, swim:boolean, rod:boolean, fishing:boolean, yaw:number, row?:object}} s
+   * @param {{speed:number, walkSpeed:number, runSpeed:number, state:string, charge:number, reeling:boolean, camp:string, air:boolean, vy:number, impact:number, swim:boolean, rod:boolean, carrying?:boolean, fishing:boolean, yaw:number, lookYaw?:number, row?:object}} s
    *   rod: something is carried in the right hand; fishing: that something is the rod;
    *   row: sitting at the oars or on a vehicle {sit:0..1, phase, effort, hips, handles (render/boat.js), cfg (boat.json row)}
    */
@@ -69,8 +74,33 @@ export class Animator {
     this.turn += (THREE.MathUtils.clamp(turned / Math.max(dt, 1e-3), -6, 6) - this.turn) * ease;
     this.push += (THREE.MathUtils.clamp((s.speed - this.speed) / Math.max(dt, 1e-3), -8, 8) - this.push) * ease;
     this.speed = s.speed;
+    const plant = fishing && !s.row && !s.air && !s.swim && s.speed < this.cfg.motion.startSpeed;
+    this.brace = clamp01(this.brace + (plant ? dt : -dt) / ROD.plant.duration);
+    if (fishing) {
+      this.pose = rodPose(ROD, { ...s, t: this.t, since: this.since, cast: this.cast });
+      const { grip, left } = this.pose;
+      const dz = grip[2] * (this.gripReach - 1);
+      grip[1] += this.gripLift;
+      grip[2] += dz;
+      if (left) { left[1] += this.gripLift; left[2] += dz; }
+    }
     const want = written ? this._written(s) : this._captured(dt, s, walking);
+    if (this.brace && want.feet && !s.row) {
+      // Set the lead foot down first. Keep both soles anchored throughout the fight.
+      const c = ROD.plant, scale = this.body.leg / this.cfg.motion.refLeg;
+      want.feet.forEach((foot, i) => {
+        const side = i ? -1 : 1;
+        const u = THREE.MathUtils.smoothstep(this.brace, i ? .46 : 0, i ? 1 : .54);
+        foot[0] += (side * this.body.hipW * c.width - foot[0]) * u;
+        foot[1] += 4 * u * (1 - u) * c.lift * scale;
+        foot[2] += (side * c.stride * scale - foot[2]) * u;
+      });
+    }
     if (s.row) this._sit(want, s.row);
+    if (s.lookYaw) {
+      want.rot.Head?.multiply(_q.setFromAxisAngle(_upLook, s.lookYaw * 0.8));
+      want.rot.Spine1?.multiply(_q.setFromAxisAngle(_upLook, s.lookYaw * 0.2));
+    }
 
     const k = 1 - Math.exp(-this.cfg.blend * dt);
     for (const [n, q] of Object.entries(want.rot)) {
@@ -206,7 +236,7 @@ export class Animator {
     this.hold += ((fishing ? 1 : 0) - this.hold) * k;
     const sp = this.spring;
     if (this.hold < 0.01 && !fishing) return;
-    const p = fishing ? (this.pose = rodPose(ROD, { ...s, t: this.t, since: this.since, cast: this.cast })) : this.pose;
+    const p = this.pose;
     if (!p) return;
     const follow = (x, v, to, stiff) => {
       for (let step = dt; step > 0; step -= 1 / 120) {
@@ -218,7 +248,14 @@ export class Animator {
     follow(sp.grip, sp.vg, p.grip, p.stiff);
     follow(sp.dir, sp.vd, p.dir, p.stiff);
     this.free += ((p.left ? 1 : 0) - this.free) * k;
-    if (p.left) follow(sp.left, sp.vl, p.left, p.stiff * 2.5);
+    if (p.left) {
+      // Follow the moving handle itself during the throw. Only the crank
+      // moves independently of the shaft.
+      if (p.along < 0) {
+        sp.left.copy(sp.dir).normalize().multiplyScalar(p.along).add(sp.grip);
+        sp.vl.set(0, 0, 0);
+      } else follow(sp.left, sp.vl, p.left, p.stiff * 2.5);
+    }
 
     const root = this.fisher.root;
     root.updateMatrixWorld(true);
@@ -247,8 +284,8 @@ export class Animator {
   }
 
   /** the chest, legs and hips of the fishing pose */
-  _stance(out, s) {
-    const p = rodPose(ROD, { ...s, t: this.t, since: this.since, cast: this.cast });
+  _stance(out) {
+    const p = this.pose;
     const set = (n, x, y = 0, z = 0) => { out.rot[n] = new THREE.Quaternion().setFromEuler(_e.set(x, y, z)); };
     // the hips lead the turn (the thighs turn back, so the feet stay planted); the spine does the rest
     const hip = p.twist * (ROD.hipTurn ?? 0), rest = 1 - (ROD.hipTurn ?? 0) * 0.5;
@@ -264,7 +301,14 @@ export class Animator {
       const thigh = -p.stance * ahead - c / 2, knee = c + (ahead > 0 ? p.stance * 0.5 : 0);
       set(`${side}UpLeg`, thigh, -hip, ahead * 0.04); set(`${side}Leg`, knee); set(`${side}Foot`, -thigh - knee);
     }
-    out.hips = [0, -c * c * 0.11 - p.stance * p.stance * 0.16];
+    const transfer = THREE.MathUtils.clamp(p.lean * 3.5, -1, 1);
+    const breath = Math.sin(this.t * 1.7);
+    const weight = ROD.plant.transfer * transfer * this.brace;
+    out.hips = [weight, -c * c * .16 - p.stance * p.stance * .18 - .016 * this.brace];
+    // Shoulders rise with the backswing and follow through as the arm extends.
+    set('RightShoulder', 0, p.twist * .22, -.13 * Math.max(0, -p.twist) - .012 * breath);
+    set('LeftShoulder', 0, -.12, .02 + .012 * breath);
+    out.rot.Spine2.multiply(_q.setFromEuler(_e.set(.015 * breath, 0, weight * 1.4)));
   }
 
   /** a pose from poses.js as quaternions */
@@ -279,8 +323,8 @@ export class Animator {
 
   _captured(dt, s, walking) {
     const c = this.cfg.motion, b = this.body;
-    const run = clamp01((s.speed - s.walkSpeed) / (s.runSpeed - s.walkSpeed));
     this.gs += ((walking ? s.speed : 0) - this.gs) * (1 - Math.exp(-c.speedFollow * dt));
+    const run = clamp01((this.gs - s.walkSpeed) / (s.runSpeed - s.walkSpeed));
     let p;
     if (s.swim) {
       const go = clamp01(s.speed / this.cfg.swimSpeed);
@@ -289,7 +333,7 @@ export class Animator {
       this.airTime = 0; this.landLeft = 0;
     } else if (s.camp === 'building') p = kneelPose(c, this.t, b);
     else {
-      this.phase += dt * cadence(c, this.gs, run, b.leg);
+      if (this.gs > 0.01) this.phase += dt * cadence(c, this.gs, run, b.leg);
       const g = gaitPose(c, { phase: this.phase, speed: this.gs, run, lean: THREE.MathUtils.clamp(this.push * 0.014, -0.1, 0.15) }, b);
       p = mixPose(idlePose(c, this.t, b), g, clamp01(this.gs / c.startSpeed));
     }
@@ -315,17 +359,22 @@ export class Animator {
     for (const n of BODY) out.rot[n] = new THREE.Quaternion().setFromEuler(_e.set(...p.rot[n]));
     if (s.air) this._fall(out, clamp01((-s.vy - this.cfg.fallSpeed) / 3));
     const move = clamp01(this.gs / s.walkSpeed);
-    if (s.fishing && s.state !== 'idle') this._stance(out, s);
+    if (s.fishing && s.state !== 'idle') this._stance(out);
     else if (move > 0 && !s.air) {
       const roll = -this.turn * 0.022 * move, pitch = this.push * 0.014;
       out.rot.Spine?.multiply(_q.setFromEuler(_e.set(pitch, 0, roll)));
-      out.rot.Head?.multiply(_q.setFromEuler(_e.set(-pitch * 0.5, THREE.MathUtils.clamp(this.turn * 0.05, -0.3, 0.3), -roll)));
+      const look = THREE.MathUtils.clamp(this.turn * .065, -.36, .36);
+      out.rot.Neck.multiply(_q.setFromEuler(_e.set(-pitch * .2, look * .35, -roll * .35)));
+      out.rot.Head.multiply(_q.setFromEuler(_e.set(-pitch * .3, look * .65, -roll * .65)));
     }
-    delete out.rot.LeftHand; delete out.rot.RightHand;            // hands keep the grip set by the game
+    // Equipment and oar IK own the wrists only while in use.
+    if (s.row || s.rod || s.carrying || s.fishing) delete out.rot.RightHand;
+    if (s.row || (s.fishing && s.state !== 'idle')) delete out.rot.LeftHand;
     if (s.rod && s.camp !== 'building') {
       // the rod arm stays where it can hold the rod, swaying only a little with the step
       const carry = pose(this.cfg, { ...s, state: 'idle', camp: 'free', t: this.t, since: 0 }).joints;
       for (const n of CARRY_ARM) {
+        if (s.fishing && s.state !== 'idle' && n === 'RightShoulder') continue;
         const [x, y, z] = carry[n] ?? [0, 0, 0];
         const sway = n === 'RightArm' ? -Math.sin(this.phase * Math.PI * 2) * this.cfg.rodSway * move : 0;
         out.rot[n] = new THREE.Quaternion().setFromEuler(_e.set(x + sway, y, z));
@@ -334,3 +383,5 @@ export class Animator {
     return out;
   }
 }
+
+const _upLook = new THREE.Vector3(0, 1, 0);

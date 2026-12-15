@@ -3,18 +3,19 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { U, COMMON, SHADOW, TERRAIN_GLSL } from './common.js';
+import { FISH_SWIM_GLSL, FishStroke } from './fishMesh.js';
 
 const VS = `
-uniform float uT;
-in float aPhase, aBeat;
+${FISH_SWIM_GLSL}
+in float aPhase, aWag;
+in vec2 aFin;
 out vec3 vW, vN, vCol;
 void main(){
   // nose at +x: the body waves from head to tail
-  vec3 p=position;
-  float tail=smoothstep(.35,-.65,p.x);
-  p.z+=sin(uT*aBeat+aPhase+p.x*5.)*.11*tail;
+  vec3 p=position, n=normal;
+  swimFish(p,n,aFin,aPhase,aWag);
   vec4 w=modelMatrix*instanceMatrix*vec4(p,1.);
-  vW=w.xyz; vN=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
+  vW=w.xyz; vN=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*n);
   vCol=mix(vec3(.75,.77,.72), instanceColor*.38, smoothstep(-.3,.15,normal.y));     // dark back: reads against the bed
   gl_Position=projectionMatrix*viewMatrix*w;
 }`;
@@ -36,11 +37,26 @@ void main(){
 
 /** one metre long along x */
 function body() {
-  return mergeGeometries([
+  const pieces = [
     new THREE.SphereGeometry(0.5, 12, 8).scale(1, 0.3, 0.26),
     new THREE.ConeGeometry(0.16, 0.26, 4).rotateZ(-Math.PI / 2).scale(1, 1, 0.14).translate(-0.56, 0, 0),
     new THREE.ConeGeometry(0.09, 0.14, 4).scale(1.5, 1, 0.14).translate(-0.05, 0.17, 0),
-  ]);
+  ];
+  for (const side of [-1, 1]) {
+    pieces.push(new THREE.ConeGeometry(.052, .16, 3).scale(1, 1, .18)
+      .rotateZ(-Math.PI / 2).rotateY(side * .58).translate(.09, -.038, side * .15));
+  }
+  for (const [i, g] of pieces.entries()) {
+    const pos = g.attributes.position;
+    const fin = new THREE.BufferAttribute(new Float32Array(pos.count * 2), 2);
+    for (let j = 0; j < pos.count; j++) {
+      if (i === 1) fin.setX(j, pos.getX(j) < -.6 ? 1 : 0);
+      if (i === 2) fin.setX(j, pos.getY(j) > .2 ? 1 : 0);
+      if (i >= 3) fin.setXY(j, pos.getX(j) < .1 ? 1 : 0, Math.sign(pos.getZ(j)));
+    }
+    g.setAttribute('aFin', fin);
+  }
+  return mergeGeometries(pieces).scale(.85, .85, .85);
 }
 
 /**
@@ -50,41 +66,61 @@ function body() {
 export function makeSchools(scene, max) {
   const geo = body();
   const phase = new THREE.InstancedBufferAttribute(new Float32Array(max), 1);
-  const beat = new THREE.InstancedBufferAttribute(new Float32Array(max), 1);
-  geo.setAttribute('aPhase', phase); geo.setAttribute('aBeat', beat);
+  const wag = new THREE.InstancedBufferAttribute(new Float32Array(max), 1);
+  geo.setAttribute('aPhase', phase); geo.setAttribute('aWag', wag);
   const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: FS, uniforms: U() });
   const mesh = new THREE.InstancedMesh(geo, mat, max);
   mesh.frustumCulled = false;
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color(), e = new THREE.Euler();
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color(), e = new THREE.Euler();
   mesh.setColorAt(0, c);                                  // makes the colour buffer before the first compile
   mesh.count = 0;
   scene.add(mesh);
+  // Each fish has a stable random phase even when a neighbour leaves and
+  // the instance indices shift. Reclaim its stroke when it leaves the view.
+  const strokes = new Map();
+  let lastTime = null, frame = 0;
+  function strokeFor(key, dt, length, hurry, heading) {
+    let stroke = strokes.get(key);
+    if (!stroke) {
+      stroke = new FishStroke(key ?? 0);
+      strokes.set(key, stroke);
+    }
+    stroke.frame = frame;
+    stroke.update(dt, length, hurry, heading);
+    return stroke;
+  }
   return {
     /**
      * @param {import('../game/schools.js').Schools} schools
      * @param {{x,y,z,heading,pitch,length,species}|null} [one] the fish on the line (game/hooked.js), y in the world
      */
     update(schools, one = null) {
+      const dt = Math.max(0, schools.t - (lastTime ?? schools.t));
+      lastTime = schools.t;
+      frame++;
       let i = 0;
       schools.each((x, y, z, heading, length, species, ph, hurry) => {
         if (i >= max) return;
-        q.setFromAxisAngle(up, heading - Math.PI / 2);       // the model's nose is +x, heading 0 is +z
+        const stroke = strokeFor(ph, dt, length, hurry, heading);
+        q.setFromEuler(e.set(stroke.bank, heading - Math.PI / 2, 0, 'YZX'));
         mesh.setMatrixAt(i, m.compose(p.set(x, y, z), q, s.setScalar(length)));
         mesh.setColorAt(i, c.set(species.color));
-        phase.array[i] = ph;
-        beat.array[i] = Math.max(2, 6 + 10 * hurry) + 1.5 / Math.max(length, 0.2);   // hurry < 0: hanging still
+        phase.array[i] = stroke.phase;
+        wag.array[i] = stroke.wag;
         i++;
       });
       if (one && i < max) {
-        q.setFromEuler(e.set(0, one.heading - Math.PI / 2, -one.pitch, 'YZX'));
+        const stroke = strokeFor(null, dt, one.length, one.hurry, one.heading);
+        q.setFromEuler(e.set(stroke.bank, one.heading - Math.PI / 2, -one.pitch, 'YZX'));
         mesh.setMatrixAt(i, m.compose(p.set(one.x, one.y, one.z), q, s.setScalar(one.length)));
         mesh.setColorAt(i, c.set(one.species.color).multiplyScalar(2.6));   // the one that matters stands out
-        phase.array[i] = 0;
-        beat.array[i] = 7 + 12 * one.hurry;
+        phase.array[i] = stroke.phase;
+        wag.array[i] = stroke.wag;
         i++;
       }
+      for (const key of strokes.keys()) if (strokes.get(key).frame !== frame) strokes.delete(key);
       mesh.count = i;
-      mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = phase.needsUpdate = beat.needsUpdate = true;
+      mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = phase.needsUpdate = wag.needsUpdate = true;
     },
   };
 }
