@@ -72,7 +72,7 @@ export function idlePose(c, t, b) {
   return {
     rot: r,
     hips: [i.sway * shift, -i.knees * b.leg],
-    feet: [[w, 0, 0.035, 0], [-w, 0, -0.02, 0]],
+    feet: [[w, 0, 0.035, 0, 0], [-w, 0, -0.02, 0, 0]],  // [x, y, z, sole pitch, 1 when held to the ground]
   };
 }
 
@@ -102,10 +102,11 @@ export function gaitPose(c, s, b) {
   const energy = smooth(clamp(s.speed / 1.35, 0, 1));
   const feet = [0, 0.5].map((off, i) => {
     const u = frac(ph + off), side = i === 0 ? 1 : -1;
-    let z, pitch, lift = 0, arc = 0;
+    let z, pitch, lift = 0, arc = 0, held = 0;
     if (u < p.duty) {
       const k = u / p.duty;
       z = reach * (0.5 - k);
+      held = 1;
       // Settle on the heel, load the sole, then roll off the ball of the foot.
       pitch = p.heel * (1 - smooth(clamp(k / 0.22, 0, 1))) - p.toeOff * smooth(clamp((k - 0.55) / 0.45, 0, 1));
     } else {
@@ -128,7 +129,7 @@ export function gaitPose(c, s, b) {
     // Ankle height must account for the heel or toe below it as the boot rolls.
     const y = lift * energy + b.foot * (pitch < 0 ? -0.94 : 0.40) * Math.sin(pitch);
     const width = p.width + 0.12 * arc * energy;
-    return [side * b.hipW * width, y, z + p.ahead * scale * energy, pitch];
+    return [side * b.hipW * width, y, z + p.ahead * scale * energy, pitch, held];
   });
   // Shift weight over the supporting leg. Walking rises over a planted foot,
   // running compresses there and rises in flight.

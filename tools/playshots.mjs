@@ -8,7 +8,7 @@ const page = await browser.newPage({ viewport: { width: +w, height: +h } });
 const logs = [];
 page.on('console', (m) => { if (m.type() === 'error') logs.push(`[error] ${m.text()}`.slice(0, 400)); });
 page.on('pageerror', (e) => logs.push('[pageerror] ' + e.message));
-await page.goto(`http://localhost:5173/?${query}`);
+await page.goto(`${process.env.WW_ORIGIN ?? 'http://127.0.0.1:5187'}/?${query}`);
 await page.waitForFunction(() => window.__ww?.ready, null, { timeout: 90000 }).catch(() => logs.push('[timeout] not ready'));
 const frames = async (n) => {
   const f0 = await page.evaluate(() => window.__ww?.frames ?? 0);

@@ -10,7 +10,7 @@ import { fist } from './grip.js';
 import ROD from '../data/rodPose.json';
 
 const CARRY_ARM = ['RightShoulder', 'RightArm', 'RightForeArm'];
-const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _z = new THREE.Vector3(0, 0, 1);
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _e = new THREE.Euler(), _z = new THREE.Vector3(0, 0, 1);
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const V = () => new THREE.Vector3();
 const SIDES = [['Right', -1], ['Left', 1]];
@@ -29,9 +29,14 @@ export class Animator {
     // the motion is fitted to this body's legs
     const base = fisher.root.getWorldPosition(V());
     this.body = measure((n) => fisher.bone['mixamorig' + n].getWorldPosition(V()).sub(base));
+    // the sole's two pivots, from the ankle at rest (body space): the ball of the foot, and the heel under the ankle
+    const ankleAt = fisher.bone.mixamorigLeftFoot.getWorldPosition(V()), ballAt = fisher.bone.mixamorigLeftToeBase.getWorldPosition(V());
+    this.sole = { ball: [ballAt.z - ankleAt.z, ballAt.y - ankleAt.y], heel: [-0.45 * (ballAt.z - ankleAt.z), -this.ankle] };
     this.gs = 0; this.swimPhase = 0; this.ikW = 0; this.lastFeet = null;
     this.now = {};
     this.drop = 0; this.lifts = [0, 0];                  // feet on uneven ground (_plant)
+    this.locks = [null, null]; this.slips = [V(), V()];   // a foot held where it landed (world), and its offset from the motion
+    this.twists = [0, 0];                                 // how far a held foot faces away from the body (rad)
     this.yaw = null; this.turn = 0; this.speed = 0; this.push = 0;
     // Fit the grip to the two MPFB bodies in their actual rest poses.
     const shoulder = fisher.bone.mixamorigRightArm.getWorldPosition(V()).y - base.y;
@@ -56,7 +61,8 @@ export class Animator {
    * @param {number} dt
    * @param {{speed:number, walkSpeed:number, runSpeed:number, state:string, charge:number, reeling:boolean, camp:string, air:boolean, vy:number, impact:number, swim:boolean, rod:boolean, carrying?:boolean, fishing:boolean, yaw:number, lookYaw?:number, row?:object}} s
    *   rod: something is carried in the right hand; fishing: that something is the rod;
-   *   row: sitting at the oars or on a vehicle {sit:0..1, phase, effort, hips, handles (render/boat.js), cfg (boat.json row)}
+   *   row: sitting at the oars or on a vehicle {sit:0..1, phase, effort, hips, handles (render/boat.js), cfg (boat.json row)};
+   *   treadmill: the body moves on the spot, so planted feet are not held in the world
    */
   update(dt, s) {
     this.gripping = s.fishing;
@@ -132,11 +138,19 @@ export class Animator {
     root.updateMatrixWorld(true);
     const base = root.getWorldPosition(V()).y, spin = root.getWorldQuaternion(new THREE.Quaternion()), up = V().set(0, 1, 0);
     const targets = this.lastFeet.map((f) => root.localToWorld(V().set(f[0], b.ankle + f[1], f[2])));
+    this._hold(dt, targets, on && !s.treadmill, s.yaw ?? 0);   // on the spot (?gait=) there is no ground to hold
     const ground = s.ground && on ? (x, z) => s.ground(x, z) : () => base;
     const want = plant(base, targets.map((t) => ground(t.x, t.z)), c.limit);
-    const k = 1 - Math.exp(-c.blend * dt);
-    this.drop += (want.drop - this.drop) * k;
-    want.lifts.forEach((l, i) => { this.lifts[i] += (l - this.lifts[i]) * k; });
+    // The hips drop only for a foot that bears weight: a swinging foot just bends its knee. Standing, both do.
+    const still = 1 - clamp01(this.gs / this.cfg.motion.startSpeed);
+    const drop = Math.min(0, ...want.lifts.map((l, i) => l * Math.max(this.lastFeet[i][4] ?? 0, still)));
+    // quick to go down for a lower foot, slow to come back up: on a slope the hips keep low instead of bobbing
+    const k = 1 - Math.exp(-(drop < this.drop ? c.blend : c.rise) * dt);
+    this.drop += (drop - this.drop) * k;
+    // Each foot follows the ground under its target without lag (a lag drives the swinging foot into an
+    // uphill slope); only a jump in height, a step or an edge, is spread out at liftRate m/s.
+    const most = c.liftRate * dt;
+    want.lifts.forEach((l, i) => { this.lifts[i] += THREE.MathUtils.clamp(l - this.lifts[i], -most, most); });
     bone.mixamorigHips.position.y += this.drop * this.ikW;
     root.updateMatrixWorld(true);
     SIDES.forEach(([, side], i) => {
@@ -150,11 +164,53 @@ export class Animator {
         const e = 0.15, gx = (ground(at.x + e, at.z) - ground(at.x - e, at.z)) / (2 * e), gz = (ground(at.x, at.z + e) - ground(at.x, at.z - e)) / (2 * e);
         n = V().set(-gx, 1, -gz).normalize().lerp(up, 1 - c.tilt).normalize();
       }
-      const sole = new THREE.Quaternion().setFromUnitVectors(up, n).multiply(spin).multiply(_q.setFromAxisAngle(V().set(1, 0, 0), -f[3]));
+      const facing = _q2.setFromAxisAngle(up, this.twists[side > 0 ? 0 : 1]).premultiply(spin);
+      const sole = new THREE.Quaternion().setFromUnitVectors(up, n).multiply(facing).multiply(_q.setFromAxisAngle(V().set(1, 0, 0), -f[3]));
       foot.quaternion.copy(shin.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(sole));
       if (toe) toe.quaternion.setFromAxisAngle(V().set(1, 0, 0), Math.min(0, f[3]) * 0.9);
       [thigh, shin, foot, toe].forEach((x, j) => x && x.quaternion.slerpQuaternions(before[j], x.quaternion.clone(), this.ikW));
       thigh.updateWorldMatrix(false, true);
+    });
+  }
+
+  /**
+   * A foot the motion holds to the ground stays where it landed in the world, facing the way it landed, so it does
+   * not swing round with the body in a turn; past lockReach (m) or lockTwist (rad) it drags along. The sole rolls
+   * over the heel, then over the ball of the foot, so the ankle moves over that pivot instead of the boot sliding.
+   * Once lifted, the foot eases back onto the motion's path at lockRelease (1/s).
+   */
+  _hold(dt, targets, on, yaw) {
+    const c = this.cfg.footIK;
+    // how far the ankle moves (along, up) from where it stands with the sole flat, when the sole rolls by pitch
+    // on its heel (pitch > 0, toes up) or on the ball of the foot (pitch < 0, heel up)
+    const roll = (pitch) => {
+      const [z, y] = pitch < 0 ? this.sole.ball : this.sole.heel, cos = 1 - Math.cos(pitch), sin = Math.sin(pitch);
+      return [z * cos + y * sin, y * cos - z * sin];
+    };
+    targets.forEach((t, i) => {
+      const f = this.lastFeet[i], slip = this.slips[i], held = on && (f[4] ?? 0) > 0.5;
+      if (held) {
+        const lock = (this.locks[i] ??= { at: t.clone().add(slip), yaw: yaw + this.twists[i], pitch: f[3] });
+        this.twists[i] = THREE.MathUtils.clamp(Math.atan2(Math.sin(lock.yaw - yaw), Math.cos(lock.yaw - yaw)), -c.lockTwist, c.lockTwist);
+        // turned past lockTwist, the foot pivots on its ball, as a person turns on the spot
+        const ball = this.sole.ball[0], was = lock.yaw;
+        lock.yaw = yaw + this.twists[i];
+        lock.at.x += (Math.sin(was) - Math.sin(lock.yaw)) * ball;
+        lock.at.z += (Math.cos(was) - Math.cos(lock.yaw)) * ball;
+        const toe = roll(f[3])[0] - roll(lock.pitch)[0];
+        t.y += roll(f[3])[1] - f[1];                     // a held foot is not lifted: f[1] is only the motion's roll
+        slip.set(lock.at.x + Math.sin(lock.yaw) * toe - t.x, 0, lock.at.z + Math.cos(lock.yaw) * toe - t.z);
+        if (slip.length() > c.lockReach) {
+          slip.setLength(c.lockReach);
+          lock.at.set(t.x + slip.x - Math.sin(lock.yaw) * toe, 0, t.z + slip.z - Math.cos(lock.yaw) * toe);
+        }
+      } else {
+        this.locks[i] = null;
+        const k = on ? Math.exp(-c.lockRelease * dt) : 0;
+        slip.multiplyScalar(k);
+        this.twists[i] *= k;
+      }
+      t.x += slip.x; t.z += slip.z;
     });
   }
 

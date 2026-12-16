@@ -13,7 +13,7 @@ import fishing from '../src/data/fishing.json';
 
 const $ = s => document.querySelector(s);
 const canvas = $('canvas'), model = $('#model'), action = $('#action'), info = $('#info');
-const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
+const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(33, 1, .01, 50);
 const orbit = new OrbitControls(camera, canvas);
@@ -70,6 +70,13 @@ async function create(id) {
     let elapsed = 0;
     return { root: body.root, human: true, update(dt) {
       const speed = { walk: player.walkSpeed, run: player.runSpeed, swim: player.swimSpeed }[action.value] ?? 0;
+      // The body really travels along +z (planted feet are held in the world); camera and grid travel with it,
+      // the grid in whole cells, so it reads as fixed ground passing under the boots.
+      const d = speed * dt;
+      body.root.position.z += d;
+      camera.position.z += d;
+      orbit.target.z += d;
+      grid.position.z = Math.round(body.root.position.z / .2) * .2;
       const rod = action.value === 'cast';
       elapsed = rod ? (elapsed + dt) % 8 : 0;
       const state = elapsed < .6 ? 'idle' : elapsed < 1.7 ? 'charging' : elapsed < 2.3 ? 'flying'
@@ -97,6 +104,13 @@ async function create(id) {
 
 function view(mode) {
   const human = current?.human, close = mode === 'focus';
+  const z = human ? current.root.position.z : 0;
+  _view(mode, human, close);
+  orbit.target.z += z;
+  camera.position.z += z;
+  orbit.update();
+}
+function _view(mode, human, close) {
   if (human && action.value === 'cast' && mode === 'default') {
     const d = Math.max(6, 7.4 / camera.aspect);
     orbit.target.set(0, 1.48, .22);
@@ -106,7 +120,7 @@ function view(mode) {
   }
   const dist = (human ? close ? 1.18 : 3.6 : close ? .86 : 1.45) * Math.max(1, (human ? .55 : 1.46) / camera.aspect);
   orbit.target.set(0, human ? close ? 1.39 : .85 : 0, 0);
-  const a = mode === 'side' ? Math.PI / 2 : mode === 'front' ? 0 : .38;
+  const a = mode === 'side' ? Math.PI / 2 : mode === 'front' ? 0 : mode === 'three' ? Math.PI / 4 : .38;
   camera.position.copy(orbit.target).add(new T.Vector3(Math.sin(a)*dist, (close ? .025 : .095)*dist, Math.cos(a)*dist));
   orbit.update();
 }
@@ -162,6 +176,14 @@ $('#rate').oninput = e => { $('output').value = e.target.value + '×'; };
 for (const name of ['front', 'side', 'focus']) $('#' + name).onclick = () => view(name);
 model.onchange = () => select(model.value, action.value);
 action.onchange = () => { updateGrid(); if (current?.human) view('default'); };
+// Hooks for tools/motion-ref/capture.mjs: deterministic steps and frame grabs.
+window.__studio = {
+  ready: () => !!current && info.textContent.startsWith('Arraste'),
+  pause: () => play(false),
+  step(n = 1, dt = 1/60) { for (let i = 0; i < n; i++) current?.update(dt); },
+  view,
+  snap(type = 'image/jpeg') { renderer.render(scene, camera); return canvas.toDataURL(type, .88); },
+};
 const [initial, move] = location.hash.slice(1).split('/');
 model.value = initial || 'keeper';
 select(model.value || (model.value = 'keeper'), move);

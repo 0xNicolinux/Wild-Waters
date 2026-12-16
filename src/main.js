@@ -176,7 +176,7 @@ async function boot() {
       let last = performance.now();
       const step = (now) => {
         const dt = Math.min(0.05, (now - last) / 1000); last = now;
-        anim.update(dt, { speed, walkSpeed: PLAYER.walkSpeed, runSpeed: PLAYER.runSpeed, state: 'idle', camp: qs.get('camp') ?? 'free', yaw: fisher.root.rotation.y, swim: !!swim, ground: () => g });
+        anim.update(dt, { speed, walkSpeed: PLAYER.walkSpeed, runSpeed: PLAYER.runSpeed, state: 'idle', camp: qs.get('camp') ?? 'free', yaw: fisher.root.rotation.y, swim: !!swim, ground: () => g, treadmill: true });
         requestAnimationFrame(step);
       };
       requestAnimationFrame(step);
