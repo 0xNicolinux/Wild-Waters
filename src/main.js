@@ -1,3 +1,5 @@
+import { styledPlayer, parkedVehicle, modelLights } from './character/styled.js';
+import { depth as styledDepth } from './render/camp.js';
 // Wild Waters entry.
 //  play (default): walk the fisher around the lake — WASD, Shift to run, mouse to look (click to capture).
 //    hold the left button to cast, click on the bite, hold/release to keep the bar on the fish
@@ -113,6 +115,8 @@ async function boot() {
   const canvas = document.createElement('canvas');
   document.body.appendChild(canvas);
   const P = await makePipeline(canvas, WORLD);
+  const lightModels = modelLights(P.scene, G);
+  let styled = null;
   let auto = null;
   const forced = QUALITY.levels[qs.get('quality')];
   if (forced) P.setQuality(forced);
@@ -218,6 +222,10 @@ async function boot() {
   if (!qs.has('cam') && !qs.has('char')) {
     fisher = await loadFisherman(BODY);
     P.scene.add(fisher.root);
+    if (BODY === 'm' && !qs.has('legacy')) {
+      styled = styledPlayer(P.scene, styledDepth);
+      window.__styled = styled;
+    }
     const at = (qs.get('at')?.split(',').map(Number)) ?? [PLAYER.start.x, PLAYER.start.z];
     player = new Player(walkable(P.terrain, LANDMARKS.pier), PLAYER, at[0], at[1]);
     follow = new FollowCamera(camera, P.terrain, PLAYER.camera);
@@ -225,7 +233,7 @@ async function boot() {
     wallet = new Wallet(localStorage);
     discovery = new Discovery(localStorage, MAP);
     progress = new Progress(localStorage, SHOP, BAITS, ITEMS);
-    fishing = makeFishingLoop(P, fisher, tod, weather, progress, (x, z, r) => schools?.at(x, z, r) ?? null);
+    fishing = makeFishingLoop(P, fisher, tod, weather, progress, (x, z, r) => schools?.at(x, z, r) ?? null, styled);
     hud = makeHud(ui, P.terrain, { ...MENU.minimap, village: SHOP.stall });
     const look = (qs.get('look') ?? '').split(',').filter(Boolean).map((v) => Number(v) * Math.PI / 180);
     if (look.length) { follow.yaw = look[0]; if (look.length > 1) follow.pitch = look[1]; }
@@ -261,7 +269,7 @@ async function boot() {
     garage = VEHICLES.list.map((def) => {
       const v = new Vehicle(def, VEHICLES);
       v.settle(rideWorld.heightAt);
-      const view = makeVehicleView(P.scene, v, rideWorld.heightAt);
+      const view = styled ? parkedVehicle(P.scene, v) : makeVehicleView(P.scene, v, rideWorld.heightAt);
       view.update();
       return { v, view };
     });
@@ -559,9 +567,10 @@ async function boot() {
     v.update(dt, { forward: wish.z, turn: wish.x }, rideWorld);
     view.root.visible = true;
     view.update();
-    const seat = view.rider();
+    const seat = styled ? null : view.rider();
     player.pos.set(v.x, v.y, v.z);
     player.speed = 0; player.impact = 0; player.yaw = v.yaw;
+    if (styled) { view.root.visible = false; return; }
     fisher.root.position.copy(seat.at);
     fisher.root.quaternion.copy(view.root.quaternion);
   }
@@ -596,7 +605,7 @@ async function boot() {
     schoolsView.update(schools, null);
     for (const s of fauna.update(dt, { focus: player.pos, night: tod.isNight, threats: [] })) P.water.splash(s.x, s.z, s.depth, s.radius);
     listen(dt, null);
-    faunaView.update(fauna, fishing.waterAt);
+    faunaView.update(fauna, fishing.waterAt, camera.position);
     if (keeper) {
       keeper.animator.update(dt, { speed: 0, walkSpeed: PLAYER.walkSpeed, runSpeed: PLAYER.runSpeed, state: 'idle', camp: 'free', yaw: keeper.root.rotation.y });
       keeper.body.update(dt);
@@ -674,7 +683,7 @@ async function boot() {
         if (s.radius >= AUDIO.splash.minRadius && G.uT.value - heard.splash > AUDIO.splash.gap) { heard.splash = G.uT.value; playAt(s.radius > 0.25 ? 'wade' : 'plop', s, follow.yaw); }
       }
       listen(dt, one);
-      faunaView.update(fauna, fishing.waterAt);
+      faunaView.update(fauna, fishing.waterAt, camera.position);
       if (keeper) {
         keeper.root.visible = Math.hypot(player.pos.x - SHOP.stall.x, player.pos.z - SHOP.stall.z) < 90;
         if (keeper.root.visible) {
@@ -693,27 +702,38 @@ async function boot() {
       if (opening) {
         holdPose(fisher, false, false);
         intro.update(dt, camera);
+        if (styled) {
+          fisher.root.visible = false;
+          styled.opening(dt, intro, fisher.root);
+        }
       }
       if (pose === 'test') testPose(fisher, G.uT.value);
       if (player && !opening) {
         const atOars = rower.aboard && rower.stand < 0.5;
         const holding = player.swim || atOars || ride ? 'hands' : progress.inv.holding;      // things are put away to swim, row and drive
-        const seated = ride?.view.rider();
-        holdPose(fisher, holding !== 'hands' && !camp.busy, holding === 'rod' && fishing.state.busy && fishing.state.state !== 'caught');
-        const f = fishing.state;
-        animator.update(dt, { speed: player.speed, walkSpeed: PLAYER.walkSpeed, runSpeed: PLAYER.runSpeed, state: f.state, charge: f.charge, reeling: f.reeling,
-          camp: handsNow.searching !== null ? 'building' : camp.mode, air: player.air, vy: player.vy, impact: player.impact, swim: player.swim, carrying: holding !== 'hands', rod: holding === 'rod' || holding === 'fish', fishing: holding === 'rod', yaw: player.yaw, ground: (x, z) => player.terrain.heightAt(x, z),
-          row: ride ? { sit: 1, phase: ride.view.phase, effort: { right: 0, left: 0 }, hips: seated.hips, handles: seated.handles, feet: seated.feet, steer: ride.v.steer, cfg: ride.v.def.rider }
-            : rower.aboard && rower.stand < 1 ? { sit: 1 - rower.stand, phase: boat.phase, effort: boat.effort, hips: BOAT.hull.seatY - BOAT.hull.floor + BOAT.row.hipsAboveSeat, handles: boatView.handles(), cfg: BOAT.row } : null });
+        if (styled) {
+          fisher.root.visible = false;
+          styled.update(dt, { player, holding, state: fishing.state, ride, rowing: atOars,
+            boat: rower.aboard ? boat : null, boatView, camp, seatY: BOAT.hull.seatY - BOAT.hull.floor,
+            search: handsNow.searching !== null, water: fishing.waterAt(player.pos.x, player.pos.z), rodColor: progress.rod.color });
+        } else {
+          const seated = ride?.view.rider();
+          holdPose(fisher, holding !== 'hands' && !camp.busy, holding === 'rod' && fishing.state.busy && fishing.state.state !== 'caught');
+          const f = fishing.state;
+          animator.update(dt, { speed: player.speed, walkSpeed: PLAYER.walkSpeed, runSpeed: PLAYER.runSpeed, state: f.state, charge: f.charge, reeling: f.reeling,
+            camp: handsNow.searching !== null ? 'building' : camp.mode, air: player.air, vy: player.vy, impact: player.impact, swim: player.swim, carrying: holding !== 'hands', rod: holding === 'rod' || holding === 'fish', fishing: holding === 'rod', yaw: player.yaw, ground: (x, z) => player.terrain.heightAt(x, z),
+            row: ride ? { sit: 1, phase: ride.view.phase, effort: { right: 0, left: 0 }, hips: seated.hips, handles: seated.handles, feet: seated.feet, steer: ride.v.steer, cfg: ride.v.def.rider }
+              : rower.aboard && rower.stand < 1 ? { sit: 1 - rower.stand, phase: boat.phase, effort: boat.effort, hips: BOAT.hull.seatY - BOAT.hull.floor + BOAT.row.hipsAboveSeat, handles: boatView.handles(), cfg: BOAT.row } : null });
+        }
       }
       const wading = player && !opening && !ride && !rower.aboard && player.pos.y < 0.2;
-      fisher.update(dt, wading ? fishing.waterAt(player.pos.x, player.pos.z) - player.pos.y : 0);
+      if (!styled || opening) fisher.update(dt, wading ? fishing.waterAt(player.pos.x, player.pos.z) - player.pos.y : 0);
     }
     if (player && !opening) {
       // one mouse button: the camp takes it while choosing a spot or sitting by the fire; then the rod or the bare hands
       const button = input.takeButton(now), camping = camp.placing || camp.busy;
       const none = { pressed: false, held: false, released: false };
-      camp.update(dt, { player, fisher, camYaw: follow.yaw, button, moving: player.moving });
+      camp.update(dt, { player, fisher: styled?.actor ?? fisher, camYaw: follow.yaw, button, moving: player.moving });
       const inv = progress.inv;
       inv.see(player.pos.x, player.pos.z);
       const oars = rower.aboard && !fishing.state.busy && !!(player.moving || (rower.stand < 0.5 && inv.holding !== 'rod'));
@@ -736,7 +756,7 @@ async function boot() {
       }
       if (fishing.state.state === 'caught' && fishing.state.fish.released && !fishing.state.fish.told) { fishing.state.fish.told = true; hotbar.say(STR.items.released); }
       fisher.root.updateMatrixWorld(true);
-      worldItems.update(inv, fisher, player.yaw, !camp.busy && !player.swim && !(rower.aboard && rower.stand < 0.5));
+      worldItems.update(inv, styled?.actor ?? fisher, player.yaw, !ride && !(styled && inv.holding === 'bucket') && !camp.busy && !player.swim && !(rower.aboard && rower.stand < 0.5));
       hotbar.update(dt, handsNow);
       const region = regionOf(player.pos.x, player.pos.z);
       if (discovery.enter(region.id)) hud.discovered(region.name, MAP.noticeSeconds);
@@ -755,6 +775,7 @@ async function boot() {
     }
     marks.update(dt, camera, (...a) => P.water.splash(...a));
     if (splashAt && (splashT += dt) > 0.7) { splashT = 0; P.water.splash(splashAt[0], splashAt[1], 0.16, 0.35); }
+    lightModels();
     P.render(camera, { expo: tod.expo * (1 + 0.45 * G.uFlash.value) });
     if (++frames === 8) {                 // the first frames stutter: the loading screen covers them
       bar.style.width = '100%';
@@ -796,7 +817,7 @@ function hint() {
 /** the fishing loop wired to the world: rules (game), rod/line/float (render) and HUD (ui) */
 const regionOf = (x, z) => regionAt(REGIONS, WORLD.islands, x, z);
 
-function makeFishingLoop(P, fisher, tod, weather, progress, schoolAt) {
+function makeFishingLoop(P, fisher, tod, weather, progress, schoolAt, styled) {
   const waves = waveSet(WATER);
   // same height the water shader draws: waves grow with the wind and die out in the shallows
   const waterAt = (x, z) => {
@@ -825,7 +846,7 @@ function makeFishingLoop(P, fisher, tod, weather, progress, schoolAt) {
     update(dt, button, player, camping, rodDir) {
       fisher.root.updateMatrixWorld(true);
       fisher.socket('hand_R').getWorldPosition(hand);
-      const tip = tackle.holdRod(hand, rodDir);
+      const tip = tackle.holdRod(hand, rodDir, styled?.rod ? styled.tip : null);
       this.tip.copy(tip);
       state.bait = progress.bag.current;
       state.rod = progress.rod;
@@ -845,6 +866,7 @@ function makeFishingLoop(P, fisher, tod, weather, progress, schoolAt) {
       const out = ['flying', 'waiting', 'bite', 'minigame'].includes(state.state);
       const slack = state.state === 'minigame' ? (state.reeling ? 0.02 : 0.25) : state.state === 'waiting' ? 0.4 : 0.05;
       tackle.setLine(out ? state.bob : null, out ? slack : 0);
+      tackle.setBait(camping || ['caught', 'bite', 'minigame'].includes(state.state) ? null : state.bait?.id, G.uT.value);
       // the catch hangs from the rod only once it has come up out of the water
       landing = state.state === 'caught' ? landing + dt : 0;
       tackle.showFish(landing >= FISHING.hooked.lift ? state.fish : null, player.yaw, G.uT.value);

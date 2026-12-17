@@ -1,0 +1,10 @@
+{
+  "scale": 0.72,
+  "ride": { "bicycle": 13, "motorcycle": 14, "car": 15 },
+  "carOffset": 0.464,
+  "pedalDistance": 4.2,
+  "walkThreshold": 0.12,
+  "runFraction": 0.68,
+  "stepLimit": 0.105,
+  "shadowSize": 0.075
+}

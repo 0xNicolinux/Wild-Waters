@@ -2,7 +2,8 @@
 // as it swims. They are drawn with the solid world, so the lake is laid over them like over the bed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { U, COMMON, SHADOW, TERRAIN_GLSL } from './common.js';
+import { G, U, COMMON, SHADOW, TERRAIN_GLSL } from './common.js';
+import { fish as createFish } from '../models/fish.js';
 import { FISH_SWIM_GLSL, FishStroke } from './fishMesh.js';
 
 const VS = `
@@ -78,6 +79,37 @@ export function makeSchools(scene, max) {
   // Each fish has a stable random phase even when a neighbour leaves and
   // the instance indices shift. Reclaim its stroke when it leaves the view.
   const strokes = new Map();
+  // Give the closest three individuals their own articulated body. Retain
+  // a small distance advantage to prevent swapping on every crossing.
+  const detailCount = 3, detailRadius = 4.5;
+  const nearby = [], models = new Map(), candidates = [];
+  function nearFish(candidate, dt) {
+    const { species, stroke } = candidate;
+    let model = models.get(species.id);
+    if (!model) {
+      model = createFish(species.id);
+      models.set(species.id, model);
+    }
+    if (model.frame !== frame) {
+      // One surface animation per species, with individual banking and yaw.
+      model.clock = (model.clock ?? stroke.phase) + dt * (.9 + 1.65 * stroke.effort);
+      model.update(model.clock);
+      model.frame = frame;
+    }
+    const slot = nearby.length;
+    let group = model.copies?.[slot];
+    if (!group) {
+      model.copies ??= [];
+      group = model.copies[slot] = model.root.clone();
+    }
+    group.children[0].position.copy(model.root.children[0].position);
+    group.children[0].quaternion.copy(model.root.children[0].quaternion);
+    group.position.set(candidate.x, candidate.y, candidate.z);
+    group.rotation.set(stroke.bank, candidate.heading - Math.PI / 2, .035 * Math.sin(stroke.phase), 'YZX');
+    group.scale.setScalar(candidate.length);
+    scene.add(group);
+    nearby.push(group);
+  }
   let lastTime = null, frame = 0;
   function strokeFor(key, dt, length, hurry, heading) {
     let stroke = strokes.get(key);
@@ -98,17 +130,35 @@ export function makeSchools(scene, max) {
       const dt = Math.max(0, schools.t - (lastTime ?? schools.t));
       lastTime = schools.t;
       frame++;
+      for (const group of nearby) scene.remove(group);
+      nearby.length = candidates.length = 0;
       let i = 0;
-      schools.each((x, y, z, heading, length, species, ph, hurry) => {
-        if (i >= max) return;
-        const stroke = strokeFor(ph, dt, length, hurry, heading);
+      function instance(x, y, z, heading, length, species, stroke) {
         q.setFromEuler(e.set(stroke.bank, heading - Math.PI / 2, 0, 'YZX'));
         mesh.setMatrixAt(i, m.compose(p.set(x, y, z), q, s.setScalar(length)));
         mesh.setColorAt(i, c.set(species.color));
         phase.array[i] = stroke.phase;
         wag.array[i] = stroke.wag;
         i++;
+      }
+      schools.each((x, y, z, heading, length, species, ph, hurry) => {
+        if (i + candidates.length >= max) return;
+        const stroke = strokeFor(ph, dt, length, hurry, heading);
+        const distance = p.set(x, y, z).distanceTo(G.uPlayer.value) - (stroke.close ? .55 : 0);
+        if (species.id && distance < detailRadius) {
+          candidates.push({ x, y, z, heading, length, species, stroke, distance });
+        } else {
+          stroke.close = false;
+          instance(x, y, z, heading, length, species, stroke);
+        }
       });
+      candidates.sort((a, b) => a.distance - b.distance);
+      for (const candidate of candidates) {
+        const { x, y, z, heading, length, species, stroke } = candidate;
+        stroke.close = nearby.length < detailCount;
+        if (stroke.close) nearFish(candidate, dt);
+        else instance(x, y, z, heading, length, species, stroke);
+      }
       if (one && i < max) {
         const stroke = strokeFor(null, dt, one.length, one.hurry, one.heading);
         q.setFromEuler(e.set(stroke.bank, one.heading - Math.PI / 2, -one.pitch, 'YZX'));

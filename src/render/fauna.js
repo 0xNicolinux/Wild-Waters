@@ -2,8 +2,12 @@
 // and tail move in the vertex shader around their joints.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { U, COMMON, SHADOW, TERRAIN_GLSL } from './common.js';
+import { G, U, COMMON, SHADOW, TERRAIN_GLSL } from './common.js';
 import { sculpt, egg, bone } from './sculpt.js';
+
+import { land } from '../models/land.js';
+import { air } from '../models/air.js';
+import { fish } from '../models/fish.js';
 
 // part: what moves with what
 const BODY = 0, WING_L = 1, WING_R = 2, LEG_A = 3, LEG_B = 4, HEAD = 5, TAIL = 6;
@@ -15,6 +19,10 @@ out vec3 vW, vN, vCol, vL; out float vGlow;
 mat3 rx(float a){ float c=cos(a), s=sin(a); return mat3(1.,0.,0., 0.,c,s, 0.,-s,c); }
 mat3 rz(float a){ float c=cos(a), s=sin(a); return mat3(c,s,0., -s,c,0., 0.,0.,1.); }
 void main(){
+  // Negative glow reserves this instance for shadows while its articulated model is visible.
+  #ifndef FAUNA_DEPTH
+  if(aAnim.w<0.) { gl_Position=vec4(2.,2.,2.,1.); return; }
+  #endif
   // aAnim: phase, gait, head down, glow
   vec3 p=position, n=normal; float ph=aAnim.x, gait=aAnim.y;
   int part=int(aPart+.5);
@@ -289,12 +297,66 @@ const MODELS = {
 const DIP = { deer: 1.5, capybara: 0.55, rabbit: 0.45, heron: 1.7, swan: 0.7 };
 const CASTS = ['rabbit', 'deer', 'capybara', 'duck', 'bird', 'heron', 'swan', 'otter'];
 
+// Match the scale and waterline of the existing instanced silhouettes. The
+// studio meshes face +X, while a zero heading in the world points along +Z.
+// [factory, metres/unit, local waterline, detail radius, phase -> clip seconds]
+const DETAIL = {
+  rabbit: [land, .32, 0, 14], deer: [land, .66, 0, 32, 1.28 / (2 * Math.PI)],
+  capybara: [land, .44, 0, 18, 1.34 / (2 * Math.PI)], frog: [land, .119, 0, 5],
+  heron: [air, .45, 0, 19, 2.45 / (2 * Math.PI)],
+  duck: [air, .39, .23, 14, 1 / 4.82], duckling: [air, .155, .23, 8, 1 / 6.4],
+  swan: [air, .539, .22, 19, 1 / 3.44], turtle: [land, .217, .39, 10, .23],
+  otter: [land, .333, .5, 17, .14],
+  kingfisher: [air, .165, 0, 11, 1 / 13], bird: [air, .53, 0, 36, 1 / 8.4],
+  butterfly: [air, .109, 0, 5, 1 / 8], dragonfly: [air, .11, 0, 5, 1 / 32],
+  firefly: [air, .036, 0, 3, 1 / 4.32],
+  minnow: [fish, .134, 0, 5, 1 / 10.25], leaper: [fish, .44, 0, 16, 1 / 8.2],
+};
+
+function makeDetail(type) {
+  const [factory, scale, waterline, , rate] = DETAIL[type];
+  const rig = factory(type), group = new THREE.Group(), body = rig.root.children[0];
+  group.name = 'fauna:' + type;
+  rig.root.rotation.y = -Math.PI / 2;
+  rig.root.position.y = -waterline;
+  group.add(rig.root);
+  let grazer;
+  rig.root.traverse(o => {
+    if (o.userData.part === (type === 'deer' || type === 'heron' ? 'Pescoço' : 'Cabeça')) grazer = o;
+  });
+  return {
+    group,
+    pose(a, height) {
+      group.position.set(a.x, height, a.z);
+      group.rotation.set(a.pitch, a.yaw, 0, 'YXZ');
+      group.scale.setScalar(a.size * scale);
+      // The simulation already provides the ballistic trajectory. Sample
+      // only the tucked/extended part of the clip and remove its root motion.
+      if (type === 'rabbit' || type === 'frog') {
+        const rabbit = type === 'rabbit', period = rabbit ? 3.5 : 3.21;
+        const u = rabbit ? (a.phase / Math.PI) % 1 : a.jump;
+        rig.update(u == null || !a.gait ? 0 : .53 * period + u * (rabbit ? .54 : .66));
+        body.position.y = 0;
+        if (rabbit) body.rotation.z *= a.gait;
+        else body.rotation.z = 0;
+      } else {
+        rig.update(a.phase * rate);
+        if (type === 'leaper') {
+          body.position.set(0, 0, 0);
+          body.rotation.z = 0;
+        }
+      }
+      if (grazer) grazer.rotation.z -= a.head * (DIP[type] ?? 0) * .63;
+    },
+  };
+}
+
 /**
  * @param {THREE.Scene} scene
  * @param {object} cfg src/data/fauna.json
  */
 export function makeFauna(scene, cfg) {
-  const meshes = {};
+  const meshes = {}, candidates = [], active = new Set();
   for (const type of Object.keys(cfg).filter((k) => !k.startsWith('_'))) {
     const c = cfg[type], m = model();
     MODELS[type](m);
@@ -304,14 +366,14 @@ export function makeFauna(scene, cfg) {
     anim.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('aAnim', anim);
     const uniforms = U({ uDip: { value: DIP[type] ?? 0 }, uSpark: { value: c.glow ? 1 : 0 } });
-    const make = (fragmentShader) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader, side: THREE.DoubleSide, uniforms });
+    const make = (fragmentShader) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, defines: fragmentShader === DEPTH ? { FAUNA_DEPTH: 1 } : {}, vertexShader: VS, fragmentShader, side: THREE.DoubleSide, uniforms });
     const mesh = new THREE.InstancedMesh(geo, make(FS), max);
     mesh.frustumCulled = false;
     mesh.setColorAt(0, new THREE.Color(1, 1, 1));
     mesh.count = 0;
     if (CASTS.includes(type)) mesh.userData.shadow = make(DEPTH);
     scene.add(mesh);
-    meshes[type] = { mesh, anim, max };
+    meshes[type] = { mesh, anim, max, pool: [], used: 0 };
   }
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), color = new THREE.Color();
 
@@ -319,9 +381,14 @@ export function makeFauna(scene, cfg) {
     /**
      * @param {import('../game/fauna.js').Fauna} fauna
      * @param {(x:number,z:number)=>number} waterAt surface height, so floating things ride the waves
+     * @param {THREE.Vector3} camera world-space camera position
      */
-    update(fauna, waterAt) {
-      for (const k of Object.values(meshes)) k.mesh.count = 0;
+    update(fauna, waterAt, camera = G.uCam.value) {
+      candidates.length = 0;
+      for (const k of Object.values(meshes)) {
+        k.mesh.count = 0;
+        k.used = 0;
+      }
       fauna.each((a, type) => {
         const { mesh, anim, max } = meshes[type], c = cfg[type], n = mesh.count;
         if (n >= max) return;
@@ -331,7 +398,29 @@ export function makeFauna(scene, cfg) {
         mesh.setColorAt(n, c.colors ? color.setRGB(...c.colors[a.color]) : color.setRGB(1, 1, 1));
         anim.array.set([a.phase, a.gait, a.head, a.glow], n * 4);
         mesh.count = n + 1;
+        const range = DETAIL[type][3] * a.size;
+        const priority = p.distanceToSquared(camera) / (range * range);
+        if (priority < 1 && (type !== 'firefly' || p.distanceToSquared(camera) > .49)) {
+          candidates.push({ a, type, n, height: p.y, priority });
+        }
       });
+      // Limit close-ups independently of flock size. Keep the cheap instance
+      // for all three shadow passes, even when the colour pass uses the rig.
+      const next = new Set();
+      candidates.sort((a, b) => a.priority - b.priority);
+      for (const { type, n, a, height } of candidates) {
+        if (next.size === 4) break;
+        const k = meshes[type];
+        if (k.used >= 2) continue;
+        const detail = k.pool[k.used++] ??= makeDetail(type);
+        detail.pose(a, height);
+        if (!active.has(detail)) scene.add(detail.group);
+        next.add(detail);
+        k.anim.array[4 * n + 3] = -1;
+      }
+      for (const detail of active) if (!next.has(detail)) scene.remove(detail.group);
+      active.clear();
+      for (const detail of next) active.add(detail);
       for (const { mesh, anim } of Object.values(meshes)) {
         mesh.visible = mesh.count > 0;
         mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = anim.needsUpdate = true;

@@ -92,3 +92,9 @@ WW_ORIGIN=http://127.0.0.1:5187 node tools/shot.mjs 'nomenu&hour=6.5&pause&weath
 | Simulação | [Fix Your Timestep!](https://gafferongames.com/post/fix_your_timestep/) para acumulador, variação de quadros e limites de atualização. Reproduza os casos de `tests/unit/fishing/minigame.test.js`. |
 | Medição e pós-processamento | [WebGLRenderer](https://threejs.org/docs/pages/WebGLRenderer.html) para estatísticas e alvos de renderização. [pmndrs/postprocessing](https://github.com/pmndrs/postprocessing) como referência para comparar efeitos com `src/render/post.js`. |
 | Organização | [Claude Code Game Studios](https://github.com/Donchitos/Claude-Code-Game-Studios) e [catálogo de habilidades de desenvolvimento de jogos](https://github.com/gamedev-skills/awesome-gamedev-agent-skills). Priorize os arquivos locais e as versões fixadas pelo projeto. |
+
+## Integração dos modelos estilizados · 17/12/2026
+
+O pescador padrão usa `src/character/styled.js` para ligar os modelos de `src/models/` aos estados do jogo. Use `?legacy` para comparar com o visual anterior. A pescadora e o comerciante continuam no fluxo GLB. Os módulos `src/render/fauna.js` e `src/render/schools.js` reservam os modelos articulados para os animais próximos e mantêm os grupos distantes instanciados.
+
+Validação em 250 testes, build de produção, auditoria de replays e verificações de contato em `tests/models/`. A inspeção no Chromium usou WebGL por software. Ainda falta medir o custo em GPU real em locais com vários veículos e animais próximos.

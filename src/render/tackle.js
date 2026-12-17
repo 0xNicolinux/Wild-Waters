@@ -1,6 +1,8 @@
 // Rod, line, bobber and the caught fish: procedural geometry lit by the world's shared sun, sky and shadows.
 // Presentation only (design/game-brief.md "First milestone"); the rules live in src/game/fishing.js.
 import * as THREE from 'three';
+import { fish as createFish } from '../models/fish.js';
+import { bait as createBait } from '../models/bait.js';
 import { U, COMMON, SHADOW, TERRAIN_GLSL } from './common.js';
 import MODELS from '../data/fishModels.json';
 import { buildFish, FISH_SWIM_GLSL, FishStroke } from './fishMesh.js';
@@ -81,7 +83,23 @@ function dress(id, swim) {
 }
 /** @returns {[THREE.BufferGeometry, THREE.ShaderMaterial][]} the pieces of a species, one unit long along x */
 export function fishPieces(id) {
-  if (!still.has(id)) still.set(id, dress(id));
+  if (!still.has(id)) {
+    // The camp batches its decor by material. Bake the local pose and scales
+    // into a still mesh so it can reuse the same fish as the catch card.
+    const { root } = createFish(id);
+    root.updateMatrixWorld(true);
+    const pieces = [];
+    root.traverse(o => {
+      if (!o.isMesh) return;
+      const { color, map } = o.material;
+      const tint = color.clone();
+      const attr = o.geometry.attributes.color;
+      if (attr) tint.fromBufferAttribute(attr, Math.floor(attr.count / 2));
+      pieces.push([o.geometry.applyMatrix4(o.matrixWorld), material(tint, .5, tint, map)]);
+      o.material.dispose();
+    });
+    still.set(id, pieces);
+  }
   return still.get(id);
 }
 
@@ -142,17 +160,31 @@ export function makeTackle(scene) {
   line.frustumCulled = false;
   scene.add(line);
 
-  // Only one of the swimming and hanging versions is visible at once.
-  const stroke = new FishStroke();
-  const flick = { uWag: { value: 0 }, uPhase: { value: 0 } };
-  const fish = fishModel(flick);
-  fish.group.visible = false;
-  let landed = null, landedAt = 0;
-  scene.add(fish.group);
-  // the one in the water, on its way to the bait or fighting on the line
-  const swim = { uWag: { value: 0.3 }, uPhase: { value: 0 } }, live = fishModel(swim);
-  live.group.visible = false;
-  scene.add(live.group);
+  // The same deforming skin follows the hooked fish through the lift.
+  const stroke = new FishStroke(), fish = new THREE.Group(), live = new THREE.Group();
+  fish.visible = live.visible = false;
+  scene.add(fish, live);
+  const speciesModels = new Map(), baitModels = new Map();
+  let landed = null, landedAt = 0, motionTime = 0, usingExternalRod = false;
+  const leader = new THREE.Group();
+  mesh(new THREE.CylinderGeometry(.0025, .0025, .17, 5).translate(0, -.15, 0), blank, leader);
+  bobber.add(leader);
+  function poseFish(parent, id, length, time) {
+    if (!speciesModels.has(id)) {
+      const model = createFish(id);
+      model.root.traverse(o => { if (o.isMesh) o.userData.shadow = depth; });
+      speciesModels.set(id, model);
+    }
+    const model = speciesModels.get(id);
+    if (model.root.parent !== parent) {
+      parent.clear();
+      parent.add(model.root);
+    }
+    parent.scale.setScalar(length);
+    model.root.position.set(0, 0, 0);
+    model.update(time);
+    return model;
+  }
 
   const bubbles = new THREE.Group();
   const foam = material('#9fc9c4', 0.9);
@@ -166,13 +198,36 @@ export function makeTackle(scene) {
     /** paints the rod like the one in hand (src/data/shop.json) */
     setRod(color) { blank.uniforms.uColor.value.set(color); blank.uniforms.uBelly.value.set(color); },
     /** rod, line and float are put away while camping */
-    setVisible(on) { rod.visible = line.visible = on; if (!on) bobber.visible = fish.group.visible = false; else if (!fish.group.visible) bobber.visible = true; },
+    setVisible(on) {
+      rod.visible = on && !usingExternalRod;
+      line.visible = on;
+      if (!on) bobber.visible = fish.visible = false;
+      else bobber.visible = !fish.visible;
+    },
+    /** Attach the selected live bait beneath the float. */
+    setBait(id, time) {
+      leader.visible = ['peixinho', 'minhoca', 'grilo'].includes(id);
+      if (!leader.visible) return;
+      if (!baitModels.has(id)) {
+        const model = id === 'peixinho' ? createFish(id) : createBait(id);
+        model.root.scale.setScalar(id === 'grilo' ? .085 : .13);
+        model.root.position.y = id === 'grilo' ? -.266 : -.238;
+        baitModels.set(id, model);
+        leader.add(model.root);
+      }
+      for (const [key, model] of baitModels) model.root.visible = key === id;
+      baitModels.get(id).update(time);
+    },
     /**
      * @param {THREE.Vector3} hand grip position
      * @param {THREE.Vector3} toward unit direction of the rod (character/animator.js)
+     * @param {THREE.Vector3|null} externalTip world-space line guide on the articulated rod
      * @returns {THREE.Vector3} the rod tip
      */
-    holdRod(hand, toward) {
+    holdRod(hand, toward, externalTip = null) {
+      usingExternalRod = !!externalTip;
+      rod.visible = !usingExternalRod && line.visible;
+      if (externalTip) return tip.copy(externalTip);
       rod.position.copy(hand);
       rod.quaternion.setFromUnitVectors(UP, dir.copy(toward));
       return tip.copy(hand).addScaledVector(dir, ROD_LENGTH);
@@ -214,29 +269,31 @@ export function makeTackle(scene) {
      * @param {{x,y,z,heading:number,pitch:number,length:number,species:object,hurry:number}|null} at
      */
     swimFish(at, dt) {
-      live.group.visible = !!at;
+      live.visible = !!at;
       if (!at) { stroke.heading = null; stroke.bank = 0; return; }
-      live.paint(at.species, at.length * 100);
-      live.group.scale.setScalar(at.length);
-      live.group.position.set(at.x, at.y, at.z);
       stroke.update(dt, at.length, at.hurry, at.heading);
-      live.group.rotation.set(stroke.bank, at.heading - Math.PI / 2, -at.pitch, 'YZX');
-      swim.uPhase.value = stroke.phase;
-      swim.uWag.value = stroke.wag;
+      motionTime += dt * (.9 + stroke.effort * 1.7);
+      poseFish(live, at.species.id, at.length, motionTime);
+      live.position.set(at.x, at.y, at.z);
+      live.rotation.set(stroke.bank, at.heading - Math.PI / 2, -at.pitch, 'YZX');
     },
     /** show the caught fish under the rod tip, or hide it with null */
     showFish(caught, yaw, t) {
-      fish.group.visible = !!caught;
+      fish.visible = !!caught;
       bobber.visible = !caught;
       if (!caught) { landed = null; return; }
       if (caught !== landed) { landed = caught; landedAt = t; }
       const elapsed = t - landedAt;
-      const twitch = Math.max(0, Math.cos(elapsed * 5)) ** 4;
-      flick.uPhase.value = stroke.phase + elapsed * 16;
-      flick.uWag.value = .035 + (.22 + .16 * twitch) * Math.exp(-elapsed * .85);
-      const len = fish.paint(caught.species, caught.cm);
-      fish.group.position.copy(tip).y -= 0.25 + len * 0.5;
-      fish.group.rotation.set(0, yaw + Math.sin(t * 5) * 0.25, Math.PI / 2 + Math.sin(t * 9) * 0.09, 'YXZ');
+      // Decelerate without phase discontinuities. Pivot at the moving lip,
+      // not at the bounding-box centre, and trim the final line segment.
+      const time = motionTime + .24 * elapsed + 1.75 * (1 - Math.exp(-elapsed));
+      const model = poseFish(fish, caught.species.id, Math.max(.36, caught.cm / 100), time);
+      model.root.position.copy(model.mouth()).negate();
+      fish.position.copy(tip).y -= .25;
+      fish.rotation.set(0, yaw + Math.sin(t * 5) * .25, Math.PI / 2 + Math.sin(t * 9) * .09, 'YXZ');
+      const a = lineGeo.attributes.position;
+      for (let i = 0; i < LINE_POINTS; ++i) a.setXYZ(i, tip.x, tip.y - .25 * i / (LINE_POINTS - 1), tip.z);
+      a.needsUpdate = true;
     },
   };
 }
