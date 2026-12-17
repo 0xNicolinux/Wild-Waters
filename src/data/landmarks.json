@@ -2,10 +2,10 @@
   "_doc": "Hand placed places (src/render/landmarks.js). Metres; north is -z; yaw in degrees, 0 faces +z, 90 faces +x. The pier runs from x0 to x1 at z, its deck at height y; the player can walk on it.",
   "pier": { "x0": -838, "x1": -800, "z": -240, "width": 3.2, "y": 0.75 },
   "houses": [
-    { "x": -872, "z": -286, "yaw": 80, "w": 6.5, "d": 5, "wall": "#d9c7a0", "roof": "#8e3b2e" },
-    { "x": -858, "z": -218, "yaw": 115, "w": 5.5, "d": 4.6, "wall": "#8fb0b5", "roof": "#54423a" },
-    { "x": -893, "z": -322, "yaw": 50, "w": 7, "d": 5.2, "wall": "#c98f55", "roof": "#3f5c46" },
-    { "x": -848, "z": -318, "yaw": 75, "w": 5, "d": 4.2, "wall": "#e2d9c6", "roof": "#35586a" }
+    { "x": -872, "z": -286, "yaw": 80, "w": 6.5, "d": 5, "wall": "#d9c7a0", "roof": "#8e3b2e", "trim": "#316866", "rise": 1.94, "dormer": true, "chimney": -1 },
+    { "x": -858, "z": -218, "yaw": 115, "w": 5.5, "d": 4.6, "wall": "#8fb0b5", "roof": "#54423a", "trim": "#8c4232", "canopy": true, "rise": 1.72, "dormer": false, "chimney": 1 },
+    { "x": -893, "z": -322, "yaw": 50, "w": 7, "d": 5.2, "wall": "#c98f55", "roof": "#3f5c46", "trim": "#365867", "twin": true, "rise": 2.15, "dormer": true, "chimney": -1 },
+    { "x": -848, "z": -318, "yaw": 75, "w": 5, "d": 4.2, "wall": "#e2d9c6", "roof": "#35586a", "trim": "#9e452e", "gable": true, "rise": 1.85, "dormer": true, "chimney": 1 }
   ],
   "fences": [
     [[-866, -296], [-852, -301], [-842, -297]],
@@ -16,7 +16,7 @@
   "waterfall": { "width": 17, "zTop": 1438, "zBase": 1394 },
   "lighthouse": { "x": 130, "z": 522 },
   "willow": { "x": 256, "z": -188, "scale": 1.7 },
-  "cabin": { "x": -159, "z": -553, "yaw": 20 },
+  "cabin": { "x": -159, "z": -553, "yaw": 20, "w": 5.2, "d": 4.2, "wall": "#a67a50", "roof": "#4d5a3c", "trim": "#7d3d25", "rise": 1.65, "canopy": true, "logs": true, "chimney": -1 },
   "stones": { "x": 420, "z": 260 },
   "heron": { "x": -548, "z": -104, "yaw": 130 }
 }

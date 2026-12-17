@@ -95,6 +95,40 @@ WW_ORIGIN=http://127.0.0.1:5187 node tools/shot.mjs 'nomenu&hour=6.5&pause&weath
 
 ## Integração dos modelos estilizados · 17/12/2026
 
-O pescador padrão usa `src/character/styled.js` para ligar os modelos de `src/models/` aos estados do jogo. Use `?legacy` para comparar com o visual anterior. A pescadora e o comerciante continuam no fluxo GLB. Os módulos `src/render/fauna.js` e `src/render/schools.js` reservam os modelos articulados para os animais próximos e mantêm os grupos distantes instanciados.
+O pescador padrão usa `src/character/styled.js` para ligar os modelos de `src/models/` aos estados do jogo. Use `?legacy` para comparar com o visual anterior. A pescadora e o comerciante continuam no fluxo GLB. Os módulos `src/render/fauna.js` e `src/render/schools.js` usam os mesmos modelos articulados em todas as distâncias.
 
 Validação em 250 testes, build de produção, auditoria de replays e verificações de contato em `tests/models/`. A inspeção no Chromium usou WebGL por software. Ainda falta medir o custo em GPU real em locais com vários veículos e animais próximos.
+
+### Verificação local da main em 17/12/2026
+
+A cena recebe apenas o corpo escolhido. A passada estilizada usa distância após colisões, escala e duração do apoio. A suíte passou em 262 testes e o build concluiu. Ver tests/unit/player/styled.test.js e tests/unit/player/player.test.js. A captura do lago mostra o estado inicial. A alternância durante o percurso ainda requer inspeção visual.
+
+O pescador estilizado usa 1 m/s e 3,25 m/s (src/data/styled.json). A fauna e os cardumes usam instâncias dos modelos de src/models em todas as distâncias via src/render/animalBatch.js. Foram removidos os modelos simplificados e os limites de detalhe. A animação da superfície dos peixes é compartilhada por espécie. Testes de distância e de tamanho dos grupos em tests/unit/fauna/detail.test.js e tests/unit/render/fishStroke.test.js. Passaram 265 testes, build e verificação de 13.320 amostras das botas. Captura com SwiftShader em /tmp/ww-after.png, 1.644 chamadas em uma amostra. Medir desempenho em GPU física.
+
+### Cervo, custo da fauna e casas · 17/12/2026
+
+O cervo procura saída lateral em margens bloqueadas e usa o ciclo de galope de src/models/land.js. O ensaio em tests/unit/fauna/deer.test.js mede o contato do casco em terreno plano. A fauna agrupa partes repetidas por geometria e material, compartilha a deformação dos pequenos peixes e mantém uma grade fixa por espécie nos cardumes. Em três execuções de node tools/animal-cost.mjs com 43 animais e 24 peixes, a mediana das medianas de CPU foi de 15,32 para 1,10 ms. A estimativa para quatro passes foi de 1.242 para 467 chamadas e 3.683.600 para 1.192.432 triângulos. O ensaio não usa GPU e mantém todos os animais visíveis. O Chromium com SwiftShader completou a cena inicial. Ainda falta medir FPS em GPU física.
+
+As quatro casas e a cabana usam src/render/cottage.js e src/data/landmarks.json. O mapa empacotado src/assets/cottages.webp é gerado por tools/house-textures.sh a partir de roof_tiles_02, stones_wall_02 e wood_planks_12 de FreeStylized na pasta local Pirates-assets-extra. Os canais contêm o relevo visual das telhas, da alvenaria e da madeira. Não incluir os mapas originais. Ver tests/unit/render/cottage.test.js. Validação de 275 testes, build, tests/models/verifyFeet.mjs e tests/models/verifyFauna.mjs.
+
+### Vila e mercado · 17/12/2026
+
+A partida usa apenas styledPlayer em src/main.js, inclusive na abertura. A preferência antiga de gênero é ignorada. Os modelos antigos de personagem permanecem para ferramentas de depuração. Sol usa src/models/merchant.js e src/data/shop.json. A estrutura de src/render/market.js agrupa as peças em duas malhas.
+
+Os cinco moradores usam src/data/villagers.json, src/game/village.js, src/ui/conversation.js e src/assets/villagers.webp. E inicia a conversa, 1 e 2 ou clique escolhem assuntos, E ou Esc sai. As visitas duram pela sessão. O comportamento de alerta e fuga dos animais está em src/game/fauna.js e src/data/fauna.json.
+
+Validação local com 286 testes e npm run build. Ver tests/unit/village/village.test.js para trajetos, diálogos e balcão. Chromium com renderização por software abriu a cena. Os atalhos foram testados com DOM simulado, sem interação manual no navegador.
+
+### Interface do lago · 17/12/2026
+
+O menu em src/ui/menu.js deixa o píer visível, centraliza a pausa e filtra o diário por descoberta. Tab percorre os controles e as setas laterais alteram opções e abas. O relógio e os símbolos do clima em src/ui/hud.js usam o tempo do mundo. src/ui/map.js mostra regiões conhecidas. src/ui/hotbar.js informa ocupação e falhas de transferência dentro do balde. A paleta e as adaptações de tamanho estão em src/ui/style.css.
+
+Validação local com 288 testes, npm run build e captura em Chromium com SwiftShader a 640 × 360 em ../wild-waters-hud.png. tests/unit/ui/menu.test.js usa DOM simulado. Ainda falta conferir visualmente o menu no navegador e experimentar com controle físico.
+
+### Auditoria curta · 17/12/2026
+
+src/ui/hotbar.js compara referências e quantidades de isca sem serializar os itens. src/main.js reutiliza a lista de veículos e evita reescrever avisos iguais. src/game/fauna.js consulta a altura uma vez por garça em _stand e elimina arrays temporários de _floor. Ver tests/unit/ui/hotbar.test.js e tests/unit/fauna/fauna.test.js. Passaram 290 testes, build e git diff --check. Sem medição de FPS nesta rodada.
+
+### Lenda do Vira-Ilha · 17/12/2026
+
+src/data/villagers.json reúne relatos independentes da captura e soltura de um Dourado-da-Lua gigante por Nícolas. Vira-Ilha é o apelido do exemplar na tradição oral. As teclas 1 a 4 escolhem assuntos. A quarta resposta de cada morador usa o recorde já salvo em progress.records. Sem novas espécies, missões ou alterações de save. Ver src/ui/conversation.js e tests/unit/village/village.test.js.

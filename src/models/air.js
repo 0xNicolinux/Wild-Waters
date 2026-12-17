@@ -23,7 +23,7 @@ export function air(id) {
     if (!palette.has(c)) palette.set(c, new THREE.MeshStandardMaterial({ color: c, roughness: 0.78 }))
     return palette.get(c)
   }
-  const sphere = new THREE.SphereGeometry(1, 20, 14)
+  const sphere = new THREE.SphereGeometry(1, 12, 8)
   // At taper > 0 the narrow end points towards -X.
   function egg(p, c, x, y, z, a, b, d, r = 0, taper = 0) {
     const g = taper ? sphere.clone() : sphere

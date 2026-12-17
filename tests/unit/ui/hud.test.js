@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { lakeTime } from '../../../src/ui/hud.js';
 import { fishValue, Wallet } from '../../../src/game/wallet.js';
 import { AutoQuality } from '../../../src/game/autoQuality.js';
 import { bearing, compassPoint, backgroundFor } from '../../../src/ui/geo.js';
@@ -63,5 +64,13 @@ describe('hud geography', () => {
   it('picks the background by hour', () => {
     const b = MENU.backgrounds;
     expect([0, 6, 12, 18, 23].map((h) => backgroundFor(b, h))).toEqual(['night', 'dawn', 'day', 'dusk', 'night']);
+  });
+});
+
+describe('lake clock', () => {
+  it('pads hours and minutes and wraps at midnight', () => {
+    expect(lakeTime(6.05)).toBe('06:03');
+    expect(lakeTime(23.999)).toBe('23:59');
+    expect(lakeTime(24)).toBe('00:00');
   });
 });

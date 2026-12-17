@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Scene } from 'three';
+import { Scene, Matrix4 } from 'three';
 import { FishStroke } from '../../../src/render/fishMesh.js';
 import { makeSchools } from '../../../src/render/schools.js';
 import { fishModel } from '../../../src/render/tackle.js';
@@ -31,19 +31,28 @@ describe('fish animation', () => {
     expect(stroke.wag).toBeCloseTo(.42, 3);
   });
 
-  it('retains each stroke when a fish leaves the instanced school', () => {
-    const scene = new Scene(), view = makeSchools(scene, 2);
-    const phases = [.3, .7];
-    const schools = { t: 400, each(f) { for (const ph of phases) f(0, 0, 0, 0, 1, { color: '#ffffff' }, ph, 0); } };
-    view.update(schools);
-    const [mesh] = scene.children;
-    expect(mesh.count).toBe(2);
-    phases.shift();
-    schools.t += .1;
-    view.update(schools);
-    expect(mesh.count).toBe(1);
-    expect(mesh.geometry.attributes.aPhase.getX(0)).toBeCloseTo(.7 + .6, 5);
-    expect(scene.children).toHaveLength(1);
+  it('keeps the same species mesh and stroke when neighbours leave a distant school', () => {
+    const context = new Proxy({}, { get: () => () => context });
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) });
+    try {
+      const scene = new Scene(), view = makeSchools(scene, 5);
+      const phases = [.3, .4, .5, .6, .7];
+      let z = 1;
+      const schools = { t: 400, each(f) { for (const ph of phases) f(0, 0, z, 0, 1, { id: 'tilapia' }, ph, 0); } };
+      view.update(schools);
+      const [group] = scene.children;
+      const mesh = group.children[0], before = new Matrix4(), after = new Matrix4();
+      expect(mesh.count).toBe(5);
+      mesh.getMatrixAt(4, before);
+      phases.splice(0, 4);
+      z = 40;
+      view.update(schools);
+      expect(scene.children[0].children[0]).toBe(mesh);
+      expect(mesh.count).toBe(1);
+      mesh.getMatrixAt(0, after);
+      expect(after.elements[14] - before.elements[14]).toBeCloseTo(39);
+      expect(after.elements.slice(0, 12)).toEqual(before.elements.slice(0, 12));
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it('anchors paired fins at their roots and synchronizes the animated shadow', () => {

@@ -73,10 +73,12 @@ export class Player {
       this.swim = deep;
       y = deep ? y + (floor - y) * (1 - Math.exp(-6 * dt)) : ground;
     }
+    // Drive gait and facing from actual travel after collision resolution.
+    const dx = nx - this.pos.x, dz = nz - this.pos.z;
     this.pos.set(nx, y, nz);
-    this.speed = this.vel.length();
+    this.speed = dt > 0 ? Math.hypot(dx, dz) / dt : 0;
     if (this.speed > 0.15) {
-      const want = Math.atan2(this.vel.x, this.vel.y);
+      const want = Math.atan2(dx, dz);
       this.yaw += wrap(want - this.yaw) * (1 - Math.exp(-c.turnRate * dt));
     }
     if (this.air) return false;

@@ -256,7 +256,8 @@ function paint(s, id, at, ink, eye) {
   return map
 }
 
-export function fish(id) {
+// Schools use a fixed sampling grid along the same silhouette at all distances.
+export function fish(id, { school = false } = {}) {
   const s = structuredClone(
     data[id === 'peixinho' ? 'tilapia' : id === 'minnow' ? 'lambari' : id === 'leaper' ? 'piapara' : id],
   )
@@ -389,7 +390,7 @@ export function fish(id) {
     animated.push({ g, p, gill, key, dir, stride: m + 1 })
     const part = key ? names[key] + (dir ? (dir > 0 ? ' D' : ' E') : '') : 'Corpo e cauda'
     const surface = mesh(g, options, part)
-    if (!key) surface.userData.tailIndices = 24 * m * 6
+    if (!key) surface.userData.tailIndices = (school ? 12 : 24) * m * 6
     surface.frustumCulled = false
   }
   // One surface from snout to caudal margin. The last trunk ring is shared
@@ -402,10 +403,10 @@ export function fish(id) {
   const forked = notch > top[0] + 0.027
   const slope = (k) => (section(join + 0.004, k) - section(join, k)) / 0.004
   sheet(
-    91,
-    32,
+    school ? 46 : 91,
+    school ? 16 : 32,
     (u, v, ring) => {
-      const i = ring - 21
+      const i = (school ? Math.min(91, ring * 2) : ring) - 21
       const h = cos(v * 2 * PI),
         side = sin(v * 2 * PI)
       if (i < 3) {
@@ -441,8 +442,8 @@ export function fish(id) {
         a = edge.getPoint(0),
         b = edge.getPoint(1)
       sheet(
-        48,
-        9,
+        school ? 24 : 48,
+        school ? 5 : 9,
         (u, v, i, j) => {
           const tip = edge.getPoint(u),
             origin = a.clone().lerp(b, u)
@@ -466,7 +467,7 @@ export function fish(id) {
           if (s.finBands && j % 3 === 1) color.multiplyScalar(0.52)
           if ((s.finSpots || (id === 'truta' && dorsal)) && noise(i * 9 + j) < 0.09)
             color.multiplyScalar(0.36)
-          if (j === 9) color.lerp(edgeColor, 0.75)
+          if (v === 1) color.lerp(edgeColor, 0.75)
           return [x, y, z, color]
         },
         { side: THREE.DoubleSide, vertexColors: true },
@@ -491,7 +492,7 @@ export function fish(id) {
     const { x, y, r } = eye,
       z = width(x, y) - r * 0.103
     function lens(dx, dy, dz, size, depth, color) {
-      const l = mesh(new THREE.SphereGeometry(1, 24, 16), { color, roughness: 0.33 }, 'Olhos')
+      const l = mesh(new THREE.SphereGeometry(1, school ? 10 : 24, school ? 8 : 16), { color, roughness: 0.33 }, 'Olhos')
       l.position.set(x + r * dx, y + r * dy, dir * (z + r * dz))
       l.scale.set(r * size, r * size, r * depth)
       // Match the rounded head rather than placing a flat disc against its side.

@@ -1,3 +1,4 @@
+import tuning from '../data/styled.json' with { type: 'json' }
 import { equipment } from './transport.js'
 import { fish as buildFish } from './fish.js'
 import * as T from 'three'
@@ -621,7 +622,8 @@ export function fisher(showCatch = true) {
     let run = action === 2,
       moving = action === 1 || run || action === 12,
       fish = game ? game.rod : action === 0 || (action >= 4 && action <= 7),
-      phase = (2 * PI * t) / (run ? 0.68 : carry && !moving ? 4 : 1),
+      gait = run ? tuning.run : tuning.walk,
+      phase = moving && game?.stride != null ? 2 * PI * game.stride : (2 * PI * t) / (run ? 0.68 : carry && !moving ? 4 : 1),
       sway = -cos(phase - (run ? 0.13 : 0.24)),
       cycle = (2 * PI * t) / [4, 2, 1.36, 2, 4, 2, 2, 4, 4, 4, 4, 2, 4, 4, 4, 4][action],
       breath = sin(cycle)
@@ -760,7 +762,7 @@ export function fisher(showCatch = true) {
     for (let { s } of limbs) {
       pose['ax' + s] = (run ? 0.509 : 0.467) * s
       let step = ((phase + (s < 0 ? PI : 0)) % (2 * PI)) / (2 * PI),
-        stance = run ? 0.336 : 0.54,
+        stance = gait.stance,
         u = clamp((step - stance) / (1 - stance)),
         lift = sin(PI * u) ** 2
       // The swing enters and leaves with the same rearward speed as the planted boot.
@@ -768,7 +770,7 @@ export function fisher(showCatch = true) {
       let recovery =
         -cos(PI * u) - ((Math.sign(0.5 - u) * 2 * (1 - stance)) / stance) * edge * (1 - ease(edge / 0.18))
       pose['z' + s] =
-        (moving ? (run ? 0.26 : 0.239) * (step < stance ? 1 - (2 * step) / stance : recovery) : s * 0.083) +
+        (moving ? gait.reach * (step < stance ? 1 - (2 * step) / stance : recovery) : s * 0.083) +
         0.127 * s * air
       if (moving) {
         // Roll the rounded sole around its contact edge. Integrating the
@@ -888,7 +890,11 @@ export function fisher(showCatch = true) {
       blend = 1
     }
     blend = Math.max(0, blend - dt * 3.9)
-    if (blend) for (let k in pose) pose[k] += (source[k] - pose[k]) * ease(blend)
+    if (blend) for (let k in pose) {
+      // The feet already follow the distance travelled during acceleration.
+      if (moving && game?.stride != null && /^(z|h|r|rollX)-?1$/.test(k)) continue
+      pose[k] += (source[k] - pose[k]) * ease(blend)
+    }
     prev = { action, pose }
     const q = pose
     fingers.forEach((fn) => fn(q, carry ? 12 : action, t))

@@ -9,6 +9,10 @@ import { fishPieces } from './tackle.js';
 import { makeFire } from './fire.js';
 
 const VS = `
+#ifdef COTTAGE
+in float surface;
+out vec3 vSurface;
+#endif
 #ifdef USE_COLOR
 out vec3 vDye;
 #endif
@@ -16,6 +20,9 @@ out vec3 vW, vN;
 void main(){
   #ifdef USE_COLOR
     vDye=color.rgb;
+  #endif
+  #ifdef COTTAGE
+    vSurface=vec3(uv,surface);
   #endif
   vec4 w=modelMatrix*vec4(position,1.);
   vW=w.xyz; vN=normalize(mat3(modelMatrix)*normal);
@@ -28,6 +35,10 @@ ${TERRAIN_GLSL}
 #ifdef USE_COLOR
 in vec3 vDye;
 #endif
+#ifdef COTTAGE
+uniform sampler2D uCottage;
+in vec3 vSurface;
+#endif
 uniform vec3 uColor; uniform float uGrain, uGlow;
 in vec3 vW, vN;
 layout(location=0) out vec4 O;
@@ -37,11 +48,20 @@ void main(){
   #ifdef USE_COLOR
     alb*=vDye;
   #endif
+  float glow=uGlow;
+  #ifdef COTTAGE
+    vec3 grain=texture(uCottage,vSurface.xy).rgb;
+    int layer=int(vSurface.z+.5);
+    if(layer==1) alb*=.38+grain.r*1.36;
+    if(layer==2) alb*=.52+grain.g;
+    if(layer==3) alb*=.62+grain.b*.78;
+    if(layer==4) glow=.8;
+  #endif
   float wrap=clamp((dot(N,uSun)+.35)/1.35,0.,1.);
   float sh=uSun.y>0. ? sunShadow(vW+uSun*.3, .6)*horizonShadow(vW.xz,.02)*contactShadow(vW+N*.05+uSun*.03) : 0.;
   vec3 col=alb*uSunCol*(smoothstep(.3,.42,wrap)*.6+smoothstep(.66,.78,wrap)*.4)*sh*.95 + alb*hemi(N)*1.2;
   col+=alb*fireLight(vW,N);
-  col+=alb*uGlow*(.3+1.6*uNight);                 // lantern glass
+  col+=alb*glow*(.3+1.6*uNight);                 // lantern glass
   O=vec4(col,1.);
 }`;
 export const depth = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: 'layout(location=0) out vec4 O; void main(){ O=vec4(1.); }', side: THREE.DoubleSide });

@@ -30,7 +30,7 @@ export function makeMap(root, terrain, { cfg, regions, islands, village, discove
     <div class="map-labels"></div>
     <div class="map-north">▲<b>N</b></div>
     <header><h2>${STR.map.title}</h2><button type="button" data-do="close">${STR.map.close}</button></header>
-    <footer><span class="map-locked">${LOCK}${STR.map.locked}</span><span>${STR.map.help}</span></footer>`;
+    <footer><strong class="explored"></strong><span class="map-locked">${LOCK}${STR.map.locked}</span><span>${STR.map.help}</span></footer>`;
   root.appendChild(el);
   const q = (s) => el.querySelector(s);
   const sheet = q('.map-sheet canvas'), labels = q('.map-labels');
@@ -104,6 +104,8 @@ export function makeMap(root, terrain, { cfg, regions, islands, village, discove
     open({ pos, yaw, spot, camps = [], boat = false }) {
       el.hidden = false;
       paint();
+      q('.explored').textContent = STR.regionsFound(regions.anchors.filter(a => discovery.has(a.id)).length, regions.anchors.length);
+      q('header button').focus({preventScroll:true});
       labels.textContent = ''; marks = [];
       for (const a of regions.anchors) {
         const known = discovery.has(a.id);
@@ -115,7 +117,7 @@ export function makeMap(root, terrain, { cfg, regions, islands, village, discove
       if (spot) addMark('spot', spot.x, spot.z, '');
       addMark('you', pos.x, pos.z, ARROW).querySelector('svg').style.rotate = `${Math.atan2(Math.sin(yaw), -Math.cos(yaw))}rad`;
       for (const c of camps) {
-        const m = addMark('camp', c.x, c.z, `<button type="button">${TENT}</button>`);
+        const m = addMark('camp', c.x, c.z, `<button type="button" aria-label="${STR.travel}">${TENT}</button>`);
         m.querySelector('button').addEventListener('click', (e) => { e.stopPropagation(); close(); onTravel(c); });
       }
       place();

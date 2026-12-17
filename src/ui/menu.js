@@ -48,6 +48,8 @@ export function toggleFullscreen(doc) {
  */
 export function makeMenu(root, { version, settings, onPlay, onSetting, hasSave, onNewGame, diary }) {
   const el = document.createElement('div');
+  el.setAttribute('role','dialog');
+  el.setAttribute('aria-label','Wild Waters');
   el.className = 'menu'; el.hidden = true;
   const tabs = TABS.map((t) => `<button type="button" role="tab" data-tab="${t}">${STR.tabs[t]}</button>`).join('');
   const bodies = TABS.map((t) => `<div class="tab-body" data-body="${t}">${Object.keys(SETTINGS).filter((k) => SETTINGS[k].tab === t).map((k) => control(k, settings[k])).join('')}${
@@ -55,18 +57,36 @@ export function makeMenu(root, { version, settings, onPlay, onSetting, hasSave, 
   el.innerHTML = `<div class="menu-bg"></div>
     <div class="menu-center">
       ${logoSvg()}
+      <div class="pause-title">${STR.paused}</div>
       <div class="page" data-page="main">${button('play', STR.play)}${button('newGame', STR.newGame)}${button('diary', STR.diary)}${button('howto', STR.howto)}${button('settings', STR.settings)}${button('credits', STR.credits)}</div>
       <div class="page panel" data-page="settings"><h2>${STR.settings}</h2><div class="tabs" role="tablist">${tabs}</div>${bodies}${button('back', STR.back)}</div>
-      <div class="page panel wide" data-page="diary"><h2>${STR.diary}</h2><p class="count"></p><ul class="diary"></ul>${button('back', STR.back)}</div>
+      <div class="page panel wide" data-page="diary"><h2>${STR.diary}</h2><p class="count" aria-live="polite"></p><progress class="collection" aria-label="${STR.diary}"></progress>
+        <div class="tabs">${Object.entries(STR.filters).map(([id,name]) => `<button data-filter="${id}">${name}</button>`).join('')}</div>
+        <ul class="diary" tabindex="0" aria-label="${STR.diary}"></ul><p class="empty"></p>${button('back', STR.back)}</div>
       <div class="page panel wide" data-page="howto">${howto()}${button('back', STR.back)}</div>
       <div class="page panel" data-page="credits">${STR.creditsLines.map((l) => `<p>${l}</p>`).join('')}${button('back', STR.back)}</div>
       <div class="page panel" data-page="newGame"><h2>${STR.confirmNew}</h2><p>${STR.confirmNewNote}</p><button type="button" class="full" data-action="back">${STR.confirmNo}</button><button type="button" class="full" data-action="erase">${STR.confirmYes}</button></div>
     </div>
     <div class="menu-version">v${version}</div>
-    <div class="menu-tag">${STR.tagline}</div>`;
+    <div class="menu-tag" aria-hidden="true">
+      <svg viewBox="0 0 160 54" fill="currentColor">
+        <circle cx="81" cy="23" r="16" fill="#ffca65"/>
+        <path d="M0 40Q24 38 47 28L77 39 103 29 160 40ZM24 37l9-14h-5L39 6l10 17h-5l9 14ZM48 36l7-11h-4l8-13 9 13h-4l7 11ZM96 36l10-15h-5L114 1l12 20h-6l10 15ZM123 38l7-10h-4l9-12 8 12h-4l7 10Z"/>
+        <path d="M32 45h60m6 0h25m-66 5h48" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>${STR.lake}</div>
+    <div class="menu-keys">${STR.menuKeys}</div>`;
   root.appendChild(el);
 
-  let page = 'main';
+  let page = 'main', entries = [];
+  function filterDiary(id) {
+    for (const b of el.querySelectorAll('[data-filter]')) b.setAttribute('aria-pressed', b.dataset.filter === id);
+    const list = el.querySelector('.diary');
+    const fish = entries.filter(f => id === 'all' || Boolean(f.caught) === (id === 'caught'));
+    list.innerHTML = fish.map(fishCard).join('');
+    list.scrollTop = 0;
+    list.hidden = !fish.length;
+    el.querySelector('.empty').textContent = fish.length ? '' : id === 'missing' ? STR.fullDiary : STR.emptyDiary;
+  }
   const controls = () => [...el.querySelectorAll(`[data-page="${page}"] :is(button,input)`)].filter((c) => !c.closest('[hidden]'));
   const tab = (name) => {
     for (const b of el.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === name);
@@ -76,12 +96,16 @@ export function makeMenu(root, { version, settings, onPlay, onSetting, hasSave, 
   const show = (name, focus) => {
     page = el.dataset.view = name;
     for (const p of el.querySelectorAll('.page')) p.hidden = p.dataset.page !== name;
+    el.querySelector(`[data-page="${name}"]`).scrollTop = 0;
     if (name === 'diary') {
-      const fish = diary();
+      const fish = entries = diary();
       el.querySelector('.count').textContent = STR.diaryCount(fish.filter((f) => f.caught).length, fish.length);
-      el.querySelector('.diary').innerHTML = fish.map(fishCard).join('');
+      const meter = el.querySelector('.collection');
+      meter.max = fish.length || 1;
+      meter.value = fish.filter(f => f.caught).length;
+      filterDiary('all');
     }
-    (focus ?? controls()[0]).focus({ preventScroll: true });
+    (focus ?? controls()[0]).focus();
   };
   const play = () => { el.hidden = true; document.activeElement?.blur(); onPlay(); };
   const back = () => {
@@ -107,7 +131,8 @@ export function makeMenu(root, { version, settings, onPlay, onSetting, hasSave, 
     const b = e.target.closest('button');
     if (!b) return;
     const a = b.dataset.action;
-    if (b.dataset.setting) cycle(b);
+    if (b.dataset.filter) filterDiary(b.dataset.filter);
+    else if (b.dataset.setting) cycle(b);
     else if (b.dataset.tab) tab(b.dataset.tab);
     else if (a === 'fullscreen') toggleFullscreen(document);
     else if (a === 'erase') onNewGame();
@@ -124,6 +149,30 @@ export function makeMenu(root, { version, settings, onPlay, onSetting, hasSave, 
   });
   addEventListener('keydown', (e) => {
     if (el.hidden) return;
+    const active = document.activeElement;
+    if (e.code === 'Tab') {
+      const focusable = [...el.querySelectorAll('button,input,[tabindex="0"]')].filter(c => !c.closest('[hidden]'));
+      const index = focusable.indexOf(active);
+      e.preventDefault();
+      focusable[(index + (e.shiftKey ? -1 : 1) + focusable.length) % focusable.length].focus();
+      return;
+    }
+    const side = e.code === 'ArrowLeft' ? -1 : e.code === 'ArrowRight' ? 1 : 0;
+    if (side && active?.dataset?.setting && active.type !== 'range') {
+      e.preventDefault(); cycle(active,side); return;
+    }
+    if (side && active?.closest('.tabs')) {
+      e.preventDefault();
+      const buttons = [...active.parentNode.children];
+      const next = buttons[(buttons.indexOf(active)+side+buttons.length)%buttons.length];
+      next.focus(); next.click(); return;
+    }
+    if (page === 'diary' && ['PageDown','PageUp','ArrowUp','ArrowDown'].includes(e.code)) {
+      const list = el.querySelector('.diary');
+      if (!list.hidden && (active === list || e.code.startsWith('Page'))) {
+        e.preventDefault(); list.scrollTop += (e.code.endsWith('Up') ? -1 : 1)*list.clientHeight*.8; return;
+      }
+    }
     const step = { ArrowUp: -1, KeyW: -1, ArrowDown: 1, KeyS: 1 }[e.code];
     if (step) { e.preventDefault(); move(step); }
     else if (e.code === 'Escape' && !e.repeat && !back() && el.dataset.paused) play();
@@ -153,6 +202,10 @@ export function makeMenu(root, { version, settings, onPlay, onSetting, hasSave, 
         const f = document.activeElement, side = hit('left') ? -1 : hit('right') ? 1 : 0;
         if (hit('up')) move(-1);
         if (hit('down')) move(1);
+        if (page === 'diary' && side) {
+          const list=el.querySelector('.diary');
+          list.scrollTop += side*list.clientHeight*.8;
+        }
         if (side && f?.type === 'range') { f[side < 0 ? 'stepDown' : 'stepUp'](); f.dispatchEvent(new Event('input', { bubbles: true })); }
         if (side && f?.classList.contains('choice')) cycle(f, side);
         if (hit('a') && f?.tagName === 'BUTTON') f.click();

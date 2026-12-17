@@ -1,3 +1,4 @@
+import tuning from '../../src/data/styled.json' with { type: 'json' }
 import { fisher, v } from '../../src/models/model.js'
 import assert from 'node:assert/strict'
 
@@ -43,7 +44,7 @@ for (const [action, d] of durations.entries()) {
         )
       if ([1, 2, 12].includes(action)) {
         const step = (t / (running ? 0.68 : 1) + (side === 0 ? 0.5 : 0)) % 1
-        if (step < (running ? 0.336 : 0.54)) {
+        if (step < (running ? tuning.run.stance : tuning.walk.stance)) {
           worstContact = Math.max(worstContact, y)
           assert(y < 0.001, tag + ' unsupported')
         }

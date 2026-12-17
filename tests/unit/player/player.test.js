@@ -1,6 +1,7 @@
 // Player movement rules (src/game/player.js). Terrain is a fake: a plane that falls into a lake at x > 10.
 import { describe, it, expect } from 'vitest';
 import { Player } from '../../../src/game/player.js';
+import { Solids } from '../../../src/game/collision.js';
 import CFG from '../../../src/data/player.json';
 
 const shore = { heightAt: (x) => (x > 10 ? -(x - 10) * 0.2 : 0.5) };   // 0.45 m deep at x = 12.25
@@ -67,4 +68,18 @@ describe('Player', () => {
     const p = new Player(shore, CFG, 5, 0);
     expect(p.pos.y).toBe(0.5);
   });
+});
+
+it.each([30, 60, 120])('matches steps and facing to travel along a wall at %i fps', fps => {
+  const p = new Player(flat, CFG);
+  p.solids = new Solids();
+  p.solids.add({ x: 0, z: 2, hw: 10, hd: 1, yaw: 0 });
+  const advance = x => {
+    for (let i = 0; i < fps; i++) p.update(1 / fps, { x, z: 1 }, true, 0);
+  };
+  advance(0);
+  expect(p.speed).toBeCloseTo(0, 6);
+  advance(1);
+  expect(p.speed).toBeCloseTo(CFG.runSpeed / Math.SQRT2, 3);
+  expect(p.yaw).toBeCloseTo(-Math.PI / 2, 3);
 });

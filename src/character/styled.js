@@ -68,7 +68,8 @@ export function styledPlayer(scene, shadow) {
     bone: { mixamorigHips: root.getObjectByName('Pelve') },
     socket: (name) => (name === 'hand_R' ? hand : root.getObjectByName('Mão1')),
   }
-  let clock = 0,
+  let stride = 0,
+    clock = 0,
     elapsed = 0,
     oldState = '',
     lastCharge = 0,
@@ -125,9 +126,12 @@ export function styledPlayer(scene, shadow) {
     else if (state === 'minigame') next = elapsed < 0.68 ? 5 : 6
     else if (state === 'caught') next = 7
     else if (moving) {
-      next = carry ? 12 : speed > playerConfig.runSpeed * tuning.runFraction ? 2 : 1
-      rate = speed / (next === 2 ? playerConfig.runSpeed : playerConfig.walkSpeed)
+      next = speed > tuning.movement.runSpeed * tuning.runFraction ? 2 : carry ? 12 : 1
+      // During stance the boot travels twice its reach relative to the body.
+      const gait = next === 2 ? tuning.run : tuning.walk
+      stride = (stride + speed * dt * gait.stance / (2 * gait.reach * scale)) % 1
     }
+    game.stride = stride
     if (next !== action) {
       clock = 0
       action = next

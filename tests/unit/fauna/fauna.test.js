@@ -93,3 +93,53 @@ describe('animals', () => {
     for (let i = 0; i < 12; i++) { f.update(0.05, { focus: { x: 0, z: 0 }, night: false, threats }); check(); }
   });
 });
+
+it.each([30,60,120])('a deer turns along a blocked shoreline instead of freezing at %i fps', fps => {
+  const f = new Fauna(CFG, { ...world, heightAt: (x,z) => z > .2 ? -1 : 2 }, seeded());
+  const deer = f._animal('deer', 0, 0);
+  deer.yaw = 0;
+  const group = { list: [deer] };
+  for (let i=0;i<fps;i++) f._walker(1/fps, CFG.deer, group, [{x:0,z:-2}]);
+  expect(deer.z).toBeLessThanOrEqual(.2);
+  expect(Math.abs(deer.x)).toBeGreaterThan(4);
+  expect(deer.speed).toBe(CFG.deer.flee.speed);
+});
+
+it('a deer escapes the nearest threat and returns to a walk', () => {
+  const f = new Fauna(CFG, { ...world, heightAt: () => 2 }, seeded());
+  const deer = f._animal('deer', 0, 0), group = { list: [deer] };
+  deer.yaw = 0;
+  for (let i=0;i<60;i++) f._walker(1/60, CFG.deer, group, [{x:0,z:14},{x:0,z:-1}]);
+  expect(deer.z).toBeCloseTo(CFG.deer.flee.speed);
+  for (let i=0;i<180;i++) f._walker(1/60, CFG.deer, group, []);
+  expect(deer.fear).toBe(0);
+  expect(deer.speed).toBeLessThanOrEqual(CFG.deer.speed);
+});
+
+it('distinguishes a quiet approach from running and does not relay alarm indefinitely',()=>{
+  const f = new Fauna(CFG,{...world,heightAt:()=>2},seeded());
+  const a=f._animal('deer',0,0), b=f._animal('deer',0,4);
+  a.yaw=b.yaw=0;
+  const group={list:[a,b]};
+  f._walker(.05,CFG.deer,group,[{x:0,z:-11,pace:0}]);
+  expect(a.fear).toBe(0);
+  expect(a.alert).toBe(true);
+  f._walker(.05,CFG.deer,group,[{x:0,z:-11,pace:3.25}]);
+  expect(a.fear).toBeGreaterThan(0);
+  b.fear=0;
+  f._walker(.05,CFG.deer,group,[{x:0,z:-13}]);
+  expect(b.alarm).toBeNull();
+  expect(b.fear).toBeGreaterThan(0);
+  for(let i=0;i<80;i++) f._walker(.05,CFG.deer,group,[]);
+  expect(a.fear+b.fear).toBe(0);
+});
+
+it('samples only the center for level walkers and keeps the highest ground for small animals', () => {
+  let calls = 0;
+  const f = new Fauna(CFG, { ...world, heightAt(x,z) { calls++; return x + 2*z; } }, seeded());
+  const bird = { x: 1, z: 2, pitch: 1 };
+  f._stand(CFG.heron, bird);
+  expect(bird).toMatchObject({ y: 5, pitch: 0 });
+  expect(calls).toBe(1);
+  expect(f._floor(1,2,1)).toBe(7);
+});

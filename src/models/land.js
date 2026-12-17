@@ -31,7 +31,7 @@ export function land(id) {
   // Superellipsoids let the haunches, cheeks and muzzles have distinct silhouettes.
   function oval(parent, c, x, y, z, a, b = a, d = a, angle = 0, p = 1) {
     if (!spheres.has(p)) {
-      const g = new THREE.SphereGeometry(1, 24, 16),
+      const g = new THREE.SphereGeometry(1, 14, 10),
         v = g.attributes.position
       if (p !== 1) {
         const pow = (x) => Math.sign(x) * Math.abs(x) ** p
@@ -48,8 +48,8 @@ export function land(id) {
   // A tapered sweep, using parallel transport to avoid kinks at inflections.
   function sweep(parent, c, r, ...points) {
     const curve = new THREE.CatmullRomCurve3(points.map((v) => new THREE.Vector3(...v)))
-    const n = points.length * 5,
-      k = 12,
+    const n = points.length * 3,
+      k = 8,
       frames = curve.computeFrenetFrames(n, false),
       pos = [],
       tri = []
@@ -121,7 +121,21 @@ export function land(id) {
   }
   function walk(f, s, animate) {
     const [period, stride, clearance] = walks[id]
-    actions.push((t) => {
+    actions.push((t, motion) => {
+      if (id === 'deer' && motion) {
+        const { cycle, running, moving, cfg, rise } = motion
+        // Hind pair drives first, then the staggered forefeet catch the body.
+        const offset = running ? (f === 1 ? .42 : 0) + (s === 1 ? .095 : 0)
+          : (s === 1 ? .5 : 0) + (f === 1 ? .24 : 0)
+        const u = (cycle + 1 - offset) % 1
+        const stance = running ? cfg.runStance : .64
+        const length = (running ? cfg.runLength : cfg.walkLength) / cfg.scale
+        const swing = max(0, (u - stance) / (1 - stance))
+        const lift = sin(PI * swing) ** 2
+        const dx = u < stance ? .5 - u / stance : -.5 * cos(PI * swing)
+        animate(moving ? length * stance * dx : 0, moving ? (running ? cfg.lift : clearance) * lift - rise : 0, lift)
+        return
+      }
       const u = (t / period + (s === 1 ? 0.5 : 0) + (f === 1 ? 0.76 : 0)) % 1
       const swing = max(0, (u - 0.64) / 0.36)
       const advance = u < 0.64 ? 0.5 - u / 0.64 : -0.5 * cos(PI * swing)
@@ -632,8 +646,13 @@ export function land(id) {
   } else throw new Error('Espécie desconhecida ' + id)
   return {
     root,
-    update(t) {
-      for (const action of actions) action(t)
+    update(t, motion) {
+      if (id === 'deer') {
+        const rise = motion?.running ? motion.cfg.bounce * (.5 - .5 * cos(4 * PI * (motion.cycle - .14))) : 0
+        body.position.y = rise
+        if (motion) motion.rise = rise
+      }
+      for (const action of actions) action(t, motion)
     },
   }
 }

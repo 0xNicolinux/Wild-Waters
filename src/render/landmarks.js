@@ -3,53 +3,15 @@
 import * as THREE from 'three';
 import { U, COMMON } from './common.js';
 import { cluster, frame } from './cluster.js';
+import { cottage } from './cottage.js';
 import { rng } from './lib.js';
 import { boulderGeometry } from './rocks.js';
 import { flowerParts } from './flora.js';
-import { marketHouse, marketShapes } from './market.js';
+import { marketBuilding, marketShapes } from './market.js';
 import { pushOut } from '../game/collision.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-
-function house(c, T, h) {
-  const yaw = h.yaw * Math.PI / 180, { w, d } = h;
-  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => frame(h.x, 0, h.z, yaw)(i * w / 2, 0, j * d / 2));
-  const low = Math.min(...corners.map((p) => T.heightAt(p.x, p.z)));
-  const floor = Math.max(...corners.map((p) => T.heightAt(p.x, p.z))) + 0.25;
-  const at = frame(h.x, floor, h.z, yaw);
-  const put = (side, up, front, sw, sh, sd, color, grain, glow) => { const p = at(side, up, front); c.box(p.x, p.y, p.z, sw, sh, sd, color, yaw, grain, glow); };
-  const H = 2.9, R = 2.0, over = 0.45;
-  put(0, (low - floor) / 2 - 0.1, 0, w + 0.25, floor - low + 0.2, d + 0.25, '#77726a', 0.6);   // stone footing
-  put(0, H / 2, 0, w, H, d, h.wall, 0.22);
-  // beams on the corners and under the eaves
-  for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) put(i * w / 2, H / 2, j * d / 2, 0.2, H, 0.2, '#5a3f2a', 0.5);
-  for (const j of [-1, 1]) put(0, H - 0.08, j * d / 2, w + 0.1, 0.18, 0.14, '#5a3f2a', 0.5);
-  // the roof: two slopes and two gables
-  const tri = (pts) => { const g = new THREE.BufferGeometry().setFromPoints(pts); g.computeVertexNormals(); return g; };
-  for (const j of [-1, 1]) {
-    const a = at(-w / 2 - over, H - 0.1, j * (d / 2 + over)), b = at(w / 2 + over, H - 0.1, j * (d / 2 + over));
-    const r0 = at(-w / 2 - over, H + R, 0), r1 = at(w / 2 + over, H + R, 0);
-    c.add(tri([a, b, r1, a, r1, r0]), h.roof, 0.35);
-    c.rod(a, r0, 0.07, '#5a3f2a'); c.rod(b, r1, 0.07, '#5a3f2a');
-  }
-  for (const i of [-1, 1]) c.add(tri([at(i * w / 2, H, -d / 2), at(i * w / 2, H, d / 2), at(i * w / 2, H + R - 0.2, 0)]), h.wall, 0.22);
-  c.rod(at(-w / 2 - over, H + R + 0.03, 0), at(w / 2 + over, H + R + 0.03, 0), 0.11, '#5a3f2a');
-  // door, step and windows that light up at night
-  put(-w * 0.18, 1.0, d / 2 + 0.02, 1.0, 2.0, 0.08, '#6b4226', 0.5);
-  // the step is a solid block from the ground up to the sill
-  const foot = at(-w * 0.18, 0, d / 2 + 0.4), tall = Math.max(0.18, floor - T.heightAt(foot.x, foot.z) + 0.2);
-  put(-w * 0.18, 0.01 - tall / 2, d / 2 + 0.4, 1.4, tall, 0.7, '#8a857c', 0.6);
-  for (const [side, front, faces] of [[w * 0.24, d / 2 + 0.02, 'front'], [w / 2 + 0.02, 0, 'side'], [-w / 2 - 0.02, 0, 'side']]) {
-    const win = (width, height, deep, color, grain, glow) => faces === 'front'
-      ? put(side, 1.55, front, width, height, deep, color, grain, glow) : put(side, 1.55, front, deep, height, width, color, grain, glow);
-    win(1.16, 1.06, 0.09, '#f1ead8', 0.1);
-    win(1.0, 0.9, 0.115, '#e8b45a', 0.1, 0.55);
-    win(0.07, 0.9, 0.135, '#f1ead8', 0.1);
-  }
-  const chim = at(w * 0.28, H + R * 0.75, -d * 0.18);
-  c.box(chim.x, chim.y, chim.z, 0.6, 1.5, 0.6, '#77726a', yaw, 0.6);
-}
 
 function pier(c, T, p) {
   const len = p.x1 - p.x0, cx = (p.x0 + p.x1) / 2;
@@ -221,13 +183,13 @@ function waterfall(group, T, world, cfg) {
 export function makeLandmarks(T, world, cfg, stallAt) {
   const group = new THREE.Group(), R = rng(31);
   const spot = (fn) => { const c = cluster(); fn(c); c.build(group); };
+  for (const h of [...cfg.houses, cfg.cabin]) group.add(cottage(T, h));
   spot((c) => {
-    for (const h of cfg.houses) house(c, T, h);
     for (const f of cfg.fences) fence(c, T, f);
     for (const [x, z] of cfg.flowerBeds) flowerBed(c, T, x, z, R);
   });
   spot((c) => pier(c, T, cfg.pier));
-  spot((c) => marketHouse(c, T, stallAt));
+  group.add(marketBuilding(T, stallAt));
   spot((c) => lighthouse(c, T, cfg.lighthouse));
   {
     // grown larger about its own foot, to stand out over the pines
@@ -237,7 +199,6 @@ export function makeLandmarks(T, world, cfg, stallAt) {
     g.position.set(w.x, T.heightAt(w.x, w.z), w.z).multiplyScalar(1 - w.scale);
     group.add(g);
   }
-  spot((c) => house(c, T, { ...cfg.cabin, w: 5.2, d: 4.2, wall: '#8a6a48', roof: '#4d5a3c' }));
   spot((c) => stones(c, T, cfg.stones, R));
   spot((c) => heron(c, T, cfg.heron));
   const base = waterfall(group, T, world, cfg.waterfall);
@@ -247,10 +208,14 @@ export function makeLandmarks(T, world, cfg, stallAt) {
   const building = (h, w, d) => ({ x: h.x, z: h.z, hw: w / 2 + 0.15, hd: d / 2 + 0.15, yaw: h.yaw * rad, y1: y(h.x, h.z) + 6 });
   const shapes = [
     ...cfg.houses.map((h) => building(h, h.w, h.d)),
-    building(cfg.cabin, 5.2, 4.2),
-    ...[...cfg.houses, { ...cfg.cabin, w: 5.2, d: 4.2 }].map((h) => {
-      const p = frame(h.x, 0, h.z, h.yaw * rad)(-h.w * 0.18, 0, h.d / 2 + 0.4);
+    building(cfg.cabin, cfg.cabin.w, cfg.cabin.d),
+    ...[...cfg.houses, cfg.cabin].map((h) => {
+      const p = frame(h.x, 0, h.z, h.yaw * rad)(-h.w * 0.18, 0, h.d / 2 + (h.canopy ? 1.07 : 0.4));
       return { x: p.x, z: p.z, hw: 0.7, hd: 0.35, yaw: h.yaw * rad, y1: y(h.x, h.z) + 2, noCam: true };
+    }),
+    ...[...cfg.houses, cfg.cabin].filter(h => h.canopy).map(h => {
+      const p = frame(h.x, 0, h.z, h.yaw * rad)(0, 0, h.d/2 + .335);
+      return { x: p.x, z: p.z, hw: h.w/2, hd: .335, yaw: h.yaw*rad, y1: y(h.x,h.z)+2.6 };
     }),
     ...marketShapes(T, stallAt),
     { ...cfg.lighthouse, r: 4.3, y1: y(cfg.lighthouse.x, cfg.lighthouse.z) + 21 },

@@ -1,36 +1,40 @@
 import { it, expect, vi } from 'vitest';
-import { Scene, Vector3, Box3 } from 'three';
+import { Scene, PerspectiveCamera, Matrix4 } from 'three';
 import { makeFauna } from '../../../src/render/fauna.js';
 import cfg from '../../../src/data/fauna.json';
 
-it('uses one near rig per animal, follows the waterline and returns to the instanced batch', () => {
-  // Only the canvas used by the fish texture painter needs a DOM substitute.
+it('keeps the same animated meshes across distance, flock size and camera culling', () => {
   const context = new Proxy({}, { get: () => () => context });
   vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) });
   try {
-    const scene = new Scene(), view = makeFauna(scene, cfg), camera = new Vector3(0, 1, 1);
-    const actor = { x: 0, z: 0, y: 0, phase: 1, gait: .5, head: 0, pitch: 0, yaw: 0, size: 1, color: 0, glow: 0 };
-    const rigs = () => scene.children.filter(o => o.name.startsWith('fauna:'));
-    const bounds = new Box3();
-    for (const type of Object.keys(view.counts)) {
-      view.update({ each: f => f(actor, type) }, () => .3, camera);
-      expect(view.counts[type]).toBe(1);
-      expect(rigs().map(o => o.name)).toEqual(['fauna:' + type]);
-      const [rig] = rigs();
-      if (type === 'duck') expect(rig.position.y).toBeCloseTo(.3);
-      const nose = new Vector3(1, 0, 0).applyQuaternion(rig.children[0].quaternion);
-      expect(nose.z).toBeCloseTo(1);
-      bounds.setFromObject(rig, true);
-      expect([...bounds.min, ...bounds.max].every(Number.isFinite)).toBe(true);
+    const scene = new Scene(), view = makeFauna(scene, cfg), camera = new PerspectiveCamera(60, 1, .1, 500);
+    const actor = { x: 0, z: 0, y: 0, phase: 1, gait: .5, head: 0, pitch: 0, yaw: 0, size: 1 };
+    const matrix = new Matrix4();
+    for (const type of Object.keys(cfg).filter(k => !k.startsWith('_'))) {
+      const step = z => {
+        camera.position.z = z;
+        view.update({ each: f => f(actor, type) }, () => .3, camera);
+      };
+      step(3);
+      expect(scene.children.map(o => o.name)).toEqual(['fauna:' + type]);
+      const group = scene.children[0];
+      const parts = group.children.filter(m => m.isInstancedMesh);
+      expect(parts.length).toBeGreaterThan(0);
+      const geometries = parts.map(m => m.geometry.uuid);
+      step(100);
+      expect(scene.children[0]).toBe(group);
+      expect(parts.map(m => m.geometry.uuid)).toEqual(geometries);
+      for (const m of parts) {
+        m.getMatrixAt(0, matrix);
+        expect(matrix.elements.every(Number.isFinite)).toBe(true);
+      }
+      step(-100);
+      expect(scene.children).toHaveLength(0);
+      step(3);
+      expect(scene.children[0]).toBe(group);
     }
-    const flock = { each: f => { for (let i = 0; i < 5; ++i) f(actor, 'bird'); } };
-    view.update(flock, () => 0, camera);
-    expect(rigs()).toHaveLength(2);
-    camera.z = 100;
-    view.update(flock, () => 0, camera);
-    expect(rigs()).toHaveLength(0);
+    view.update({ each: f => { for (let i = 0; i < 5; ++i) f({ ...actor, z: -i }, 'bird'); } }, () => 0, camera);
     expect(view.counts.bird).toBe(5);
-  } finally {
-    vi.unstubAllGlobals();
-  }
+    expect(scene.children[0].children.every(m => m.count >= 5 && m.count % 5 === 0)).toBe(true);
+  } finally { vi.unstubAllGlobals(); }
 }, 20000);

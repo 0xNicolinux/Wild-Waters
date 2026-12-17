@@ -117,48 +117,109 @@ export class Fauna {
 
   /** where the nearest threat within r is, as the heading away from it; null if none */
   _scare(a, threats, r) {
-    for (const q of threats) if (Math.hypot(a.x - q.x, a.z - q.z) < r) return Math.atan2(a.x - q.x, a.z - q.z);
-    return null;
+    let angle = null, best = Infinity;
+    const b = this.cfg._behavior;
+    for (const q of threats) {
+      const dx = a.x - q.x, dz = a.z - q.z, d = dx * dx + dz * dz;
+      const radius = q.pace == null ? r : r * lerp(b.calmRadius,b.runRadius,Math.min(1,q.pace/b.runSpeed));
+      if (d < radius*radius && d < best) { best = d; angle = Math.atan2(dx, dz); }
+    }
+    return angle;
   }
 
   /** turn toward a heading and step ahead if the way is open; otherwise turn about. @returns {boolean} moved */
   _step(dt, type, a, heading, speed, rate) {
     a.yaw += wrap(heading - a.yaw) * Math.min(1, dt * rate);
     const x = a.x + Math.sin(a.yaw) * speed * dt, z = a.z + Math.cos(a.yaw) * speed * dt;
-    if (!this.fits(type, x, z)) { a.yaw += dt * 5; a.goal = a.yaw + 1.5; return false; }
+    if (!this.fits(type, x, z)) {
+      // Swimmers and small runners turn parallel to the bank before doubling back.
+      for (const turn of [1, -1, 2, -2, 3, -3, 4]) {
+        const angle = heading + turn * Math.PI / 4;
+        const nx = a.x + Math.sin(angle)*speed*dt, nz = a.z + Math.cos(angle)*speed*dt;
+        if (!this.fits(type, nx, nz)) continue;
+        a.x=nx; a.z=nz; a.goal=a.yaw=angle;
+        return true;
+      }
+      a.goal = a.yaw + Math.PI;
+      return false;
+    }
     a.x = x; a.z = z;
     return true;
   }
 
+  // Probe both sides of a blocked escape path. A deer can leave its
+  // preferred biome while fleeing but must stay on dry, unobstructed ground.
+  _escape(dt, c, a) {
+    const distance = c.flee.speed * dt;
+    const clear = (angle, r) => {
+      const x = a.x + Math.sin(angle) * r, z = a.z + Math.cos(angle) * r;
+      const y = this.world.heightAt(x, z);
+      return y >= c.y[0] && y <= c.y[1] && this.world.free(x, z);
+    };
+    const turn = wrap(a.goal - a.yaw);
+    const facing = a.yaw + turn * Math.min(1, dt * c.flee.turnRate);
+    const side = turn < 0 ? -1 : 1;
+    for (const offset of [0, 1, -1, 2, -2, 3, -3, 4]) {
+      const angle = facing + side * offset * Math.PI / 4;
+      if (!clear(angle, distance) || !clear(angle, Math.max(distance, c.flee.probe))) continue;
+      a.yaw = angle;
+      a.x += Math.sin(angle) * distance;
+      a.z += Math.cos(angle) * distance;
+      return true;
+    }
+    return false;
+  }
+
   /** on the ground, along its slope: front and back are `foot` metres from the middle (level: stays upright) */
   _stand(c, a) {
-    const s = Math.sin(a.yaw), co = Math.cos(a.yaw), l = c.foot * a.size, h = (k) => this.world.heightAt(a.x + s * k, a.z + co * k);
-    const front = h(l), back = h(-l);
-    a.pitch = c.level ? 0 : -Math.atan2(front - back, 2 * l);
-    a.y = Math.max(h(0), c.level ? h(0) : (front + back) / 2);
+    a.y = this.world.heightAt(a.x, a.z);
+    if (c.level) { a.pitch = 0; return; }
+    const l = c.foot * a.size, dx = Math.sin(a.yaw) * l, dz = Math.cos(a.yaw) * l;
+    const front = this.world.heightAt(a.x + dx, a.z + dz);
+    const back = this.world.heightAt(a.x - dx, a.z - dz);
+    a.pitch = -Math.atan2(front - back, 2 * l);
+    a.y = Math.max(a.y, (front + back) / 2);
   }
 
   /** the highest ground under a small animal */
   _floor(x, z, r) {
-    return Math.max(...[[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([dx, dz]) => this.world.heightAt(x + dx, z + dz)));
+    const w = this.world;
+    return Math.max(w.heightAt(x,z), w.heightAt(x+r,z), w.heightAt(x-r,z),
+      w.heightAt(x,z+r), w.heightAt(x,z-r));
   }
 
   _walker(dt, c, g, threats) {
+    const b = this.cfg._behavior;
+    // Only direct sightings propagate. A frightened pair cannot keep renewing each other's fear.
+    for (const a of g.list) a.alarm = this._scare(a, threats, c.flee.radius);
     for (const a of g.list) {
-      const away = this._scare(a, threats, c.flee.radius);
-      if (away !== null) { a.fear = 2.5; a.goal = away; }
+      const away = a.alarm;
+      const witness = away === null && g.list.find(o => o.alarm !== null &&
+        Math.hypot(a.x-o.x,a.z-o.z) < b.alarmRange);
+      a.alert = this._scare(a, threats, c.flee.radius*b.alert) !== null;
+      if (away !== null) {
+        a.fear = b.memory; a.goal = away;
+      } else if (witness) {
+        a.fear = Math.max(a.fear,b.alarmTime);
+        a.goal = witness.alarm + b.spread * Math.sign((a.x-witness.x)*Math.cos(witness.alarm)-(a.z-witness.z)*Math.sin(witness.alarm));
+      }
       a.fear = Math.max(0, a.fear - dt);
       if ((a.wait -= dt) <= 0 && !a.fear) {
         a.walking = this.rand() < 0.45;
         a.goal = a.yaw + (this.rand() - 0.5) * 2.5;
         a.wait = a.walking ? 2 + this.rand() * 4 : 2 + this.rand() * 6;
       }
-      const speed = a.fear ? c.flee.speed : a.walking ? c.speed : 0;
-      const moved = speed > 0 && this._step(dt, a.type, a, a.goal ?? a.yaw, speed, a.fear ? 7 : 2);
-      a.phase += dt * c.stride * (a.fear ? 2.2 : 1) * (moved ? 1 : 0);
+      const speed = a.fear ? c.flee.speed : a.walking && !a.alert ? c.speed : 0;
+      const moved = a.fear && c.motion ? this._escape(dt, c, a)
+        : speed > 0 && this._step(dt, a.type, a, a.goal ?? a.yaw, speed, a.fear ? 7 : 2);
+      a.speed = moved ? speed : 0;
+      if (c.motion) {
+        const length = a.fear ? c.motion.runLength : c.motion.walkLength;
+        a.phase += TAU * dt * a.speed / (length * a.size);
+      } else if (moved) a.phase += dt * c.stride * (a.fear ? 2.2 : 1);
       a.gait += ((moved ? (a.fear ? 1 : 0.55) : 0) - a.gait) * Math.min(1, dt * 6);
       // standing still they graze, looking up now and then
-      a.head += ((!moved && !a.fear && Math.sin(this.t * 0.45 + a.size * 40) > -0.2 ? 1 : 0) - a.head) * Math.min(1, dt * 2.5);
+      a.head += ((!moved && !a.fear && !a.alert && Math.sin(this.t * 0.45 + a.size * 40) > -0.2 ? 1 : 0) - a.head) * Math.min(1, dt * 2.5);
       this._stand(c, a);
       a.y += Math.abs(Math.sin(a.phase)) * c.hop * a.gait;
     }
@@ -168,7 +229,7 @@ export class Fauna {
   _swimmer(dt, c, g, threats) {
     for (const a of g.list) {
       const away = this._scare(a, threats, c.flee.radius);
-      if (away !== null) { a.fear = 2.5; a.goal = away; }
+      if (away !== null) { a.fear = this.cfg._behavior.memory; a.goal = away; }
       a.fear = Math.max(0, a.fear - dt);
       if ((a.wait -= dt) <= 0 && !a.fear) { a.goal = a.yaw + (this.rand() - 0.5) * 2; a.wait = 2 + this.rand() * 5; }
       a.speed = a.fear ? c.flee.speed : c.speed;
@@ -192,10 +253,16 @@ export class Fauna {
     }
     let ahead = lead;
     for (const a of g.young) {
-      const tx = ahead.x - Math.sin(ahead.yaw) * Y.gap, tz = ahead.z - Math.cos(ahead.yaw) * Y.gap, k = Math.min(1, dt * 3);
+      const tx = ahead.x - Math.sin(ahead.yaw) * Y.gap, tz = ahead.z - Math.cos(ahead.yaw) * Y.gap, k = Math.min(1, dt * (lead.fear ? this.cfg._behavior.duckCatchUp : 3));
       const dx = tx - a.x, dz = tz - a.z;
       if (Math.hypot(dx, dz) > 0.02) a.yaw += wrap(Math.atan2(dx, dz) - a.yaw) * k;
-      a.x += dx * k; a.z += dz * k; a.y = 0; a.phase += dt * 9;
+      const water = (x,z) => this.fits(lead.type,x,z);
+      if (water(a.x+dx*k,a.z+dz*k)) { a.x += dx*k; a.z += dz*k; }
+      else {
+        const x = lerp(a.x,ahead.x,k), z = lerp(a.z,ahead.z,k);
+        if (water(x,z)) { a.x=x; a.z=z; }
+      }
+      a.y = 0; a.phase += dt * 9;
       ahead = a;
     }
   }
@@ -278,17 +345,20 @@ export class Fauna {
     }
   }
 
-  _flyer(dt, c, g) {
+  _flyer(dt, c, g, threats) {
+    const b = this.cfg._behavior;
     for (const a of g.list) {
       if ((a.wait -= dt) <= 0) { a.goal = this.rand() * TAU; a.wait = c.dart ? 0.4 + this.rand() * c.dart : 0.3 + this.rand() * 0.8; a.hover = c.dart && this.rand() < 0.45; }
       // never far from home
       const far = Math.hypot(a.x - a.hx, a.z - a.hz) > c.roam;
-      const goal = far ? Math.atan2(a.hx - a.x, a.hz - a.z) : a.goal ?? a.yaw;
+      const away = far ? null : this._scare(a, threats, b.insectRadius);
+      const goal = far ? Math.atan2(a.hx - a.x, a.hz - a.z) : away ?? a.goal ?? a.yaw;
+      a.rise = lerp(a.rise ?? 0, away === null ? 0 : b.insectLift, Math.min(1,dt*c.turn));
       a.yaw += wrap(goal - a.yaw) * Math.min(1, dt * c.turn);
-      const speed = a.hover ? 0 : c.speed;
+      const speed = a.hover && away === null ? 0 : c.speed;
       a.x += Math.sin(a.yaw) * speed * dt; a.z += Math.cos(a.yaw) * speed * dt;
       const ground = Math.max(0, this.world.heightAt(a.x, a.z));
-      a.y = ground + a.height + Math.sin(this.t * 2.3 + a.size * 30) * c.bob;
+      a.y = ground + a.height + a.rise + Math.sin(this.t * 2.3 + a.size * 30) * c.bob;
       a.phase += dt * c.flap; a.gait = 1;
       a.glow = c.glow ? c.glow * Math.max(0, Math.sin(a.phase)) ** 2 : 0;
     }

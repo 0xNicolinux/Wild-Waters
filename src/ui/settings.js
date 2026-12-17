@@ -2,7 +2,6 @@
 // the menu shows it, `unit` how a slider is written (percent when absent).
 
 export const SETTINGS = {
-  character: { tab: 'character', options: ['m', 'f'], value: 'm' },
   quality: { tab: 'graphics', options: ['auto', 'low', 'medium', 'high'], value: 'auto' },
   fov: { tab: 'graphics', min: 45, max: 75, step: 5, value: 55, unit: '°' },
   uiScale: { tab: 'graphics', min: 0.8, max: 1.4, step: 0.1, value: 1 },
@@ -15,7 +14,7 @@ export const SETTINGS = {
   invertY: { tab: 'controls', options: ['off', 'on'], value: 'off' },
 };
 
-export const TABS = ['character', 'graphics', 'audio', 'controls'];
+export const TABS = ['graphics', 'audio', 'controls'];
 
 const KEY = 'wildwaters.settings';
 

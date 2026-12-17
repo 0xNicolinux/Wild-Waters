@@ -1,0 +1,81 @@
+{
+  "active": 105, "turn": 7, "maxHeight": 1.2, "attention": 0.45, "minGround": 0.04, "retry": 1.4,
+  "reach": 2.85, "radius": 0.32, "maxStep": 0.23, "rest": 5, "arrive": 0.16, "pace": 0.74, "rain": 0.45,
+  "residents": [
+    {
+      "name":"Bento", "role":"Barqueiro", "look":"sailor", "height":1.06, "speed":1.02,
+      "colors":["#faf2d4","#bd663e","#302332","#d6d2bc","#234e72","#162f4e","#d93f34"],
+      "path":[[-834,-239.6],[-823,-239.6],[-806,-239.6],[-823,-239.6]],
+      "hello":"Antes de embarcar, me promete uma coisa. Se uma ilha começar a andar, me avisa antes de eu tentar atracar. O Nícolas achou mais engraçado esperar.",
+      "again":"Já te contei por que eu levo dois pares de remos? Um par é pra voltar. O outro é pra voltar mais depressa.",
+      "rain":"Pise no meio das tábuas. As pontas ficam lisas quando chove.",
+      "night":"Gosto do píer a esta hora. Dá pra ouvir cada remo do outro lado da água.",
+      "topics":[
+        ["Como consigo um bote?", "Fale com Sol no mercado, na aba Transporte. Depois da compra, procure o bote aqui no píer e use E para embarcar."],
+        ["Quem era Nícolas?", "O melhor pescador que já entrou no meu bote. Levava um caderno cheio de desenhos da água. Numa noite de lua cheia, fechou o caderno, apontou pra uma ilha e perguntou se eu lembrava de ter visto aquela árvore ontem."],
+        ["A ilha se mexeu mesmo?", "Eu ia amarrar o bote num tronco quando o tronco abriu uma barbatana dourada. O Nícolas lançou. A linha esticou e a gente deu três voltas na ilha de verdade. Na segunda, deu tempo de recolher meu chapéu. Foi assim que batizei o bicho de Vira-Ilha."],
+        ["Por onde começo?", "Aprende aqui na Vila Pinhal, com a Carpa-da-vila. Morde a qualquer hora. O Nícolas passou um verão inteiro pescando carpa antes de me pedir pra remar de noite.", {"id": "carpa", "reply": "Uma Carpa-da-vila de {kg} kg? Já consegue segurar uma boa briga. Agora leva o bote pra Enseada do Leste de dia e vê se acompanha as arrancadas de um tucunaré."}]
+      ]
+    },
+    {
+      "name":"Iara", "role":"Naturalista", "look":"ranger", "height":0.98, "speed":0.91,
+      "colors":["#f2c453","#8c4b35","#342034","#24192b","#507a40","#284834","#e68a39"],
+      "path":[[-819,-301],[-826,-305],[-833,-306],[-825,-300]],
+      "hello":"Tem uma escama prensada no meu caderno. Precisei dobrar as pontas pra caber. Quer ver?",
+      "again":"Hoje achei três pistas na margem. Duas são de cervo. A terceira é a marca da minha bota de ontem.",
+      "rain":"A chuva vai apagar as pegadas. Ainda dá tempo de seguir as mais fundas.",
+      "night":"Já contei sete vaga-lumes. Ou o mesmo vaga-lume sete vezes.",
+      "topics":[
+        ["Como chego perto dos cervos?", "Solte a corrida e vá andando. Se um levantar a cabeça, pare um pouco. Quando um dispara, os outros podem ir junto."],
+        ["Que peixe era o Vira-Ilha?", "Um Dourado-da-Lua. Olha a borda azul desta escama. Achei no banco do bote do Bento depois da pescaria do Nícolas. Já examinei centenas de escamas. Essa é a única que eu uso de leque."],
+        ["Como Nícolas achou o monstro?", "Ele me perguntou por que os lambaris saltavam em fila. Achei que fosse brincadeira. Aí vi a fila fazer uma curva enorme até a margem. Os peixinhos estavam pulando por cima do lombo de alguma coisa. Nícolas já estava soltando a linha."],
+        ["O que vive na Mata do Norte?", "De dia, o jacundá. Depois que escurece, o Pintado-da-sombra. Experimente pescar no mesmo trecho nos dois horários. Foi assim que o Nícolas descobriu que conhecia só metade do lago.", {"id": "pintado", "reply": "Um Pintado-da-sombra de {kg} kg! Então você já conhece a Mata do Norte no escuro. Experimente voltar de dia atrás do jacundá. Vai parecer outro lago."}]
+      ]
+    },
+    {
+      "name":"Nico", "role":"Entregas da vila", "look":"runner", "height":0.91, "speed":1.25,
+      "colors":["#ffe4aa","#df9766","#30203d","#913b24","#d54b30","#593048","#fbc844"],
+      "path":[[-846,-248],[-842,-245],[-842,-238],[-847,-236]],
+      "hello":"Nico, das entregas. Nícolas é o da lenda. Todo mês chega uma carta pra ele na minha casa.",
+      "again":"Chegou outra carta pro Nícolas. Dessa vez querem saber se o peixe devolveu o chapéu do Bento.",
+      "rain":"Enrolei tudo na capa. O pacote está seco. Eu, nem tanto.",
+      "night":"Última entrega do dia. Depois só quero uma caneca de chocolate.",
+      "topics":[
+        ["Onde fica o mercado?", "Procure o peixe dourado em cima do toldo listrado, perto do píer. Sol compra os peixes no balcão."],
+        ["Que carta é essa?", "É uma cópia do bilhete que o Nícolas mandou pra Sol antes de sair. “Se eu não voltar pro café, guarda dois pães.” No verso, a letra do Bento. “Se a gente voltar nadando, guarda quatro.”"],
+        ["O que chegou do lago?", "Na manhã em que o Nícolas voltou com o Vira-Ilha, minha mãe veio entregar os pães. Achou o Bento no píer, molhado até a cintura, e o Nícolas no raso, de braços em volta de uma cabeça dourada. Os quatro pães sumiram. O Bento jura que o peixe comeu dois."],
+        ["Vale a viagem até a cachoeira?", "Tem uma entrega que eu faço cantando. Vou até a Cachoeira do Véu de dia, pesco uma Piapara-da-queda e volto. Lá o barulho da água cobre a minha voz. Aqui o pessoal reclama.", {"id": "piapara", "reply": "Uma Piapara-da-queda de {kg} kg! Me conta onde você lançou lá na Cachoeira do Véu. Prometo guardar segredo. Posso até fazer o caminho inteiro de boca fechada."}]
+      ]
+    },
+    {
+      "name":"Dora", "role":"Coleciona histórias", "look":"reader", "height":0.95, "speed":0.77,
+      "colors":["#ecd3b7","#a75c45","#372341","#e6dfd1","#774484","#492f5b","#e58a45"],
+      "path":[[-864,-286],[-861,-291],[-854,-288],[-860,-282]],
+      "hello":"Quer ouvir a história do Nícolas? Tenho a versão do Bento, a da vila e uma página escrita pelo próprio pescador. A dele é a mais curta.",
+      "again":"Chegou bem na hora. Estou tirando uma volta da história do Bento. Todo ano ele acrescenta uma.",
+      "rain":"Tinta e chuva não se dão bem. Hoje vou guardar as histórias de cabeça.",
+      "night":"À noite, toda história de peixe ganha uns bons centímetros.",
+      "topics":[
+        ["Qual é a história mais antiga?", "Dizem que o primeiro sino da vila era uma panela. Quando o cardume chegava, batiam nela com uma colher de pau."],
+        ["Como acabou a pescaria?", "Ao amanhecer, Nícolas trouxe o Vira-Ilha até a praia de Vila Pinhal. Tirou o anzol e segurou o monstro na água até ele voltar a bater a cauda. A onda entrou pela janela da minha cozinha. Foi a única vez que lavei a louça sem sair da cama."],
+        ["O que Nícolas escreveu?", "“Dourado-da-Lua. Uma noite inteira. Soltei.” Só isso. Anos depois, perguntei por que deixou o maior peixe do mundo escapar. Ele riu. “Dora, imagina se o pescador que veio antes de mim tivesse levado ele pra casa.”"],
+        ["Posso entrar no seu livro?", "Deixei uma página em branco depois da do Nícolas. Tente fisgar um Dourado-da-Lua à noite. Quando conseguir, traz o peso que ficou no seu Diário de Pesca. Eu cuido do título.", {"id": "lua", "reply": "Dourado-da-Lua, {kg} kg. Pronto, escrevi seu recorde na página ao lado da do Nícolas. Agora chega mais perto. Quando você puxou o peixe pra cima, viu alguma sombra passando por baixo dele?"}]
+      ]
+    },
+    {
+      "name":"Cauê", "role":"Carpintaria", "look":"builder", "height":1.1, "speed":0.86,
+      "colors":["#cf6b35","#74442f","#261f29","#352128","#31576c","#293848","#f2b948"],
+      "path":[[-846,-222],[-851,-216],[-842,-213],[-838,-220]],
+      "hello":"Essa marca no corrimão? Foi a linha do Nícolas. Atravessou três dedos de madeira antes de alguém lembrar de soltar o bote.",
+      "again":"Pode pisar firme. Reforcei o píer. Se o Vira-Ilha puxar outra vez, a vila inteira vai junto.",
+      "rain":"A madeira incha com a chuva. Hoje é dia de medir duas vezes.",
+      "night":"Guardei o martelo. Até os peixes merecem dormir em paz.",
+      "topics":[
+        ["Como melhoro meu acampamento?", "Sol vende melhorias na aba Acampamento. Uma compra vale para todos os seus acampamentos."],
+        ["A vara do Nícolas era mágica?", "Eu mesmo fiz o cabo. Madeira comum, cortiça e duas marcas de dente. As marcas são minhas. O Nícolas me pagou em rapadura e, no escuro, confundi os dois."],
+        ["Como a linha aguentou?", "Vi do píer. Quando o Vira-Ilha arrancava, Nícolas cedia. Quando cansava, ele recolhia. Passei a noite ouvindo o carretel cantar e parar. Tenta fazer igual. Segura pra subir a barra, solta pra descer e acompanha o peixe."],
+        ["Onde treino as arrancadas?", "Na Enseada do Leste, de dia. O tucunaré muda de rumo tão depressa que você vai jurar que tem um peixe em cada ponta da vara.", {"id": "tucunare", "reply": "Um tucunaré de {kg} kg e o cabo da vara ainda tá inteiro? Já posso parar de me preocupar com a vara. Vou é reforçar o píer."}]
+      ]
+    }
+  ]
+}

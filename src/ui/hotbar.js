@@ -30,22 +30,44 @@ export function makeHotbar(hud, body, { inv, species, baits, onChange, onPlace, 
   const wrap = div('hotbar', hud), label = div('hotbar-name', wrap), bar = div('hotbar-slots', wrap);
   const action = div('hands-prompt', hud), notice = div('notice', hud);
   const panel = div('bucket-window', body);
+  panel.setAttribute('role','dialog');
+  panel.setAttribute('aria-label',S.bucket);
   panel.hidden = true; action.hidden = notice.hidden = true;
-  let drawn = '', noticeTimer = 0;
+  const items = [], counts = [];
+  let selected = -1, noticeTimer = 0;
+  // Pouches change quantity in place. Other changes replace or move the item.
+  function slotsChanged() {
+    let changed = selected !== inv.selected;
+    selected = inv.selected;
+    for (let i = 0; i < inv.slots.length; i++) {
+      const item = inv.slots[i];
+      if (items[i] === item && counts[i] === item?.n) continue;
+      items[i] = item;
+      counts[i] = item?.n;
+      changed = true;
+    }
+    return changed;
+  }
 
   const square = (item, attrs, n) => `<button type="button" class="slot"${attrs} title="${name(item)}">${n ? `<b>${n}</b>` : ''}${icon(item)}</button>`;
 
   function drawPanel() {
-    const bucket = Array.from({ length: inv.cfg.bucketSize }, (_, k) => square(inv.bucket[k], ` data-from="${k}"`)).join('');
-    const mine = inv.slots.map((item, i) => square(item, ` data-to="${i}"`, i + 1)).join('');
-    panel.innerHTML = `<div class="bucket-box"><header><h2>${S.bucket}</h2>
+    const scroll = panel.querySelector('.bucket-box')?.scrollTop ?? 0;
+    const movable = item => item?.type === 'fish' || item?.type === 'bait' ? '' : ' disabled';
+    const bucket = Array.from({ length: inv.cfg.bucketSize }, (_, k) => square(inv.bucket[k], ` data-from="${k}"${movable(inv.bucket[k])}`)).join('');
+    const mine = inv.slots.map((item, i) => square(item, ` data-to="${i}"${movable(item)}`, i + 1)).join('');
+    panel.innerHTML = `<div class="bucket-box"><header><h2>${S.bucket} <small>${inv.bucket.length}/${inv.cfg.bucketSize}</small></h2>
       ${inv.holding === 'bucket' ? `<button type="button" data-do="place">${S.place}</button>` : ''}<button type="button" data-do="close">${STR.market.close}</button></header>
-      <div class="grid">${bucket}</div><p>${S.bucketHelp}</p><div class="row">${mine}</div></div>`;
+      <div class="grid">${bucket}</div><p role="status">${S.bucketHelp}</p><div class="row">${mine}</div></div>`;
+    panel.querySelector('.bucket-box').scrollTop = scroll;
   }
 
   const api = {
     get isOpen() { return !panel.hidden; },
-    open() { drawPanel(); panel.hidden = false; },
+    open() {
+      drawPanel(); panel.hidden = false;
+      panel.querySelector('[data-do="close"]').focus();
+    },
     close() { if (panel.hidden) return; panel.hidden = true; onClose(); },
     /** @param {string} text shown above the bar for a moment */
     say(text) { notice.textContent = text; notice.hidden = false; noticeTimer = 2.6; },
@@ -55,16 +77,14 @@ export function makeHotbar(hud, body, { inv, species, baits, onChange, onPlace, 
      */
     update(dt, hands) {
       if (noticeTimer > 0 && (noticeTimer -= dt) <= 0) notice.hidden = true;
-      const state = JSON.stringify([inv.slots, inv.selected]);
-      if (state !== drawn) {
-        drawn = state;
-        bar.innerHTML = inv.slots.map((item, i) => square(item, i === inv.selected ? ' aria-current="true"' : '', i + 1)).join('');
+      if (slotsChanged()) {
+        bar.innerHTML = inv.slots.map((item, i) => square(item, ' tabindex="-1"' + (i === inv.selected ? ' aria-current="true"' : ''), i + 1)).join('');
         label.textContent = name(inv.held);
       }
       const text = hands.searching !== null ? S.searching[hands.action] : S.actions[hands.action] ?? '';
-      action.hidden = !text;
+      if (action.hidden !== !text) action.hidden = !text;
       if (action.textContent !== text) action.textContent = text;
-      action.style.setProperty('--done', `${(hands.searching ?? 0) * 100}%`);
+      if (text) action.style.setProperty('--done', `${(hands.searching ?? 0) * 100}%`);
     },
   };
 
@@ -74,10 +94,16 @@ export function makeHotbar(hud, body, { inv, species, baits, onChange, onPlace, 
     const { do: what, from, to } = b.dataset;
     if (what === 'close') return api.close();
     if (what === 'place') { api.close(); return onPlace(); }
-    if (from !== undefined && !inv.fromBucket(Number(from)) && inv.bucket[from]) api.say(S.full);
-    if (to !== undefined) inv.toBucket(Number(to));
+    const out = from !== undefined;
+    const moved = out ? inv.fromBucket(Number(from)) : inv.toBucket(Number(to));
+    if (!moved) {
+      panel.querySelector('[role=status]').textContent = out ? S.full : S.bucketFull;
+      return;
+    }
     onChange();
     drawPanel();
+    const same = out ? `[data-from="${from}"]` : `[data-to="${to}"]`;
+    (panel.querySelector(same+':enabled') ?? panel.querySelector('.slot:enabled') ?? panel.querySelector('[data-do=close]')).focus();
   });
   return api;
 }

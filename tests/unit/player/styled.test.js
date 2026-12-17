@@ -1,3 +1,4 @@
+import tuning from '../../../src/data/styled.json'
 import { describe, expect, it } from 'vitest'
 import { Scene, Vector3 } from 'three'
 import { styledPlayer, parkedVehicle } from '../../../src/character/styled.js'
@@ -25,7 +26,7 @@ describe('Pescador articulado no mundo', () => {
     const { rig, call, pos } = setup()
     for (const [speed, swim, air, holding, state, mode, action] of [
       [0, false, false, 'hands', 'idle', 'free', 0],
-      [2, false, false, 'hands', 'idle', 'free', 1],
+      [1, false, false, 'hands', 'idle', 'free', 1],
       [4, false, false, 'hands', 'idle', 'free', 2],
       [2, false, true, 'hands', 'idle', 'free', 3],
       [0, false, false, 'rod', 'charging', 'free', 4],
@@ -35,7 +36,7 @@ describe('Pescador articulado no mundo', () => {
       [1, true, false, 'hands', 'idle', 'free', 8],
       [0, false, false, 'hands', 'idle', 'sitting', 10],
       [0, false, false, 'hands', 'idle', 'building', 11],
-      [2, false, false, 'bucket', 'idle', 'free', 12],
+      [1, false, false, 'bucket', 'idle', 'free', 12],
     ]) {
       Object.assign(call.player, { speed, swim, air, vy: 1 })
       Object.assign(call, {
@@ -112,4 +113,30 @@ describe('Pescador articulado no mundo', () => {
       expect(pos('Mão1').distanceTo(left.at)).toBeLessThan(1e-6)
     }
   })
+})
+
+it.each([30, 60, 120].flatMap(fps => [tuning.movement.walkSpeed, tuning.movement.runSpeed].flatMap(speed => ['hands', 'bucket'].map(item => [speed, item, fps]))))('holds a flat boot still at %s m/s with %s at %i fps', (speed, holding, fps) => {
+  const { rig, call, pos } = setup()
+  call.holding = holding
+  Object.assign(call.player, { yaw: 0, speed })
+  const dt = 1 / fps
+  const gait = speed === tuning.movement.runSpeed ? tuning.run : tuning.walk
+  const length = 2 * gait.reach * tuning.scale / gait.stance
+  const start = call.player.pos.z
+  let samples = 0, drift = 0
+  for (let i = 0; i < 180; i++) {
+    call.player.pos.z += speed * dt
+    rig.update(dt, call)
+    // At 30 fps the flat portion of a running step can last less than one frame.
+    // Compare each sample to its landing point, even without consecutive samples.
+    const cycle = (i + 1) * speed * dt / length
+    const contact = (cycle % 1) / gait.stance
+    if (contact > 0.24 && contact < 0.55) {
+      samples++
+      const landing = start + Math.floor(cycle) * length + gait.reach * tuning.scale
+      drift = Math.max(drift, Math.abs(pos('Pé1').z - landing))
+    }
+  }
+  expect(samples).toBeGreaterThan(8)
+  expect(drift).toBeLessThan(0.0001)
 })
