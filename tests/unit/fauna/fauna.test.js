@@ -143,3 +143,10 @@ it('samples only the center for level walkers and keeps the highest ground for s
   expect(calls).toBe(1);
   expect(f._floor(1,2,1)).toBe(7);
 });
+
+it('avoids another swimming species when there is room', () => {
+  const draws = [0, 0, 0.5, 0];
+  const f = new Fauna(CFG, { ...world, heightAt: () => -1 }, () => draws.shift());
+  f.groups.turtle.push({ x: 0, z: 8 });
+  expect(f._spot('duck', { x: 0, z: 0 }, 8).z).toBeCloseTo(-8);
+});

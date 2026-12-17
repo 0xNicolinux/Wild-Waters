@@ -17,6 +17,8 @@ export class Fauna {
     this.cfg = cfg; this.world = world; this.rand = rand;
     this.types = Object.keys(cfg).filter((k) => !k.startsWith('_'));
     this.groups = Object.fromEntries(this.types.map((t) => [t, []]));
+    this.peers = Object.fromEntries(this.types.map(t => [t, this.types.filter(other =>
+      cfg[other].kind === cfg[t].kind && cfg[other].groups > 0)]));
     this._wait = 1;
     this.t = 0;
   }
@@ -47,12 +49,25 @@ export class Fauna {
   /** a spot in the ring around the focus where the type fits, or null */
   _spot(type, focus, from) {
     const c = this.cfg[type];
+    const gap = this.cfg._spacing?.[c.kind] ?? 0;
+    let best = null, bestClearance = -1;
     for (let k = 0; k < 6; k++) {
-      const a = this.rand() * TAU, r = lerp(from, c.far, this.rand());
+      // Equal probability per square metre across the ring.
+      const a = this.rand() * TAU, r = Math.sqrt(lerp(from ** 2, c.far ** 2, this.rand()));
       const x = focus.x + Math.sin(a) * r, z = focus.z + Math.cos(a) * r;
-      if (this.fits(type, x, z)) return { x, z };
+      if (!this.fits(type, x, z)) continue;
+      if (!gap) return { x, z };
+      let clearance = Infinity;
+      for (const peer of this.peers[type]) {
+        for (const g of this.groups[peer]) {
+          clearance = Math.min(clearance, (g.x - x) ** 2 + (g.z - z) ** 2);
+        }
+      }
+      if (clearance >= gap ** 2) return { x, z };
+      // Narrow shores may have only one viable patch.
+      if (clearance > bestClearance) { bestClearance = clearance; best = { x, z }; }
     }
-    return null;
+    return best;
   }
 
   _animal(type, x, z) {
